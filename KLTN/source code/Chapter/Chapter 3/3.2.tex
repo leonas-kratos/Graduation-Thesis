@@ -1,0 +1,46 @@
+\subsection{Quá trình Lượng hóa Full-Integer INT8 và Tối ưu hóa CMSIS-NN}
+
+\subsubsection{Kỹ thuật Lượng hóa sau huấn luyện (Post-Training Quantization -- PTQ)}
+
+Để triển khai mô hình nơ-ron lên các thiết bị vi điều khiển có bộ nhớ hạn chế và không có khối tính toán số thực FPU phần cứng mạnh mẽ, kỹ thuật lượng hóa mô hình là một bước tối ưu bắt buộc. Trong nghiên cứu này, chúng tôi áp dụng kỹ thuật \textbf{Lượng hóa sau huấn luyện (Post-Training Quantization -- PTQ)} với cấu hình \textbf{Full-Integer INT8}.
+
+Về nguyên lý toán học, việc ánh xạ một tensor giá trị thực dấu phẩy động 32-bit $r \in [\alpha, \beta] \subset \mathbb{R}$ sang miền giá trị số nguyên 8-bit có dấu $q \in [-128, 127] \subset \mathbb{Z}$ tuân theo công thức lượng hóa affine:
+\begin{equation}
+r \approx S \cdot (q - Z)
+\end{equation}
+và quá trình lượng hóa một giá trị thực được tính theo:
+\begin{equation}
+q = \text{clamp}\left( \left\lfloor \frac{r}{S} \right\rceil + Z, -128, 127 \right)
+\end{equation}
+trong đó:
+\begin{itemize}[leftmargin=1.5cm]
+    \item $S > 0$ là hệ số tỷ lệ thực (Scale factor), được xác định bởi:
+    \begin{equation}
+        S = \frac{\beta - \alpha}{q_{\max} - q_{\min}} = \frac{\beta - \alpha}{255}
+    \end{equation}
+    \item $Z \in [-128, 127]$ là điểm không (Zero-point) dạng số nguyên biểu diễn giá trị thực $0.0$;
+    \item $\lfloor \cdot \rceil$ là phép làm tròn tới số nguyên gần nhất và hàm $\text{clamp}(x, a, b) = \max(a, \min(b, x))$ dùng để giới hạn khoảng giá trị.
+\end{itemize}
+
+Đối với cấu hình Full-Integer, không chỉ trọng số tĩnh (weights) mà toàn bộ các tensor kích hoạt động (activations) và đầu vào cũng được ép sang miền INT8. Để xác định chính xác dải động $[\alpha, \beta]$ cho các tầng kích hoạt, một tập dữ liệu hiệu chuẩn gồm $500$ mẫu CIR thực tế được chạy thử nghiệm qua mô hình FP32.
+
+Xét phép nhân ma trận giữa hai tensor lượng hóa: $\mathbf{Y} = \mathbf{X} \mathbf{W}$. Khi chuyển sang miền số nguyên:
+\begin{equation}
+S_Y (q_Y - Z_Y) = \sum_{k} S_X (q_{X,k} - Z_X) \cdot S_W (q_{W,k} - Z_W)
+\end{equation}
+suy ra:
+\begin{equation}
+q_Y = Z_Y + M \sum_{k} (q_{X,k} - Z_X)(q_{W,k} - Z_W)
+\end{equation}
+với hệ số tỷ lệ ghép $M = \frac{S_X S_W}{S_Y} \in (0, 1)$. Giá trị $M$ được phân rã thành $M = 2^{-n} M_0$ với $M_0 \in [0.5, 1)$ là số nguyên cố định 32-bit. Nhờ đó, toàn bộ phép tính ma trận trong mô hình được thực hiện hoàn toàn bằng các phép nhân số nguyên 32-bit và phép dịch bit (bit-shift) trên phần cứng, triệt tiêu $100\%$ các lệnh dấu phẩy động.
+
+\subsubsection{Tối ưu hóa hiệu năng bằng thư viện nhân ARM CMSIS-NN}
+
+Mô hình INT8 sau khi sinh ra từ TensorFlow Lite được chuyển giao cho thư viện chuyên dụng \textbf{CMSIS-NN} (Cortex Microcontroller System Interface Standard -- Neural Network) để biên dịch sang mã máy nhúng trên nhân vi điều khiển ARM Cortex-M4.
+
+Các cơ chế tối ưu then chốt của CMSIS-NN bao gồm:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Tận dụng tập lệnh SIMD phần cứng:} Nhân ARM Cortex-M4 hỗ trợ tập lệnh xử lý đồng thời dữ liệu (Single Instruction Multiple Data -- SIMD). Cụ thể, lệnh hợp ngữ \texttt{\_\_SMLAD} (Signed Multiply Accumulate Dual) có khả năng đọc đồng thời hai số nguyên 16-bit, thực hiện nhân đôi và cộng dồn vào thanh ghi tích lũy 32-bit chỉ trong đúng một chu kỳ xung nhịp đồng hồ ($1\text{ chu kỳ}$).
+    \item \textbf{Hàm nhân ma trận liên kết đầy đủ \texttt{arm\_fully\_connected\_s8}:} Hàm này tối ưu hóa bố cục bộ nhớ (Memory Layout Packing), sắp xếp lại các trọng số ma trận $W_1^{\text{folded}}$ trong Flash để bộ xử lý có thể tải dữ liệu liên tục theo khối 4 byte vào thanh ghi vi xử lý, kết hợp kỹ thuật mở vòng lặp (loop unrolling 4x).
+    \item \textbf{Tiết kiệm bộ nhớ đệm SRAM:} Thay vì phân bổ các vùng nhớ trung gian lớn, CMSIS-NN tái sử dụng bộ nhớ đệm hoạt động (Scratchpad/Activation Buffer) theo kiểu luân phiên. Nhờ đó, tổng dung lượng RAM đỉnh cho toàn bộ quá trình suy luận chỉ chiếm vỏn vẹn $3.6\text{ KB}$.
+\end{itemize}

@@ -1,0 +1,49 @@
+\subsection{Quy trình tổng thể hệ thống (System Pipeline)}
+
+Để giải quyết triệt để sự xung đột giữa độ chính xác nhận dạng kênh truyền và ràng buộc tài nguyên hạn chế trên các vi điều khiển nhúng, khóa luận đề xuất một quy trình phát triển và triển khai toàn diện mang tên \textbf{SPaG-Net} (Self-Pruning and Gated Network). 
+
+Quy trình tổng thể của hệ thống được tổ chức thành hai giai đoạn độc lập nhưng gắn kết chặt chẽ: \textbf{Pha 1 -- Phát triển ngoại tuyến trên máy tính (Offline Development on PC)} và \textbf{Pha 2 -- Triển khai thực thi trên vi điều khiển mục tiêu (Target Implementation on MCU)}. Toàn bộ kiến trúc quy trình gồm 7 bước tuần tự được thể hiện trực quan tại Hình \ref{fig:pipeline}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{images/pipeline.png}
+    \caption{Hình 2.1: Quy trình phát triển tổng thể của hệ thống SPaG-Net bao gồm hai pha: Phát triển ngoại tuyến (Phase 1) và Triển khai thực thi tại biên trên vi điều khiển (Phase 2)}
+    \label{fig:pipeline}
+\end{figure}
+
+\subsubsection{Pha 1: Phát triển ngoại tuyến trên máy chủ/PC (Offline Development)}
+
+Pha phát triển ngoại tuyến tận dụng năng lực tính toán mạnh mẽ của máy trạm để xử lý dữ liệu, huấn luyện mô hình học sâu kết hợp cơ chế phạt thưa, và tối ưu hóa toán học trước khi xuất mô hình sang định dạng nhúng:
+
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Bước 1: Thu thập và Tiền xử lý dữ liệu (Data Acquisition \& Preprocessing):} 
+    Dữ liệu được tổng hợp từ 5 bộ cơ sở dữ liệu UWB thực nghiệm tiêu chuẩn trong cộng đồng nghiên cứu (eWINE, Bregar, IULCD, OUCD, OIUD). Với mỗi lần thu nhận tín hiệu, chuỗi CIR gốc gồm 1016 điểm lấy mẫu được cắt tỉa thành một cửa sổ thu gọn $50$ mẫu ($\mathbf{x} \in \mathbb{R}^{50}$) bao quanh thời điểm xung đầu tiên (First Path). Đồng thời, $10$ đặc trưng vật lý quan trọng ($\mathbf{m} \in \mathbb{R}^{10}$) như công suất thu RSSI, mức nhiễu nền, tỷ số công suất đỉnh được trích xuất từ phần cứng, đi kèm nhãn nhị phân ($y \in \{0, 1\}$ tương ứng với LOS/NLOS).
+
+    \item \textbf{Bước 2: Xây dựng không gian cơ sở đặc trưng PCA (PCA Feature Basis Generation):} 
+    Một ma trận chiếu trực giao PCA cố định ($P \in \mathbb{R}^{50 \times 50}$) được tính toán sẵn từ tập dữ liệu huấn luyện. Việc giữ nguyên không gian 50 chiều (thay vì cắt bớt thủ công $k$ thành phần) giúp bảo toàn nguyên vẹn năng lượng và thông tin phân tán của dạng sóng CIR.
+
+    \item \textbf{Bước 3: Huấn luyện mô hình với cơ chế tự cắt tỉa (Model Training with Self-Pruning):} 
+    Mô hình được huấn luyện trên môi trường TensorFlow. Đầu vào gồm chuỗi CIR $\mathbf{x}$, vector metadata $\mathbf{m}$ và ma trận cơ sở $P$. Tại đây, một vector cổng học được $\mathbf{g} \in \mathbb{R}^{50}$ được nhân từng phần tử với vector hình chiếu PCA. Hàm mất mát tối ưu hóa bao gồm hàm mất mát phân loại Cross-Entropy kết hợp với thành phần điều chuẩn thưa $L_1$ đặt lên trọng số cổng:
+    \begin{equation}
+        \mathcal{L} = \mathcal{L}_{\text{CE}} + \lambda \|\mathbf{g}\|_1
+    \end{equation}
+    Cơ chế này ép các thành phần không quan trọng của vector cơ sở triệt tiêu dần về 0 một cách tự động và tối ưu nhất đối với từng tập dữ liệu.
+
+    \item \textbf{Bước 4: Tối ưu hóa mô hình bằng gập lớp toán học (Folded Model Generation):} 
+    Sau khi huấn luyện hoàn tất, các tham số tĩnh bao gồm ma trận PCA cố định $P$ và vector cổng thưa $\mathbf{g}$ được gập trực tiếp bằng toán học (Mathematical Folding) vào ma trận trọng số của lớp liên kết đầy đủ đầu tiên (Dense\_1). Kết quả sinh ra một mô hình thu gọn thuần túy MLP kiểu số thực 32-bit (FP32 Model), tiếp nhận trực tiếp đầu vào thô $[\mathbf{x}; \mathbf{m}] \in \mathbb{R}^{60}$ mà không phát sinh thêm bất kỳ chi phí tính toán tiền xử lý hay nhân ma trận trung gian nào lúc thực thi.
+\end{itemize}
+
+\subsubsection{Pha 2: Triển khai thực thi trên vi điều khiển mục tiêu (Target Implementation)}
+
+Pha triển khai tập trung vào việc biến đổi mô hình tối ưu sang định dạng số nguyên và nhúng vào phần cứng vi điều khiển:
+
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Bước 5: Lượng hóa toàn bộ số nguyên (Full-Integer Quantization -- PTQ):} 
+    Áp dụng kỹ thuật Lượng hóa sau huấn luyện (Post-Training Quantization -- PTQ) thông qua TensorFlow Lite. Một tập dữ liệu hiệu chuẩn (calibration set) gồm 500 mẫu đại diện được sử dụng để ước lượng chính xác phạm vi phân bố động của các kích hoạt (activation scales). Mô hình FP32 được chuyển đổi toàn diện sang định dạng Full-Integer INT8 (`.tflite`), đảm bảo cả trọng số và các tensor kích hoạt trung gian đều hoạt động trên miền số nguyên 8-bit có dấu.
+
+    \item \textbf{Bước 6: Biên dịch và nạp lên vi điều khiển (Compilation \& Deployment):} 
+    Mô hình INT8 được ánh xạ trực tiếp sang mã nguồn C/C++ tận dụng tối đa thư viện nhân CMSIS-NN của hãng ARM. Chương trình được biên dịch và nạp vào bo mạch vi điều khiển mục tiêu STM32F401RE (nhân ARM Cortex-M4 hoạt động ở xung nhịp $84\text{ MHz}$).
+
+    \item \textbf{Bước 7: Đánh giá thực thi tại biên (On-device Evaluation):} 
+    Toàn bộ tập kiểm thử (Test Set) được truyền xuống vi điều khiển qua cổng giao tiếp nối tiếp UART để tiến hành suy luận độc lập trên bo mạch. Hệ thống ghi nhận các chỉ số hiệu năng thực tế on-device bao gồm: dung lượng bộ nhớ Flash chứa trọng số (Model Size), lượng RAM tĩnh và đỉnh RAM tiêu thụ (Peak RAM), độ trễ thực thi cho một lần suy luận (Latency) và độ chính xác phân loại tổng thể.
+\end{itemize}

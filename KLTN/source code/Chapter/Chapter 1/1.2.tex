@@ -1,0 +1,59 @@
+\subsection{Đặc trưng kênh truyền CIR và hiện tượng phi tầm nhìn thẳng (NLOS)}
+
+\subsubsection{Mô hình toán học của đáp ứng xung kênh truyền (CIR)}
+
+Trong các hệ thống định vị vô tuyến băng siêu rộng (UWB), việc xác định khoảng cách chính xác phụ thuộc chủ yếu vào việc phát hiện chính xác thời điểm tới của tín hiệu đầu tiên (Time of Arrival -- ToA). Với băng thông tín hiệu cực rộng ($B \ge 500\text{ MHz}$), UWB cung cấp độ phân giải thời gian ở mức dưới nano-giây ($\Delta t \approx 1/B \le 2\text{ ns}$). Điều này cho phép máy thu tách biệt rõ ràng các thành phần đa đường (Multipath Components -- MPCs) riêng lẻ thay vì bị chồng lấn như trong các công nghệ băng hẹp thông thường (Wi-Fi, Bluetooth).
+
+Về mặt lý thuyết, kênh truyền vô tuyến UWB có thể được biểu diễn thông qua hàm đáp ứng xung kênh truyền (Channel Impulse Response -- CIR) rời rạc theo thời gian:
+\begin{equation}
+h(t) = \sum_{l=1}^{L} \alpha_l e^{j \phi_l} \delta(t - \tau_l)
+\end{equation}
+trong đó:
+\begin{itemize}[leftmargin=1.5cm]
+    \item $L$ là tổng số đường truyền tín hiệu tới được ăng-ten thu;
+    \item $\alpha_l$, $\phi_l$ và $\tau_l$ lần lượt là biên độ suy hao, góc pha và thời gian trễ truyền lan của thành phần đa đường thứ $l$;
+    \item $\delta(\cdot)$ là hàm delta Dirac biểu diễn xung đơn vị.
+\end{itemize}
+
+Trong các chip thu phát UWB thương mại phổ biến (tiêu biểu như DecaWave DW1000/DW3000 tuân theo chuẩn IEEE 802.15.4a/4z), bộ tích lũy CIR bên trong phần cứng sẽ ghi nhận biên độ phức của tín hiệu phản hồi. Dữ liệu này được lưu trữ trong thanh ghi CIR gồm $1016$ điểm lấy mẫu, với chu kỳ lấy mẫu xấp xỉ $1\text{ ns}$ (tương ứng tần số lấy mẫu khoảng $1\text{ GHz}$). Chuỗi $1016$ mẫu này chứa đựng toàn bộ chữ ký kênh truyền (channel signature), phản ánh đầy đủ cấu trúc môi trường vật lý xung quanh.
+
+\subsubsection{Hiện tượng tầm nhìn thẳng (LOS) và phi tầm nhìn thẳng (NLOS)}
+
+Dựa trên điều kiện môi trường lan truyền sóng, tín hiệu UWB giữa thiết bị phát (Tag) và thiết bị thu (Anchor) được chia làm hai trường hợp cơ bản:
+\begin{enumerate}[leftmargin=1.5cm]
+    \item \textbf{Tầm nhìn thẳng (Line-of-Sight -- LOS):} Giữa máy phát và máy thu có đường truyền thẳng thông thoáng, không tồn tại vật cản. Tín hiệu đầu tiên ghi nhận được trên CIR chính là đường truyền trực tiếp (Direct Path/First Path). Do đi theo đường ngắn nhất với suy hao nhỏ nhất, xung First Path có biên độ vượt trội, thời gian đến sớm nhất và năng lượng xung suy giảm nhanh chóng sau đó. Khoảng cách tính toán qua thời gian bay ToF hoàn toàn phản ánh trung thực khoảng cách vật lý thực tế:
+    \begin{equation}
+        d_{\text{meas}} = c \cdot \tau_1 = d_{\text{true}} + \epsilon
+    \end{equation}
+    trong đó $c$ là tốc độ ánh sáng, $\tau_1$ là thời gian đến của xung đầu tiên và $\epsilon \sim \mathcal{N}(0, \sigma^2)$ là nhiễu đo lường ngẫu nhiên (thường dưới $10\text{ cm}$).
+
+    \item \textbf{Phi tầm nhìn thẳng (Non-Line-of-Sight -- NLOS):} Đường truyền thẳng trực tiếp bị chắn bởi các chướng ngại vật như tường bê tông, cửa kim loại, đồ nội thất hoặc cơ thể người. Khi đó xảy ra hai tình huống NLOS:
+    \begin{itemize}
+        \item \textit{NLOS suy giảm (Attenuated NLOS):} Xung trực tiếp vẫn xuyên qua được vật cản nhưng bị suy giảm biên độ nghiêm trọng và vận tốc truyền lan bị chậm lại do hằng số điện môi của vật cản lớn hơn không khí ($\epsilon_r > 1$).
+        \item \textit{NLOS tắc nghẽn hoàn toàn (Blocked NLOS):} Xung trực tiếp bị chắn hoàn toàn, máy thu chỉ bắt được các tín hiệu phản xạ (reflected path), tán xạ (scattered path) hoặc nhiễu xạ (diffracted path) từ các bề mặt khác trong phòng.
+    \end{itemize}
+    Trong điều kiện NLOS, xung đầu tiên mà thuật toán phần cứng phát hiện được sẽ đến muộn hơn đường thẳng trực tiếp một khoảng thời gian trễ dương $\tau_{\text{bias}} > 0$. Điều này gây ra sai số đo khoảng cách dương đáng kể:
+    \begin{equation}
+        d_{\text{meas}} = d_{\text{true}} + c \cdot \tau_{\text{bias}} + \epsilon = d_{\text{true}} + b_{\text{NLOS}} + \epsilon
+    \end{equation}
+    với $b_{\text{NLOS}}$ có thể lên tới từ vài chục centimet đến hàng mét, dẫn tới sự sụp đổ độ chính xác của các thuật toán định vị không gian (như Trilateration hay Multilateration).
+\end{enumerate}
+
+\subsubsection{Phân tích đặc trưng tín hiệu CIR qua đồ thị thực nghiệm}
+
+Để minh chứng rõ ràng sự khác biệt hình thái tín hiệu giữa hai trạng thái truyền lan, Hình \ref{fig:cir_comparison} mô tả dạng sóng đáp ứng xung kênh truyền (CIR) được trích xuất từ dữ liệu thực nghiệm UWB qua 1016 điểm lấy mẫu.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{images/CIR.png}
+    \caption{Hình 1.1: So sánh đặc trưng đáp ứng xung kênh truyền (CIR) trong điều kiện LOS (đường màu xanh) và NLOS (đường màu đỏ)}
+    \label{fig:cir_comparison}
+\end{figure}
+
+Từ kết quả thực nghiệm tại Hình \ref{fig:cir_comparison}, ta rút ra các nhận xét quan trọng:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Đường LOS (màu xanh):} Xung tín hiệu giữ trạng thái tĩnh tại vùng nhiễu nền trước mẫu thứ $740$. Tại khoảng mẫu thứ $750$, tín hiệu đường thẳng tới ăng-ten tạo nên một xung nhọn dốc đứng, đạt giá trị biên độ cực đại vượt quá $23.000$ đơn vị. Ngay sau đỉnh First Path, năng lượng tín hiệu nhanh chóng phân rã và triệt tiêu trong vòng khoảng $20 - 30$ mẫu lấy mẫu.
+    \item \textbf{Đường NLOS (màu đỏ):} Do đường truyền trực tiếp bị che khuất hoặc suy hao mạnh, biên độ đỉnh xung chỉ đạt xấp xỉ $17.000$ đơn vị (thấp hơn đáng kể so với LOS). Đặc biệt, do hiện tượng phản xạ nhiều lần từ các vật thể xung quanh tạo nên hiện tượng trễ đa đường (multipath dispersion), đồ thị xuất hiện một chuỗi các xung thứ cấp kéo dài liên tục từ điểm mẫu $760$ đến tận sau mẫu $900$.
+\end{itemize}
+
+Sự khác biệt rõ nét về độ dốc xung đầu, tỷ số công suất đỉnh trên công suất trung bình, và độ trễ phân tán đa đường chính là cơ sở vật lý cốt lõi để xây dựng các thuật toán học máy phân loại trạng thái kênh truyền LOS/NLOS một cách tin cậy.

@@ -1,0 +1,74 @@
+\documentclass{article}
+\usepackage{emptypage} % xóa đánh số trang
+\usepackage{graphicx} % thư viện chèn ảnh
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \setmainfont{Liberation Serif}
+\else
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc} % để sử dụng tiếng việt
+\fi
+\usepackage{multicol}
+\usepackage{multirow}
+\usepackage[fontsize = 13pt]{scrextend} % font = 13 pt
+\usepackage[paperheight = 29.7cm, paperwidth = 21cm, right = 2cm, left = 3cm, top = 2cm, bottom = 2.5cm]{geometry} % căn lề chuẩn A4
+\usepackage{float} % set vị trí chèn ảnh
+\usepackage{tikz} % thư viện tạo khung bìa
+\usepackage{indentfirst} % thư viện thụt đầu dòng
+\usepackage{titlesec} % thư viện setup kiểu chữ
+\usepackage{booktabs}  % Định dạng bảng đẹp
+\usepackage{tocloft}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{mathtools}
+\usepackage{array}
+\usetikzlibrary{calc} % thư viện tikz
+\usepackage[labelformat=empty]{caption}
+\usepackage{amsmath} %soạn công thức toán, hệ phương trình nhiều hàng
+\captionsetup{labelformat=empty}
+
+% Giãn dòng
+\renewcommand{\baselinestretch}{1.3}
+
+% Khoảng cách đoạn
+\setlength{\parskip}{6pt}
+
+% Thụt đầu dòng
+\setlength{\parindent}{1cm}
+
+% Bảng
+\setlength{\tabcolsep}{8pt}
+\renewcommand{\arraystretch}{1.2}
+
+
+% ===== Heading 1 =====
+% Ví dụ: CHƯƠNG 1, GIỚI THIỆU
+\titlespacing*{\section}{0pt}{12pt}{12pt}
+\titleformat{\section}
+{\fontsize{16pt}{19pt}\selectfont\bfseries}
+{\thesection}{1em}{}
+
+
+% ===== Heading 2 =====
+% Ví dụ: 1.1 Tổng quan
+\titlespacing*{\subsection}{0pt}{12pt}{6pt}
+\titleformat{\subsection}
+{\fontsize{14pt}{17pt}\selectfont\bfseries}
+{\thesubsection}{1em}{}
+
+
+% ===== Heading 3 =====
+% Ví dụ: 1.1.1 ...
+\titlespacing*{\subsubsection}{0pt}{10pt}{6pt}
+\titleformat{\subsubsection}
+{\fontsize{13pt}{16pt}\selectfont\bfseries}
+{\thesubsubsection}{1em}{}
+
+
+% ===== Heading 4 =====
+\titlespacing*{\paragraph}{0pt}{10pt}{6pt}
+\titleformat{\paragraph}
+{\fontsize{13pt}{16pt}\selectfont\bfseries\itshape}
+{\theparagraph}{1em}{}

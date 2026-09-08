@@ -1,0 +1,96 @@
+\subsection{Kiến trúc mô hình SPaG-Net và Kỹ thuật gập lớp tuyến tính}
+
+\subsubsection{Cấu trúc mô hình trong giai đoạn huấn luyện (Training-Time Model)}
+
+Để khai thác tối đa cả thông tin dạng sóng vi mô lẫn các đại lượng vật lý vĩ mô của kênh truyền UWB, kiến trúc \textbf{SPaG-Net} được thiết kế dưới dạng mạng hai nhánh đa phương thức (multi-branch multimodal network). Hình \ref{fig:architecture} minh họa chi tiết cấu trúc mô hình ở hai pha: mô hình lúc huấn luyện (nửa trên) và mô hình gập lớp khi triển khai thực tế (nửa dưới).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{images/architechture.png}
+    \caption{Hình 2.2: Kiến trúc mô hình SPaG-Net trong giai đoạn huấn luyện (Training-Time Model) và kiến trúc tối ưu gập lớp Full-Integer INT8 triển khai trên STM32F401RE (Deployed Model)}
+    \label{fig:architecture}
+\end{figure}
+
+Trong giai đoạn huấn luyện, mô hình tiếp nhận hai nguồn thông tin độc lập:
+\begin{enumerate}[leftmargin=1.5cm]
+    \item \textbf{Nhánh xử lý dạng sóng CIR:} 
+    Chuỗi CIR được rút gọn thành một cửa sổ gồm 50 điểm mẫu bao quanh xung đầu tiên, biểu diễn bằng vector $\mathbf{x} \in \mathbb{R}^{50}$. Vector này đi qua một lớp chiếu trực giao PCA cố định (Frozen PCA) với ma trận cơ sở $P \in \mathbb{R}^{50 \times 50}$, chuyển đổi tín hiệu sang không gian tọa độ các thành phần chính:
+    \begin{equation}
+        \mathbf{z} = \mathbf{x} P \in \mathbb{R}^{50}
+    \end{equation}
+    Tiếp đó, vector $\mathbf{z}$ được đưa qua một tầng Cổng tự cắt tỉa học được (Learnable Gate) biểu diễn bởi vector trọng số $\mathbf{g} = [g_1, g_2, \dots, g_{50}]^T \in \mathbb{R}^{50}$. Đầu ra của cổng được tính thông qua phép nhân từng phần tử Hadamard:
+    \begin{equation}
+        \tilde{\mathbf{z}} = \mathbf{g} \odot \mathbf{z} \in \mathbb{R}^{50}, \quad \text{với } \tilde{z}_i = g_i \cdot z_i
+    \end{equation}
+    Dưới tác động của hàm mất mát phạt thưa $L_1$ trong quá trình huấn luyện:
+    \begin{equation}
+        \mathcal{L} = \mathcal{L}_{\text{CE}}(y, \hat{y}) + \lambda \sum_{i=1}^{50} |g_i|
+    \end{equation}
+    với $\lambda$ là siêu tham số điều chuẩn, cơ chế Cổng sẽ tự động triệt tiêu các trọng số $g_i$ của những hướng thành phần phụ ít mang giá trị phân biệt về sát mức $0$. Nhờ đó, mô hình tự động chọn lọc không gian đặc trưng tối ưu mà không cần kỹ sư phải thử nghiệm thủ công số chiều cắt bớt $k$.
+
+    \item \textbf{Nhánh đặc trưng vật lý phần cứng (Metadata):} 
+    Vector $\mathbf{m} \in \mathbb{R}^{10}$ bao gồm 10 chỉ số kênh truyền được đọc từ các thanh ghi chuyên dụng của chip DecaWave DW1000/DW3000 (như công suất thu tổng thể $P_{\text{rx}}$, công suất xung đầu $F_{\text{p}}$, mức nhiễu nền Noise, hệ số khuếch đại Peak Growth...).
+
+    \item \textbf{Tầng ghép nối và Bộ phân loại đa tầng (MLP Classifier):} 
+    Đặc trưng dạng sóng đã lọc $\tilde{\mathbf{z}}$ và vector siêu dữ liệu $\mathbf{m}$ được ghép nối (Concatenate) thành một vector đặc trưng hợp nhất:
+    \begin{equation}
+        \mathbf{h} = [\tilde{\mathbf{z}}; \mathbf{m}] \in \mathbb{R}^{60}
+    \end{equation}
+    Vector $\mathbf{h}$ được nạp vào mạng nơ-ron truyền thẳng gồm 3 tầng liên kết đầy đủ (Dense 64 -- Dense 64 -- Dense 32). Mỗi tầng ẩn được kết hợp với chuẩn hóa theo lô (Batch Normalization), hàm kích hoạt phi tuyến ReLU, và tỷ lệ loại bỏ ngẫu nhiên (Dropout) $0.25$ để hạn chế hiện tượng quá khớp (overfitting). Cuối cùng, tầng phân loại Softmax đưa ra phân bố xác suất cho hai lớp LOS và NLOS:
+    \begin{equation}
+        P(y = c \mid \mathbf{h}) = \frac{e^{\mathbf{w}_c^T \mathbf{h}_{\text{final}} + b_c}}{\sum_{j \in \{\text{LOS}, \text{NLOS}\}} e^{\mathbf{w}_j^T \mathbf{h}_{\text{final}} + b_j}}
+    \end{equation}
+\end{enumerate}
+
+\subsubsection{Kỹ thuật gập lớp toán học (Mathematical Folding)}
+
+Dù kiến trúc lúc huấn luyện mang lại độ chính xác cao và khả năng tự động cắt tỉa đặc trưng mạnh mẽ, việc triển khai nguyên vẹn khối Frozen PCA và khối Gate lên vi điều khiển sẽ gây ra tổn thất lớn về hiệu năng: phải lưu trữ thêm ma trận $P$ kích thước $50 \times 50$, cấp phát bộ nhớ đệm cho vector trung gian $\mathbf{z}$ và $\tilde{\mathbf{z}}$, cùng các phép nhân ma trận rời rạc.
+
+Để giải quyết triệt để vấn đề này, đề tài đề xuất giải pháp \textbf{Gập lớp toán học (Mathematical Folding)}, chứng minh rằng toàn bộ các phép biến đổi tuyến tính của khối PCA và khối Cổng đều có thể được hấp thụ hoàn toàn vào tầng Dense đầu tiên:
+
+Gọi ma trận trọng số và vector độ lệch của tầng Dense đầu tiên trong bộ phân loại MLP lần lượt là $W_1 \in \mathbb{R}^{60 \times 64}$ và $\mathbf{b}_1 \in \mathbb{R}^{64}$. Ta phân rã ma trận $W_1$ theo hai phần không gian đầu vào:
+\begin{equation}
+W_1 = \begin{bmatrix} W_{1,z} \\ W_{1,m} \end{bmatrix}
+\end{equation}
+trong đó $W_{1,z} \in \mathbb{R}^{50 \times 64}$ tương ứng với nhánh đặc trưng PCA $\tilde{\mathbf{z}}$, và $W_{1,m} \in \mathbb{R}^{10 \times 64}$ tương ứng với nhánh Metadata $\mathbf{m}$.
+
+Tín hiệu kích hoạt trước phi tuyến của tầng Dense\_1 được tính như sau:
+\begin{equation}
+\mathbf{a}_1 = \mathbf{h} W_1 + \mathbf{b}_1 = \tilde{\mathbf{z}} W_{1,z} + \mathbf{m} W_{1,m} + \mathbf{b}_1
+\end{equation}
+
+Mặt khác, phép biến đổi đặc trưng qua PCA và Cổng được biểu diễn qua dạng ma trận:
+\begin{equation}
+\label{eq:gate_matrix}
+\tilde{\mathbf{z}} = \mathbf{g} \odot \mathbf{z} = (\mathbf{x} P) \odot \mathbf{g} = \mathbf{x} \cdot P \cdot \operatorname{diag}(\mathbf{g})
+\end{equation}
+trong đó $\operatorname{diag}(\mathbf{g}) \in \mathbb{R}^{50 \times 50}$ là ma trận đường chéo nhận các phần tử của vector cổng $\mathbf{g}$ làm các giá trị trên đường chéo chính.
+
+Thay biểu thức (\ref{eq:gate_matrix}) vào thành phần $\tilde{\mathbf{z}} W_{1,z}$, ta có:
+\begin{equation}
+\tilde{\mathbf{z}} W_{1,z} = \left( \mathbf{x} \cdot P \cdot \operatorname{diag}(\mathbf{g}) \right) W_{1,z} = \mathbf{x} \left( P \cdot \operatorname{diag}(\mathbf{g}) \cdot W_{1,z} \right)
+\end{equation}
+
+Nhờ tính chất kết hợp của phép nhân ma trận, ta có thể nhân trước cụm ma trận tĩnh này ngay trên máy tính ngoại tuyến:
+\begin{equation}
+W_{1,x}^{\text{folded}} = P \cdot \operatorname{diag}(\mathbf{g}) \cdot W_{1,z} \in \mathbb{R}^{50 \times 64}
+\end{equation}
+
+Từ đó, ta xây dựng được ma trận trọng số gập tổng hợp duy nhất cho lớp đầu tiên:
+\begin{equation}
+W_1^{\text{folded}} = \begin{bmatrix} W_{1,x}^{\text{folded}} \\ W_{1,m} \end{bmatrix} \in \mathbb{R}^{60 \times 64}
+\end{equation}
+
+Khi đó, biểu thức tính toán của tầng Dense đầu tiên tại thời điểm suy luận rút gọn hoàn toàn về dạng:
+\begin{equation}
+\mathbf{a}_1 = [\mathbf{x}; \mathbf{m}] W_1^{\text{folded}} + \mathbf{b}_1
+\end{equation}
+
+\subsubsection{Mô hình triển khai nhúng tối ưu (Deployed Model)}
+
+Như thể hiện ở nửa dưới Hình \ref{fig:architecture}, mô hình sau khi gập lớp được chuyển đổi thành một mạng MLP tiêu chuẩn:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Đầu vào thô thống nhất:} Tiếp nhận trực tiếp chuỗi ghép $[\mathbf{x}; \mathbf{m}] \in \mathbb{R}^{60}$ từ thanh ghi phần cứng mà không qua bất kỳ khâu xử lý PCA hay hàm nhân cổng nào.
+    \item \textbf{Cấu trúc mạng thu gọn:} Tầng Dense\_1 gập ($60 \to 64$), tiếp nối bởi tầng Dense ($64 \to 32$), và tầng Softmax đầu ra (2 lớp).
+    \item \textbf{Tính tương thích tối đa với CMSIS-NN:} Mọi phép tính đều quy về phép nhân ma trận - vector (GEMV) tiêu chuẩn, cho phép lượng hóa nguyên vẹn sang chuẩn Full-Integer INT8 và khai thác tối đa các chỉ lệnh SIMD trên nhân ARM Cortex-M4 của vi điều khiển STM32F401RE.
+\end{itemize}

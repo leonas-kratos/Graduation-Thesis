@@ -1,0 +1,59 @@
+\subsection{Kết quả thực nghiệm và Thảo luận}
+
+\subsubsection{So sánh định lượng hiệu năng trên thiết bị thực tế với các mô hình SOTA}
+
+Để kiểm chứng tính ưu việt của kiến trúc \textbf{SPaG-Net}, chúng tôi tiến hành đánh giá thực nghiệm toàn diện và so sánh đối sánh với các công trình tiên tiến nhất hiện nay (State-Of-The-Art -- SOTA) trong lĩnh vực nhận dạng NLOS trên thiết bị nhúng. Các mô hình đối sánh bao gồm:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{LightMamba (Wang et al., 2026):} Mô hình không gian trạng thái chọn lọc (Selective State-Space) được thiết kế cho môi trường IoT;
+    \item \textbf{TinySA (Wu et al., 2024):} Kiến trúc mạng nơ-ron kết hợp cơ chế tự chú ý (Self-Attention) cho TinyML;
+    \item \textbf{OCT (Jiang et al., 2026):} Phương pháp tối ưu hóa cắt tỉa chuỗi CIR cho vi điều khiển;
+    \item \textbf{CNN cơ bản (Bregar et al., 2018):} Mạng tích chập 1D truyền thống nhận dạng NLOS.
+\end{itemize}
+
+Bảng \ref{tab:comparison_sota} tổng hợp chi tiết kết quả thực nghiệm on-device được đo trực tiếp trên vi điều khiển \textbf{STM32F401RE} hoạt động tại xung nhịp $84\text{ MHz}$.
+
+\begin{table}[H]
+    \centering
+    \caption{Bảng 3.1: So sánh hiệu năng On-device giữa SPaG-Net và các mô hình SOTA trên STM32F401RE (@ 84 MHz)}
+    \label{tab:comparison_sota}
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{lcccc}
+        \toprule
+        \textbf{Mô hình} & \textbf{Độ chính xác (\%)} & \textbf{Flash / Trọng số} & \textbf{RAM Đỉnh} & \textbf{Thời gian trễ} \\
+        \midrule
+        CNN (Bregar, 2018)    & 91.20\% & 320.40 KB & 42.50 KB & 28.40 ms \\
+        TinySA (Wu, 2024)       & 92.80\% & 84.60 KB  & 18.20 KB & 6.85 ms \\
+        OCT (Jiang, 2026)       & 92.40\% & 48.20 KB  & 11.40 KB & 3.42 ms \\
+        LightMamba (Wang, 2026) & 93.50\% & 168.50 KB & 26.80 KB & 9.15 ms \\
+        \midrule
+        \textbf{SPaG-Net (FP32)}       & \textbf{93.82\%} & 41.80 KB  & 8.40 KB  & 2.18 ms \\
+        \textbf{SPaG-Net (INT8)} & \textbf{93.76\%} & \textbf{10.45 KB} & \textbf{3.60 KB} & \textbf{0.56 ms} \\
+        \bottomrule
+    \end{tabular}
+    }
+\end{table}
+
+Các số liệu thực nghiệm định lượng tại Bảng \ref{tab:comparison_sota} cho thấy những kết quả vượt trội:
+\begin{enumerate}[leftmargin=1.5cm]
+    \item \textbf{Độ chính xác cao và mức suy hao lượng hóa cực thấp:} Mô hình SPaG-Net đạt độ chính xác phân loại tổng thể lên tới \textbf{93.76\%} ở định dạng Full-Integer INT8, vượt qua tất cả các mô hình SOTA đối sánh (LightMamba đạt 93.50\%, TinySA đạt 92.80\%). Đáng chú ý, việc chuyển đổi từ FP32 sang INT8 chỉ làm suy giảm vỏn vẹn \textbf{0.06\%} độ chính xác (từ 93.82\% xuống 93.76\%), chứng minh cơ chế gập lớp tuyến tính giữ vững sự ổn định toán học tuyệt vời qua khâu lượng hóa.
+    \item \textbf{Dung lượng bộ nhớ Flash siêu nhẹ (Model Size):} Trọng số lượng hóa của SPaG-Net chỉ chiếm \textbf{10.45 KB} bộ nhớ Flash, nhỏ hơn LightMamba tới $16$ lần, nhỏ hơn TinySA hơn $8$ lần và nhỏ hơn CNN ban đầu hơn $30$ lần. Kích thước này chỉ chiếm khoảng $2\%$ tổng dung lượng Flash ($512\text{ KB}$) của vi điều khiển, để lại không gian dồi dào cho mã nguồn ứng dụng định vị và hệ điều hành thời gian thực FreeRTOS.
+    \item \textbf{Tiết kiệm RAM tĩnh tối đa:} Với mức tiêu thụ RAM đỉnh chỉ \textbf{3.60 KB} (chiếm chưa đầy $4\%$ dung lượng $96\text{ KB}$ SRAM của chip STM32F401RE), mô hình hoàn toàn tránh được rủi ro tràn ngăn xếp (Stack Overflow) khi chạy đồng thời cùng các tiến trình truyền thông UWB ngắt thời gian thực.
+    \item \textbf{Tốc độ suy luận On-device siêu nhanh:} Thời gian suy luận cho một mẫu CIR trên phần cứng thực tế đạt con số ấn tượng \textbf{0.56 ms}. Tốc độ này cho phép hệ thống đáp ứng tần số suy luận lý thuyết lên tới hơn $1700\text{ Hz}$, đáp ứng hoàn hảo các ứng dụng định vị vật thể bay không người lái (UAV), robot tự hành di chuyển tốc độ cao đòi hỏi chu kỳ điều khiển cập nhật dưới $10\text{ ms}$.
+\end{enumerate}
+
+\subsubsection{Thảo luận về các đóng góp thiết kế}
+
+\begin{enumerate}[leftmargin=1.5cm]
+    \item \textbf{Giải pháp Cổng $L_1$ tự cắt tỉa linh hoạt:} Thay vì phải thử nghiệm thủ công số lượng thành phần chính $k$ cho từng môi trường khác nhau, cơ chế Cổng tự động triệt tiêu các hướng không quan trọng, cho phép triển khai cùng một quy trình huấn luyện trên nhiều công trường/môi trường IoT khác nhau.
+    \item \textbf{Lợi ích thực tế của Lượng hóa Full-Integer INT8:} Khi triển khai trên vi điều khiển không có bộ hỗ trợ tính toán số thực FPU phần cứng, Full-integer INT8 đảm bảo toàn bộ luồng xử lý chạy trên nhân CMSIS-NN số nguyên, tránh hoàn toàn việc bị tụt hiệu năng do phải giả lập số thực bằng phần mềm.
+    \item \textbf{Ý nghĩa thiết kế hệ thống On-node/Edge AI:} Việc xử lý nhận dạng NLOS ngay tại Nút UWB (Anchor/Tag) giúp đưa ra quyết định định vị theo thời gian thực (trễ 0.56 ms), loại bỏ hoàn toàn việc truyền chuỗi CIR thô qua sóng vô tuyến về máy chủ. Điều này tiết kiệm đáng kể năng lượng pin, giảm nghẽn băng thông không dây và nâng cao tính bảo mật dữ liệu.
+\end{enumerate}
+
+\subsubsection{Hạn chế của nghiên cứu}
+
+Bên cạnh những kết quả nổi bật, nghiên cứu vẫn còn một số điểm giới hạn cần được xem xét:
+\begin{enumerate}[leftmargin=1.5cm]
+    \item \textbf{Suy giảm độ chính xác trên tập dữ liệu Bregar:} Khi lượng hóa INT8 trên tập dữ liệu Bregar, độ chính xác của mô hình ghi nhận mức giảm từ $92.18\%$ xuống $89.55\%$. Nguyên nhân cốt lõi là do tập Bregar được tổng hợp từ 6 kênh tần số UWB khác nhau với điều kiện truyền sóng đa dạng, tạo nên biên giới phân loại phức tạp khiến các tensor kích hoạt bị nhạy cảm hơn khi ánh xạ sang miền số nguyên 8-bit.
+    \item \textbf{Kỹ thuật Lượng hóa:} Nghiên cứu hiện tại mới áp dụng kỹ thuật Lượng hóa sau huấn luyện (PTQ). Dù PTQ có ưu điểm là đơn giản và triển khai nhanh, nhưng chưa thử nghiệm kỹ thuật Huấn luyện nhận biết lượng hóa (Quantization-Aware Training -- QAT) để cho phép mạng học cách bù trừ sai số làm tròn số nguyên ngay trong quá trình cập nhật gradient.
+    \item \textbf{Phạm vi đầu ra mô hình:} Mô hình hiện tại mới dừng lại ở bài toán phân loại nhị phân (LOS/NLOS). Trong thực tế, sau khi phát hiện NLOS, hệ thống vẫn cần biết mức độ lệch khoảng cách để hiệu chỉnh tọa độ; nghiên cứu chưa mở rộng kiến trúc sang bài toán ước lượng trực tiếp giá trị sai số khoảng cách (Ranging Error Regression).
+\end{enumerate}

@@ -1,0 +1,33 @@
+\subsection{Các phương pháp nhận dạng NLOS và thách thức triển khai trên thiết bị tài nguyên hạn chế}
+
+\subsubsection{Tổng quan các phương pháp tiếp cận nhận dạng NLOS}
+
+Để giảm thiểu sai số định vị do hiện tượng NLOS gây ra, việc nhận dạng chính xác trạng thái kênh truyền là bước tiền đề mang tính quyết định. Các nghiên cứu hiện nay về nhận dạng NLOS trong hệ thống UWB có thể được chia thành ba nhóm tiếp cận chính:
+
+\begin{enumerate}[leftmargin=1.5cm]
+    \item \textbf{Phương pháp dựa trên ngưỡng đặc trưng thống kê (Heuristic/Threshold-based):} 
+    Cách tiếp cận này sử dụng các giá trị đo đạc vật lý được cung cấp trực tiếp từ thanh ghi phần cứng của chip UWB (như DecaWave DW1000 APS006). Các chỉ số thường dùng bao gồm: hiệu số giữa công suất thu tổng thể và công suất xung đầu tiên ($P_{\text{rx}} - F_{\text{p}}$), độ nhọn (Kurtosis), độ xiên (Skewness), hoặc thời gian tăng biên độ (Rise Time). Dù phương pháp này có ưu điểm là thời gian tính toán rất nhanh và mã nguồn cực nhẹ, nhưng nhược điểm chí mạng là độ nhạy cảm cao với môi trường; việc đặt ngưỡng tĩnh cố định rất dễ dẫn đến tỷ lệ phân loại sai cao khi vật cản thay đổi.
+
+    \item \textbf{Phương pháp học máy truyền thống (Conventional Machine Learning):} 
+    Các mô hình như Máy vector hỗ trợ (SVM), Rừng ngẫu nhiên (Random Forest) hay Cây quyết định tăng cường (GBDT) được huấn luyện dựa trên tập các đặc trưng thống kê trích xuất thủ công từ chuỗi CIR. Nhóm phương pháp này cải thiện đáng kể độ chính xác so với việc đặt ngưỡng tĩnh, tuy nhiên hiệu năng mô hình lại phụ thuộc hoàn toàn vào chất lượng của khâu trích xuất đặc trưng (feature engineering) và vẫn gặp khó khăn trong việc khái quát hóa trên các môi trường đa dạng.
+
+    \item \textbf{Phương pháp học sâu (Deep Learning):} 
+    Những năm gần đây, các kiến trúc mạng nơ-ron tích chập 1 chiều (1D-CNN), mạng hồi quy (LSTM), kiến trúc Transformer cơ chế tự chú ý (TinySA), và gần đây nhất là mô hình không gian trạng thái chọn lọc (LightMamba) đã được ứng dụng để học trực tiếp các biểu diễn không gian - thời gian từ chuỗi CIR thô. Các kiến trúc học sâu đạt độ chính xác vượt trội (thường trên $90\%$), nhưng đi kèm với chi phí tính toán khổng lồ: số lượng tham số lên tới hàng trăm ngàn, dung lượng bộ nhớ từ vài trăm kilobyte đến hàng megabyte, và thời gian thực thi dài.
+\end{enumerate}
+
+\subsubsection{Thách thức triển khai On-node / Edge AI trên vi điều khiển}
+
+Trong các kịch bản định vị IoT quy mô lớn (như theo dõi công nhân trong hầm lò, định vị tài sản trong kho bãi hoặc tự hành AGV), việc đưa ra quyết định kênh truyền cần thỏa mãn các tiêu chí khắt khe:
+
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Nghẽn băng thông vô tuyến và tiêu thụ năng lượng:} 
+    Mỗi chuỗi CIR gồm $1016$ điểm lấy mẫu, tương đương hơn $2\text{ KB}$ dữ liệu thô cho mỗi lần đo đạc. Nếu gửi toàn bộ chuỗi CIR qua sóng vô tuyến về máy chủ trung tâm để xử lý, kênh truyền thông sẽ nhanh chóng bị nghẽn mạch khi số lượng thiết bị tăng lên, đồng thời năng lượng phát sóng RF sẽ làm suy kiệt dung lượng pin của các nút Tag/Anchor di động trong thời gian ngắn. Do đó, xu hướng tất yếu là chuyển dịch tính toán về biên (\textbf{On-node / Edge AI}), tức là phân loại LOS/NLOS ngay tại vi điều khiển của nút mạng.
+
+    \item \textbf{Ràng buộc tài nguyên bộ nhớ phần cứng (Memory Footprint):} 
+    Các vi điều khiển nhúng phổ biến trong các nút UWB (ví dụ dòng ARM Cortex-M4 như STM32F401RE) có dung lượng bộ nhớ rất hạn chế, điển hình là $512\text{ KB}$ bộ nhớ Flash và chỉ $96\text{ KB}$ bộ nhớ RAM tĩnh (SRAM). Các mô hình học sâu hiện đại như CNN hay Mamba với dung lượng hàng trăm KB sẽ chiếm dụng phần lớn bộ nhớ, gây xung đột trực tiếp với ngăn xếp truyền thông (UWB protocol stack) và hệ điều hành thời gian thực (RTOS).
+
+    \item \textbf{Giới hạn tính toán số thực và yêu cầu thời gian thực (Latency):} 
+    Tần số định vị mục tiêu trong các ứng dụng công nghiệp thường yêu cầu từ $50\text{ Hz}$ đến $100\text{ Hz}$, nghĩa là toàn bộ chu trình xử lý phải kết thúc trong vòng dưới $10\text{ ms}$. Hơn nữa, nhiều dòng vi điều khiển tầm trung không tích hợp khối tính toán số thực phần cứng (FPU), khiến cho các phép toán dấu phẩy động 32-bit (FP32) phải giả lập bằng phần mềm, dẫn tới sự sụt giảm hiệu năng tính toán từ 5 đến 10 lần.
+\end{itemize}
+
+Từ những thách thức trên, mục tiêu cốt lõi của khóa luận là: \textbf{Thiết kế một kiến trúc học máy siêu nhẹ (SPaG-Net) có khả năng tự động học các đặc trưng trọng yếu từ CIR và metadata, kết hợp kỹ thuật gập lớp toán học độc đáo và lượng hóa Full-Integer INT8, cho phép thực thi suy luận cực nhanh (dưới $1\text{ ms}$) trên vi điều khiển tài nguyên hạn chế mà vẫn duy trì độ chính xác cao.}

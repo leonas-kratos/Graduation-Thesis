@@ -1,0 +1,19 @@
+\clearpage
+\begin{center}
+    {\bfseries\fontsize{20pt}{24pt}\selectfont
+    TÓM TẮT
+    }
+\end{center}
+\addcontentsline{toc}{section}{TÓM TẮT}
+
+\vspace{0.5cm}
+
+Công nghệ định vị vô tuyến băng siêu rộng (Ultra-Wideband -- UWB) là giải pháp hàng đầu cho các hệ thống định vị chính xác cao trong nhà nhờ độ phân giải thời gian bay (ToF) ở mức dưới nano-giây. Tuy nhiên, hiện tượng truyền sóng phi tầm nhìn thẳng (Non-Line-of-Sight -- NLOS) do vật cản che chắn gây ra sai số đo khoảng cách dương nghiêm trọng. Mặc dù các mô hình học sâu hiện đại đạt độ chính xác nhận dạng cao, nhưng độ phức tạp tính toán lớn khiến chúng không thể triển khai trực tiếp trên các vi điều khiển (MCU) tài nguyên hạn chế tại các nút UWB di động (Tag/Anchor). Ngược lại, việc truyền chuỗi đáp ứng xung kênh truyền (CIR) thô về máy chủ trung tâm lại làm nghẽn băng thông vô tuyến và tiêu hao năng lượng pin.
+
+Nhằm giải quyết triệt để thách thức trên, khóa luận đề xuất mô hình học máy siêu nhẹ \textbf{SPaG-Net} (Self-Pruning and Gated Network) phục vụ nhận dạng NLOS trực tiếp tại biên (Edge AI / TinyML). Mô hình kết hợp cửa sổ CIR cắt gọn $50$ mẫu và $10$ đặc trưng vật lý phần cứng (metadata), tích hợp cơ chế Cổng tự cắt tỉa học được với điều chuẩn thưa $L_1$ trên không gian cơ sở PCA cố định để tự động chọn lọc đặc trưng tối ưu mà không cần dò tìm tham số thủ công. Đặc biệt, nghiên cứu đề xuất và chứng minh kỹ thuật \textbf{Gập lớp toán học (Mathematical Folding)}, cho phép hòa tan toàn bộ phép chiếu PCA và vector Cổng vào ma trận trọng số của lớp Dense đầu tiên, chuyển đổi mô hình suy luận về dạng MLP thuần túy mà không phát sinh thêm chi phí tính toán hay bộ nhớ đệm trên thiết bị nhúng.
+
+Mô hình được lượng hóa toàn phần số nguyên \textbf{Full-Integer INT8} (PTQ) và tối ưu hóa bằng thư viện ARM CMSIS-NN trên vi điều khiển \textbf{STM32F401RE} (nhân ARM Cortex-M4 @ 84 MHz). Kết quả thực nghiệm trên 5 bộ cơ sở dữ liệu UWB chuẩn hóa (eWINE, Bregar, IULCD, OUCD, OIUD) chứng minh SPaG-Net đạt độ chính xác \textbf{93.76\%} (mức suy hao chỉ 0.06\% so với bản số thực FP32), dung lượng bộ nhớ Flash chỉ \textbf{10.45 KB}, tiêu thụ RAM đỉnh vỏn vẹn \textbf{3.60 KB}, và thời gian trễ suy luận on-device siêu nhanh \textbf{0.56 ms}, vượt trội so với các công trình tiên tiến nhất hiện nay (LightMamba, TinySA, OCT) cả về hiệu năng bộ nhớ và tốc độ thực thi thời gian thực.
+
+\vspace{0.8cm}
+\noindent\textbf{Từ khóa:} Định vị UWB, Nhận dạng NLOS, TinyML, SPaG-Net, Gập lớp toán học, Lượng hóa INT8, CMSIS-NN, STM32F401RE.
+\clearpage

@@ -1,0 +1,28 @@
+\subsection{Thiết lập thực nghiệm và tập cơ sở dữ liệu}
+
+\subsubsection{Các tập cơ sở dữ liệu UWB thực nghiệm}
+
+Để đánh giá toàn diện năng lực tổng quát hóa của mô hình \textbf{SPaG-Net} trong nhiều kịch bản truyền sóng khác nhau, nghiên cứu đã sử dụng $5$ bộ cơ sở dữ liệu UWB công khai tiêu chuẩn được đo đạc trong các môi trường vật lý thực tế:
+
+\begin{enumerate}[leftmargin=1.5cm]
+    \item \textbf{Tập dữ liệu Bregar (2018):} Gồm hàng chục ngàn mẫu đo đạc được thu thập trong môi trường văn phòng và hành lang phức tạp, sử dụng module DecaWave DW1000 kết hợp với 6 kênh vô tuyến UWB khác nhau (kênh 1, 2, 3, 4, 5, 7). Tập này có độ nhiễu cao và biên giới phân loại LOS/NLOS rất mờ do có sự xuất hiện của nhiều vật cản phản xạ đa dạng (kính, gỗ, tường gạch).
+    \item \textbf{Tập dữ liệu eWINE:} Đo đạc trong các kịch bản môi trường công nghiệp và nhà xưởng mở rộng, nơi có mật độ cấu trúc kim loại cao tạo nên hiện tượng tán xạ và giao thoa đa đường đặc biệt mạnh.
+    \item \textbf{Các tập dữ liệu IULCD, OUCD và OIUD:} Được đo đạc ở các môi trường kết hợp trong nhà (Indoor) và ngoài trời (Outdoor), ghi nhận cả trường hợp người đi bộ chắn ngang giữa thiết bị phát và thu.
+\end{enumerate}
+
+\subsubsection{Tiền xử lý và trích xuất đặc trưng}
+
+Quy trình tiền xử lý được thiết kế nhằm tối ưu hóa tính toán khi triển khai thực tế:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Cắt tỉa cửa sổ CIR ($\mathbf{x} \in \mathbb{R}^{50}$):} Thay vì xử lý toàn bộ $1016$ điểm mẫu gây lãng phí bộ nhớ và thời gian tính toán, thuật toán xác định vị trí chỉ số xung đầu tiên (First Path Index -- FPI) từ phần cứng, sau đó trích xuất một cửa sổ gồm $50$ mẫu liên tiếp bắt đầu từ $5$ mẫu trước FPI đến $44$ mẫu sau FPI. Cửa sổ này bao trọn năng lượng của xung trực tiếp và các thành phần đa đường thứ cấp ban đầu. Biên độ mẫu được chuẩn hóa chia cho giá trị đỉnh để đưa về thang đo $[0, 1]$.
+    \item \textbf{Vector siêu dữ liệu phần cứng ($\mathbf{m} \in \mathbb{R}^{10}$):} Trích xuất trực tiếp $10$ tham số vật lý từ thanh ghi của chip UWB theo khuyến nghị DecaWave APS006, bao gồm: mức công suất thu tín hiệu (Total RSSI), công suất xung đầu (First Path RSSI), độ lệch giữa hai mức công suất ($P_{\text{rx}} - F_{\text{p}}$), tỷ số công suất cực đại trên công suất xung đầu, ước lượng mức nhiễu nền chuẩn hóa, và các hệ số tích lũy bộ tiền tố (Preamble Accumulation).
+\end{itemize}
+
+\subsubsection{Môi trường phần cứng triển khai on-device}
+
+Để chứng minh tính khả thi của giải pháp Edge AI on-node, toàn bộ hệ thống thực thi được triển khai trên phần cứng thực tế:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Bo mạch xử lý vi điều khiển:} Sử dụng bo mạch phát triển \textbf{STM32 Nucleo-64} tích hợp vi điều khiển \textbf{STM32F401RE} của STMicroelectronics. Vi điều khiển trang bị lõi \textbf{ARM Cortex-M4} hoạt động ở tần số xung nhịp danh định $84\text{ MHz}$, dung lượng bộ nhớ chương trình $512\text{ KB}$ Flash và bộ nhớ dữ liệu $96\text{ KB}$ SRAM.
+    \item \textbf{Module thu phát UWB:} Tích hợp module UWB DecaWave DW1000/DW3000 hỗ trợ các dải tần số trung tâm $3.5 - 6.5\text{ GHz}$ với băng thông danh định $500\text{ MHz}$.
+    \item \textbf{Môi trường đo kiểm và công cụ phần mềm:} Mã nguồn mô hình được chuyển đổi qua TensorFlow Lite for Microcontrollers (TFLM) và tối ưu hóa bằng thư viện nhân số học CMSIS-NN v5.4.0. Đo đạc thời gian thực thi on-device được thực hiện thông qua bộ đếm xung chu kỳ phần cứng DWT (Data Watchpoint and Trace Cycle Counter) tích hợp sẵn trong nhân Cortex-M4, mang lại độ chính xác ở cấp độ chu kỳ đồng hồ (clock cycle).
+\end{itemize}

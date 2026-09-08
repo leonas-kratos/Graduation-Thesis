@@ -1,0 +1,22 @@
+\clearpage
+\section*{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
+\addcontentsline{toc}{section}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
+
+\subsection*{1. Kết luận}
+Khóa luận đã nghiên cứu và xây dựng thành công mô hình học máy siêu nhẹ mang tên \textbf{SPaG-Net}, phục vụ bài toán nhận dạng trạng thái kênh truyền phi tầm nhìn thẳng (NLOS) trong hệ thống định vị UWB trực tiếp trên các thiết bị vi điều khiển có tài nguyên phần cứng cực kỳ hạn chế. 
+
+Các đóng góp khoa học và kỹ thuật nổi bật của đề tài bao gồm:
+\begin{enumerate}[leftmargin=1.5cm]
+    \item \textbf{Cơ chế Cổng tự cắt tỉa $L_1$ linh hoạt:} Tích hợp thành công lớp cổng tham số học được trên không gian biểu diễn cơ sở PCA cố định, kết hợp với hàm mất mát điều chuẩn thưa $L_1$. Cơ chế này giúp tự động triệt tiêu các thành phần đặc trưng dư thừa hoặc kém phân biệt mà không đòi hỏi người phát triển phải tinh chỉnh thủ công số lượng thành phần chính $k$.
+    \item \textbf{Đề xuất kỹ thuật gập lớp toán học (Mathematical Folding):} Chứng minh toán học và hiện thực hóa việc gập hoàn toàn ma trận phép chiếu PCA và vector cổng học được vào ma trận trọng số của lớp liên kết đầy đủ (Dense) đầu tiên. Giải pháp này chuyển đổi mô hình lúc thực thi về cấu trúc mạng nơ-ron đa tầng (MLP) tiêu chuẩn, loại bỏ $100\%$ chi phí tính toán và bộ nhớ đệm dành cho tiền xử lý PCA khi suy luận on-device.
+    \item \textbf{Lượng hóa Full-Integer INT8 và tối ưu hóa nhúng:} Áp dụng thành công quy trình lượng hóa sau huấn luyện (PTQ) với 500 mẫu hiệu chuẩn, đưa toàn bộ trọng số và tensor kích hoạt về định dạng số nguyên 8-bit có dấu. Mô hình được biên dịch tối ưu hóa bằng thư viện nhân số học CMSIS-NN trên vi điều khiển STM32F401RE (nhân ARM Cortex-M4 @ 84 MHz).
+    \item \textbf{Hiệu năng vượt trội so với các mô hình SOTA:} Thực nghiệm trên phần cứng thực tế chứng minh mô hình đạt độ chính xác \textbf{93.76\%} ở định dạng INT8 (mức suy hao chỉ 0.06\% so với FP32), kích thước bộ nhớ Flash cực nhỏ chỉ \textbf{10.45 KB}, dung lượng RAM đỉnh chỉ \textbf{3.6 KB}, và thời gian suy luận siêu tốc \textbf{0.56 ms}. Hiệu năng này vượt trội hoàn toàn so với các nghiên cứu tiên tiến hiện nay như LightMamba, TinySA, hay OCT cả về độ nhỏ gọn của bộ nhớ lẫn tốc độ thực thi.
+\end{enumerate}
+
+\subsection*{2. Hướng phát triển trong tương lai}
+Để tiếp tục nâng cao tính hoàn thiện và mở rộng phạm vi ứng dụng của đề tài, các hướng nghiên cứu tiếp theo được đề xuất bao gồm:
+\begin{enumerate}[leftmargin=1.5cm]
+    \item \textbf{Huấn luyện nhận biết lượng hóa (Quantization-Aware Training -- QAT):} Nghiên cứu áp dụng kỹ thuật QAT để mô phỏng sai số làm tròn số nguyên ngay trong quá trình lan truyền tiến và lan truyền ngược, nhằm bù đắp sự suy giảm độ chính xác khi triển khai trên các tập dữ liệu tổng hợp đa kênh phức tạp như Bregar.
+    \item \textbf{Mở rộng sang bài toán Hồi quy bù sai số khoảng cách (Ranging Error Regression):} Mở rộng kiến trúc SPaG-Net không chỉ phân loại nhị phân LOS/NLOS mà còn hồi quy trực tiếp độ lớn sai số khoảng cách đo ($\Delta d$), giúp hệ thống định vị có thể trực tiếp bù trừ khoảng cách mà không cần loại bỏ các liên kết NLOS.
+    \item \textbf{Đo đạc mức tiêu thụ năng lượng và thử nghiệm trên phần cứng thế hệ mới:} Thực hiện đo lường định lượng công suất tiêu thụ thực tế (Power Consumption / Energy per Inference) trên các dòng chip UWB thế hệ mới (DecaWave DW3000 series tuân theo chuẩn IEEE 802.15.4z) nhằm hoàn thiện giải pháp hệ thống định vị thời gian thực bền bỉ về năng lượng.
+\end{enumerate}
