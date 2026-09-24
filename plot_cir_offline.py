@@ -53,7 +53,6 @@ def load_random_sample(csv_path: Path, seed: int):
 # ══════════════════════════════════════════════════════════════════════════════
 def plot_all_in_one():
     fig, axes = plt.subplots(3, 1, figsize=(14, 11), sharex=False)
-    fig.suptitle("CIR đầy đủ 1016 mẫu – 1 mẫu ngẫu nhiên mỗi nhãn", fontsize=14, fontweight="bold", y=1.01)
 
     for ax, (fname, label_int, display, color) in zip(axes, DATA_FILES):
         fpath = DATA_DIR / fname
@@ -77,7 +76,7 @@ def plot_all_in_one():
         ax.plot(x, cir, color=color, linewidth=0.8, alpha=0.85, label="CIR")
 
         label_str = f" (LABEL={int(label_val)})" if label_val is not None else ""
-        ax.set_title(f"Nhãn {label_int}: {display}{label_str}  –  file: {fname}", fontsize=11)
+        ax.set_title(f"Nhãn {label_int}: {display}{label_str}", fontsize=11)
         ax.set_xlabel("Chỉ số CIR", fontsize=9)
         ax.set_ylabel("Biên độ CIR", fontsize=9)
         ax.set_xlim(-5, 1020)
@@ -96,7 +95,6 @@ def plot_all_in_one():
 # ══════════════════════════════════════════════════════════════════════════════
 def plot_overlay():
     fig, ax = plt.subplots(figsize=(14, 5))
-    ax.set_title("Overlay CIR 3 nhãn – 1 mẫu ngẫu nhiên mỗi nhãn", fontsize=13, fontweight="bold")
 
     for fname, label_int, display, color in DATA_FILES:
         fpath = DATA_DIR / fname
@@ -124,7 +122,6 @@ def plot_overlay():
 # ══════════════════════════════════════════════════════════════════════════════
 def plot_fp_window_zoom():
     fig, axes = plt.subplots(1, 3, figsize=(15, 4), sharey=False)
-    fig.suptitle(f"Zoom cửa sổ FP-{FP_PRE}..FP+{FP_POST-1} (50 mẫu) – mỗi nhãn", fontsize=13, fontweight="bold")
 
     for ax, (fname, label_int, display, color) in zip(axes, DATA_FILES):
         fpath = DATA_DIR / fname
@@ -169,3 +166,4 @@ if __name__ == "__main__":
         plot_overlay()        # overlay 3 nhãn chồng lên nhau
         plot_fp_window_zoom() # zoom cửa sổ 50 mẫu quanh FP
         print("\nXong! 3 file ảnh đã lưu vào result/")
+
