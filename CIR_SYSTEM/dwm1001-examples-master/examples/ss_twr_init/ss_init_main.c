@@ -12,6 +12,7 @@
 #include "deca_device_api.h"
 #include "deca_regs.h"
 #include "port_platform.h"
+#include "app_uart.h"
 
 #define APP_NAME "SS TWR INIT v2.0 - PURE TDMA"
 
@@ -31,10 +32,10 @@
 #define ANCHOR_7 0x1007
 #define ANCHOR_8 0x1008
 
-#define NUM_ANCHORS 4
+#define NUM_ANCHORS 1
 
 /* CIR storage */
-#define CIR_SAMPLES_PER_ANCHOR 50
+#define CIR_SAMPLES_PER_ANCHOR 1016
 
 typedef struct {
     int16_t real;
@@ -187,12 +188,7 @@ int8_t RX_PWR(dwt_rxdiag_t diag)
 
 static void read_cir_samples_fast(cir_sample_t *samples, int fp_index)
 {
-    int start_idx = fp_index - 2;
-    if (start_idx < 0) start_idx = 0;
-
-    int max_idx = 1016 - CIR_SAMPLES_PER_ANCHOR;
-    if (start_idx > max_idx) start_idx = max_idx;
-
+    (void)fp_index;
     uint8_t buffer[CHUNK_SIZE * 4 + 1];
     int samples_read = 0;
 
@@ -201,7 +197,7 @@ static void read_cir_samples_fast(cir_sample_t *samples, int fp_index)
         int remaining  = CIR_SAMPLES_PER_ANCHOR - samples_read;
         int this_chunk = (remaining < CHUNK_SIZE) ? remaining : CHUNK_SIZE;
 
-        int byte_offset = (start_idx + samples_read) * 4;
+        int byte_offset = samples_read * 4;
 
         dwt_readaccdata(buffer, this_chunk * 4 + 1, byte_offset);
 
@@ -224,7 +220,7 @@ static cir_multipath_t compute_multipath_features(cir_sample_t *samples, int n)
 {
     cir_multipath_t mp = {0.0f, 0.0f, 0};
 
-    float mag[CIR_SAMPLES_PER_ANCHOR];
+    static float mag[CIR_SAMPLES_PER_ANCHOR];
     float mean = 0.0f;
 
     for (int i = 0; i < n; i++)
@@ -295,7 +291,7 @@ static void capture_anchor_diagnostics(uint8_t anchor_idx)
 
 static void print_all_distances(void)
 {
-    static char line_buffer[25000];
+    static char line_buffer[10000];
 
     complete_cycles++;
 
@@ -329,20 +325,33 @@ static void print_all_distances(void)
         //               config.dataRate,
         //               config.prf);
 
-        /* CIR magnitude */
+        /* CIR magnitude: 1016 mau dang HEX text 4 chu so (VD: ,01A2) */
+        static const char hex_digits[] = "0123456789ABCDEF";
         for (int s = 0; s < CIR_SAMPLES_PER_ANCHOR; s++)
         {
             int32_t  r         = data->cir_samples[s].real;
             int32_t  im        = data->cir_samples[s].img;
             uint32_t magnitude = sqrt_uint32((uint32_t)(r * r + im * im));
-            pos += sprintf(line_buffer + pos, ",%lu", magnitude);
+            if (magnitude > 0xFFFF) magnitude = 0xFFFF;
+
+            line_buffer[pos++] = ',';
+            line_buffer[pos++] = hex_digits[(magnitude >> 12) & 0x0F];
+            line_buffer[pos++] = hex_digits[(magnitude >> 8)  & 0x0F];
+            line_buffer[pos++] = hex_digits[(magnitude >> 4)  & 0x0F];
+            line_buffer[pos++] = hex_digits[magnitude & 0x0F];
         }
         line_buffer[pos++] = '|';
         line_buffer[pos++] = '\r';
         line_buffer[pos++] = '\n';
         line_buffer[pos]   = '\0';
 
-        printf("%s", line_buffer);
+        for (int k = 0; k < pos; k++)
+        {
+            while (app_uart_put((uint8_t)line_buffer[k]) != NRF_SUCCESS)
+            {
+                vTaskDelay(1);
+            }
+        }
     }
 }
 
