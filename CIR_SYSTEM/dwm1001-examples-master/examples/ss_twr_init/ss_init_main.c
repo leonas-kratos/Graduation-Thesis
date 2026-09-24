@@ -16,13 +16,13 @@
 #define APP_NAME "SS TWR INIT v2.0 - PURE TDMA"
 
 #define TIME_SLOT_MS          0
-#define RESPONSE_TIMEOUT_MS   5
+#define RESPONSE_TIMEOUT_MS   8
 #define CYCLE_DELAY_MS        2
 #define MAX_RETRIES_PER_CYCLE 3
 
 /* Device IDs */
 #define MY_INITIATOR_DEVICE_ID 0x5678
-#define ANCHOR_1 0x1002
+#define ANCHOR_1 0x1001
 #define ANCHOR_2 0x1002
 #define ANCHOR_3 0x1003
 #define ANCHOR_4 0x1004
@@ -31,7 +31,7 @@
 #define ANCHOR_7 0x1007
 #define ANCHOR_8 0x1008
 
-#define NUM_ANCHORS 1
+#define NUM_ANCHORS 4
 
 /* CIR storage */
 #define CIR_SAMPLES_PER_ANCHOR 50
@@ -309,7 +309,7 @@ static void print_all_distances(void)
                        anchor_ids[anchor_idx],
                        data->distance);
 
-        ///* FP_IDX, FP_AMP1, FP_AMP2, FP_AMP3, STDEV_NOISE, CIR_PWR, MAX_NOISE, RXPACC */
+        /* FP_IDX, FP_AMP1, FP_AMP2, FP_AMP3, STDEV_NOISE, CIR_PWR, MAX_NOISE, RXPACC */
         pos += sprintf(line_buffer + pos,
                        ",%u,%u,%u,%u,%u,%u,%u",
                        data->fp_index,

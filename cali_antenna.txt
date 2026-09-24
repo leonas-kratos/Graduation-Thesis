@@ -1,3 +1,8 @@
 For all anchor: 
 #define TX_ANT_DLY 16456
 #define RX_ANT_DLY 16325 
+
+0: LOS
+1: Board
+2: Glass
+3: Wall

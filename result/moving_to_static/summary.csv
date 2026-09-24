@@ -1,0 +1,2 @@
+dataset,mode,n_samples,n_features,acc_f32,acc_int8,macro_f1_f32,macro_f1_int8,size_f32_kb,size_i8_kb,lat_f32_ms,lat_int8_ms,n_open_pc,fold_delta_pp
+moving_to_static (moving_to_static),moving_to_static,40000,50,99.95,99.95,99.95,99.95,40.82,17.65,0.002,0.002,43,0.0
