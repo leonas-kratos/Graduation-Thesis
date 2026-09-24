@@ -1,2 +1,0 @@
-dataset,mode,n_samples,n_features,acc_f32,acc_int8,macro_f1_f32,macro_f1_int8,size_f32_kb,size_i8_kb,lat_f32_ms,lat_int8_ms,n_open_pc,fold_delta_pp
-combined (static+moving),combined,44000,50,95.41,95.34,95.4,95.33,40.82,17.65,0.002,0.002,49,0.0

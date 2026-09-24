@@ -1,6 +1,2 @@
-dataset,mode,n_samples,n_features,acc_f32,acc_int8,macro_f1_f32,macro_f1_int8,size_f32_kb,size_i8_kb,lat_f32_ms,lat_int8_ms,n_open_pc,fold_delta_pp
-static (static),static,4000,50,100.0,99.62,100.0,99.62,40.82,17.65,0.002,0.002,11,0.0
-combined (static+moving),combined,44000,50,95.41,95.34,95.4,95.33,40.82,17.65,0.002,0.002,49,0.0
-moving_to_static (moving_to_static),moving_to_static,40000,50,99.95,99.95,99.95,99.95,40.82,17.65,0.002,0.002,43,0.0
-static_to_moving (static_to_moving),static_to_moving,4000,50,67.94,68.01,66.36,66.45,40.82,17.65,0.002,0.002,6,0.0
-moving (moving),moving,40000,50,95.19,95.16,95.19,95.16,40.82,17.65,0.002,0.003,49,0.0
+dataset,files,fp_window,n_samples,n_features,acc_f32,acc_int8,macro_f1_f32,macro_f1_int8,size_f32_kb,size_i8_kb,lat_f32_ms,lat_int8_ms,n_open_pc,fold_delta_pp
+combined_3files,LOS_315G2 + BOARD + GLASS_315G2,FP-2..FP+47,30000,50,95.68,95.7,95.68,95.69,40.54,17.45,0.003,0.003,50,0.0

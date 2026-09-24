@@ -1,0 +1,2 @@
+dataset,files,fp_window,n_samples,n_features,acc_f32,acc_int8,macro_f1_f32,macro_f1_int8,size_f32_kb,size_i8_kb,lat_f32_ms,lat_int8_ms,n_open_pc,fold_delta_pp
+combined_3files,LOS_315G2 + BOARD + GLASS_315G2,FP-2..FP+47,30000,50,95.68,95.7,95.68,95.69,40.54,17.45,0.003,0.003,50,0.0

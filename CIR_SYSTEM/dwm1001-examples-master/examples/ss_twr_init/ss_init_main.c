@@ -18,7 +18,7 @@
 
 #define TIME_SLOT_MS          0
 #define RESPONSE_TIMEOUT_MS   8
-#define CYCLE_DELAY_MS        2
+#define CYCLE_DELAY_MS        0
 #define MAX_RETRIES_PER_CYCLE 3
 
 /* Device IDs */
