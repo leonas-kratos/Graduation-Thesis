@@ -1,60 +1,61 @@
 \clearpage
-\begin{center}
-    {\bfseries\fontsize{24pt}{28pt}\selectfont
-    LỜI MỞ ĐẦU
-    }
-\end{center}
+\section*{LỜI MỞ ĐẦU}
 \addcontentsline{toc}{section}{LỜI MỞ ĐẦU}
 
-\vspace{0.8cm}
+\vspace{0.3cm}
 
 \subsection*{Tính cấp thiết của đề tài}
-Trong thời đại cách mạng công nghiệp 4.0 và sự bùng nổ của Internet vạn vật (IoT), các dịch vụ dựa trên vị trí trong nhà (Indoor Location-Based Services -- LBS) đang đóng vai trò then chốt trong nhiều lĩnh vực: từ quản lý kho bãi thông minh, giám sát an toàn lao động trong các môi trường nguy hiểm, đến điều hướng cho robot tự hành và xe tự hành AGV trong các nhà máy sản xuất hiện đại. Trong số các công nghệ định vị vô tuyến hiện nay, công nghệ băng siêu rộng (Ultra-Wideband -- UWB) nổi lên như một giải pháp hàng đầu nhờ độ chính xác vượt trội ở mức độ dưới decimet, khả năng xuyên cản tốt và khả năng chống nhiễu đa đường cao.
 
-Tuy nhiên, thách thức lớn nhất làm suy giảm nghiêm trọng độ tin cậy của hệ thống định vị UWB là hiện tượng truyền sóng không tầm nhìn thẳng (Non-Line-of-Sight -- NLOS). Khi tín hiệu bị che khuất bởi các vật cản (như tường bê tông, kim loại, hoặc cơ thể người), thời gian lan truyền sóng bị trễ dương, gây ra sai số đo khoảng cách từ vài chục centimet đến hàng mét. Để khắc phục hiện tượng này, việc nhận dạng chính xác trạng thái kênh truyền LOS/NLOS là bước tiên quyết. 
+Các dịch vụ dựa trên vị trí trong nhà đang được ứng dụng rộng rãi trong quản lý kho bãi, giám sát an toàn lao động, điều hướng robot tự hành và nhiều lĩnh vực khác. Trong số các công nghệ định vị vô tuyến hiện có, công nghệ băng siêu rộng (Ultra-Wideband -- UWB) đạt được độ chính xác ở mức dưới decimet nhờ băng thông rất lớn, cho phép đo thời gian truyền sóng với độ phân giải thời gian cao.
 
-Các mô hình học sâu hiện đại đạt độ chính xác phân loại cao nhưng đòi hỏi tài nguyên tính toán và dung lượng bộ nhớ lớn, không thể triển khai trực tiếp trên các vi điều khiển hạn chế tài nguyên vốn có mặt trên các nút UWB di động (Tag/Anchor). Mặt khác, việc truyền chuỗi đáp ứng xung kênh truyền (CIR) thô về máy chủ trung tâm sẽ gây nghẽn băng thông vô tuyến và làm cạn kiệt pin thiết bị. Do đó, việc nghiên cứu và xây dựng một mô hình học máy siêu nhẹ, có khả năng thực thi suy luận trực tiếp tại biên (Edge AI / TinyML) trên các vi điều khiển giá thành thấp là một bài toán mang tính cấp thiết cả về mặt học thuật lẫn ứng dụng thực tiễn.
+Hạn chế lớn nhất của định vị UWB trong môi trường thực tế là hiện tượng truyền sóng phi tầm nhìn thẳng. Khi đường truyền thẳng giữa thiết bị di động và thiết bị cố định bị che chắn bởi vật cản, xung đầu tiên mà máy thu phát hiện được đến muộn hơn đường truyền trực tiếp, gây ra sai số đo cự ly dương có hệ thống với độ lớn phụ thuộc vào vật liệu và độ dày của vật cản. Do sai số này mang tính hệ thống, việc hiệu chỉnh nó đòi hỏi phải nhận dạng được trạng thái kênh truyền và phân biệt được loại vật cản gây ra sai lệch.
 
-\subsection*{Ý nghĩa khoa học và thực tiễn của đề tài}
-\textbf{Ý nghĩa khoa học:}
-\begin{itemize}
-    \item Đề xuất cơ chế Cổng tự cắt tỉa linh hoạt kết hợp điều chuẩn $L_1$ trên không gian biểu diễn cơ sở PCA cố định, khắc phục hạn chế của việc chọn thủ công số lượng thành phần chính $k$ và nâng cao khả năng khái quát hóa đặc trưng kênh truyền.
-    \item Chứng minh toán học cho kỹ thuật gập lớp tuyến tính (Mathematical Folding), cho phép hòa tan toàn bộ các phép biến đổi PCA và cơ chế Cổng vào lớp Dense đầu tiên, tạo ra một kiến trúc mạng MLP tiêu chuẩn không phát sinh thêm chi phí tính toán hay bộ nhớ trung gian khi suy luận.
-\end{itemize}
-
-\textbf{Ý nghĩa thực tiễn:}
-\begin{itemize}
-    \item Triển khai thành công mô hình Full-Integer INT8 trên vi điều khiển STM32F401RE sử dụng nhân tính toán tối ưu CMSIS-NN, đạt độ trễ suy luận chỉ $0.56\text{ ms}$, kích thước bộ nhớ Flash cực nhỏ $10.45\text{ KB}$ và RAM đỉnh $3.6\text{ KB}$.
-    \item Giải pháp cho phép phân loại kênh truyền theo thời gian thực ngay tại nút cảm biến, loại bỏ hoàn toàn việc truyền chuỗi CIR qua sóng vô tuyến, tiết kiệm năng lượng pin và giảm thiểu nghẽn mạng truyền thông IoT.
-\end{itemize}
+Về phương diện triển khai, có hai ràng buộc đối lập cần được giải quyết đồng thời. Nếu đưa toàn bộ chuỗi đáp ứng xung kênh truyền (Channel Impulse Response -- CIR) gồm $1016$ điểm mẫu về máy chủ trung tâm để xử lý, kênh truyền vô tuyến sẽ bị nghẽn khi số lượng thiết bị tăng và thời lượng pin của các nút di động bị suy giảm nhanh. Ngược lại, nếu đưa các mô hình học sâu có độ chính xác cao xuống chạy trực tiếp trên vi điều khiển của nút mạng, dung lượng bộ nhớ và năng lực tính toán hạn chế của thiết bị sẽ không đáp ứng được. Giải quyết được mâu thuẫn này là điều kiện để hiện thực hóa các hệ thống định vị UWB quy mô lớn.
 
 \subsection*{Mục tiêu nghiên cứu}
-\begin{itemize}
-    \item Nghiên cứu các đặc trưng hình thái của đáp ứng xung kênh truyền UWB (CIR) và các thông số vật lý phần cứng để phân biệt trạng thái LOS và NLOS.
-    \item Thiết kế và huấn luyện kiến trúc mô hình học máy nhẹ SPaG-Net với cơ chế tự động cắt tỉa đặc trưng.
-    \item Đề xuất và áp dụng kỹ thuật gập lớp tuyến tính để tối ưu hóa mô hình phục vụ triển khai nhúng.
-    \item Lượng hóa mô hình sang chuẩn Full-Integer INT8 và hiện thực hóa thực thi trên vi điều khiển dòng ARM Cortex-M4 (STM32F401RE), đo đạc và đánh giá đối sánh với các mô hình tiên tiến nhất hiện nay (SOTA).
+
+Mục tiêu tổng thể của đề tài là cải thiện độ chính xác định vị UWB trong nhà ở cả hai môi trường tầm nhìn thẳng và phi tầm nhìn thẳng. Để đạt được mục tiêu đó, khóa luận tập trung vào bài toán tiên quyết: nhận dạng trạng thái kênh truyền trực tiếp tại nút mạng. Các mục tiêu cụ thể bao gồm:
+
+\begin{itemize}[leftmargin=1.5cm]
+    \item Phân tích đặc trưng hình thái của chuỗi CIR trong các kịch bản thực nghiệm khác nhau nhằm làm rõ cơ chế gây ra sai số cự ly ở mỗi trạng thái kênh truyền.
+
+    \item Thiết kế và huấn luyện một kiến trúc học máy nhẹ có khả năng phân biệt đồng thời trạng thái tầm nhìn thẳng và từng loại vật cản phi tầm nhìn thẳng, với số tham số và kích thước mô hình phù hợp với tài nguyên của vi điều khiển trên nút UWB.
+
+    \item Đề xuất và áp dụng kỹ thuật gập lớp toán học nhằm loại bỏ các phép biến đổi trung gian ở thời điểm suy luận, bảo đảm mô hình triển khai không phát sinh chi phí tính toán tăng thêm.
+
+    \item Lượng hóa mô hình sang định dạng số nguyên 8-bit và đánh giá định lượng mức suy giảm chất lượng so với phiên bản dấu phẩy động, cùng với việc so sánh đối chiếu với các kiến trúc phổ biến khác trên cùng bộ dữ liệu.
 \end{itemize}
 
 \subsection*{Phương pháp nghiên cứu}
-Khóa luận kết hợp giữa nghiên cứu lý thuyết và thực nghiệm:
-\begin{itemize}
-    \item \textit{Nghiên cứu lý thuyết:} Phân tích mô hình toán học kênh truyền UWB, lý thuyết phân rã giá trị suy biến/thành phần chính (PCA), lý thuyết tối ưu hóa điều chuẩn thưa $L_1$, và các phương pháp lượng hóa mạng nơ-ron số nguyên.
-    \item \textit{Phương pháp thực nghiệm:} Sử dụng các bộ dữ liệu UWB thực tế công khai (eWINE, Bregar, IULCD, OUCD, OIUD) để huấn luyện và kiểm thử mô hình trên TensorFlow/Keras; xây dựng luồng nhúng và biên dịch mã nguồn C/C++ với CMSIS-NN trên phần cứng vi điều khiển STM32F401RE.
+
+Khóa luận kết hợp giữa nghiên cứu lý thuyết và nghiên cứu thực nghiệm:
+
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textit{Nghiên cứu lý thuyết:} Phân tích mô hình toán học của kênh truyền UWB và nguồn gốc sai số phi tầm nhìn thẳng; lý thuyết phân tích thành phần chính; lý thuyết điều chuẩn thưa $L_1$ và bài toán Lasso; nguyên lý lượng hóa affine và cơ chế suy luận số nguyên hoàn toàn 8-bit.
+
+    \item \textit{Nghiên cứu thực nghiệm:} Xây dựng hệ thống thu thập dữ liệu trên phần cứng UWB thương mại; xây dựng luồng xử lý dữ liệu, huấn luyện, gập lớp và lượng hóa mô hình; đánh giá hiệu năng phân loại đa lớp trên tập kiểm tra độc lập và so sánh đối chiếu với các kiến trúc tham chiếu.
 \end{itemize}
 
 \subsection*{Đối tượng và phạm vi nghiên cứu}
-\begin{itemize}
-    \item \textbf{Đối tượng nghiên cứu:} Tín hiệu đáp ứng xung kênh truyền (CIR) và thông số vật lý của hệ thống vô tuyến UWB (chuẩn IEEE 802.15.4a/4z, phần cứng DecaWave DW1000/DW3000); các kỹ thuật nén mô hình học máy (Tỉa thưa, Gập lớp, Lượng hóa INT8).
-    \item \textbf{Phạm vi nghiên cứu:} Bài toán phân loại nhị phân trạng thái kênh truyền (LOS/NLOS) phục vụ định vị trong nhà; triển khai thực nghiệm trên vi điều khiển STM32F401RE lõi ARM Cortex-M4 @ 84 MHz.
+
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textit{Đối tượng nghiên cứu:} Chuỗi đáp ứng xung kênh truyền thu nhận từ phần cứng thu phát UWB DecaWave DW1000 theo chuẩn IEEE 802.15.4a; các kỹ thuật thiết kế và tối ưu mô hình học máy cho thiết bị nhúng, bao gồm cơ chế cổng học được, gập lớp toán học và lượng hóa số nguyên 8-bit.
+
+    \item \textit{Phạm vi nghiên cứu:} Bài toán phân loại ba trạng thái kênh truyền gồm tầm nhìn thẳng, vật cản gỗ và vật cản kính, ở cự ly $3{,}15\text{ m}$ trong môi trường trong nhà. Các chỉ số được đánh giá định lượng gồm độ chính xác, độ chính xác dự đoán, độ phủ, chỉ số F1, số tham số, dung lượng tệp mô hình và thời gian suy luận.
+
+    \item \textit{Giới hạn phạm vi:} Khóa luận tập trung vào bài toán nhận dạng trạng thái kênh truyền, là bước tiên quyết của quá trình hiệu chỉnh sai số. Bước ước lượng và bù trừ giá trị sai lệch cự ly, cùng với việc triển khai và đo đạc mô hình trực tiếp trên vi điều khiển, được xác định là nội dung của giai đoạn nghiên cứu tiếp theo.
 \end{itemize}
 
 \subsection*{Bố cục của khóa luận}
-Ngoài phần Lời mở đầu, Tóm tắt, Kết luận và Tài liệu tham khảo, khóa luận được chia thành 3 chương nội dung chính:
-\begin{itemize}
-    \item \textbf{Chương I: Giới thiệu về hệ thống định vị sử dụng Ultra-Wideband (UWB):} Trình bày tổng quan công nghệ UWB, đặc trưng kênh truyền tín hiệu CIR, hiện tượng truyền sóng phi tầm nhìn thẳng NLOS và các thách thức khi triển khai On-node TinyML trên vi điều khiển.
-    \item \textbf{Chương II: Kiến trúc mô hình SPaG-Net và Quy trình hệ thống:} Trình bày chi tiết quy trình 2 pha gồm 7 bước phát triển và triển khai; mô tả kiến trúc mô hình học máy SPaG-Net, cơ chế cổng tự tỉa $L_1$ và chứng minh kỹ thuật gập lớp toán học.
-    \item \textbf{Chương III: Thực nghiệm, Lượng hóa và Đánh giá trên vi điều khiển:} Mô tả các bộ cơ sở dữ liệu UWB, quy trình lượng hóa Full-Integer INT8, tối ưu hóa CMSIS-NN, kết quả đo đạc thực nghiệm on-device và so sánh đối sánh với các mô hình SOTA.
+
+Ngoài phần lời mở đầu, tóm tắt, kết luận và tài liệu tham khảo, khóa luận được chia thành ba chương nội dung:
+
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textit{Chương I -- Tổng quan về định vị trong nhà bằng công nghệ UWB và bài toán phi tầm nhìn thẳng:} Trình bày nguyên lý định vị UWB, mô hình toán học của chuỗi CIR, nguồn gốc và ảnh hưởng của sai số phi tầm nhìn thẳng, các nhóm phương pháp nhận dạng trạng thái kênh truyền hiện có, và các ràng buộc khi triển khai tính toán tại nút mạng.
+
+    \item \textit{Chương II -- Cơ sở lý thuyết và kiến trúc mô hình SPaG-Net đề xuất:} Trình bày cơ sở lý thuyết của các kỹ thuật được sử dụng, kiến trúc mô hình đề xuất trong giai đoạn huấn luyện, chứng minh kỹ thuật gập lớp toán học, và quy trình phát triển, triển khai mô hình.
+
+    \item \textit{Chương III -- Hệ thống thực nghiệm và kết quả đánh giá:} Trình bày cấu hình phần cứng, kịch bản thu thập dữ liệu, quy trình tiền xử lý và phân chia tập dữ liệu, quy trình huấn luyện và lượng hóa mô hình, các kết quả đánh giá định lượng, phần thảo luận và các hạn chế của kết quả hiện tại.
 \end{itemize}
 
 \clearpage

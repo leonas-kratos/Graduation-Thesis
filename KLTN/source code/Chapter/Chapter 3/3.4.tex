@@ -1,0 +1,167 @@
+\subsection{Kết quả thực nghiệm và thảo luận}
+
+\subsubsection{Kết quả phân loại của mô hình đề xuất}
+\label{subsec:ket_qua_spag}
+
+Mô hình sau khi gập lớp được đánh giá trên tập kiểm tra gồm $6.000$ mẫu, trong đó mỗi nhãn chiếm $2.000$ mẫu. Bảng \ref{tab:f32_vs_int8} so sánh hai phiên bản dấu phẩy động 32-bit và số nguyên 8-bit.
+
+\begin{table}[H]
+    \centering
+    \caption{So sánh kết quả giữa phiên bản dấu phẩy động 32-bit và số nguyên 8-bit trên tập kiểm tra}
+    \label{tab:f32_vs_int8}
+    \begin{tabular}{lccc}
+        \toprule
+        \textbf{Chỉ số} & \textbf{Dấu phẩy động 32-bit} & \textbf{Số nguyên 8-bit} & \textbf{Chênh lệch} \\
+        \midrule
+        Độ chính xác tổng thể & $95{,}68\%$ & $95{,}70\%$ & $+0{,}02$ điểm phần trăm \\
+        Chỉ số F1 vĩ mô & $95{,}68\%$ & $95{,}69\%$ & $+0{,}01$ điểm phần trăm \\
+        Kích thước tệp mô hình & $40{,}54\text{ KB}$ & $17{,}45\text{ KB}$ & nén $2{,}32$ lần \\
+        Độ trễ suy luận trên CPU máy tính & $0{,}003\text{ ms}$ & $0{,}003\text{ ms}$ & không đổi \\
+        Số mẫu dự đoán đúng & $5.741/6.000$ & $5.742/6.000$ & $+1$ mẫu \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Kết quả cho thấy lượng hóa số nguyên 8-bit gần như không gây suy giảm chất lượng mô hình: độ chính xác thay đổi $+0{,}02$ điểm phần trăm, tương ứng đúng một mẫu trên tổng số $6.000$ mẫu kiểm tra. Với cỡ mẫu này, sai số chuẩn của ước lượng độ chính xác xấp xỉ $0{,}26$ điểm phần trăm, nên mức chênh lệch quan sát được nằm hoàn toàn trong phạm vi sai số thống kê. Có thể kết luận rằng phiên bản số nguyên 8-bit bảo toàn chất lượng phân loại của mô hình gốc trong khi kích thước tệp giảm $2{,}32$ lần, đây là kết quả quan trọng đối với mục tiêu triển khai trên vi điều khiển.
+
+Bảng \ref{tab:per_label} trình bày chi tiết các chỉ số đánh giá theo từng nhãn của phiên bản số nguyên 8-bit.
+
+\begin{table}[H]
+    \centering
+    \caption{Các chỉ số đánh giá theo từng nhãn của phiên bản số nguyên 8-bit}
+    \label{tab:per_label}
+    \begin{tabular}{lccccc}
+        \toprule
+        \textbf{Nhãn} & \textbf{Số mẫu} & \textbf{Số mẫu đúng} & \textbf{Độ chính xác dự đoán} & \textbf{Độ phủ} & \textbf{Chỉ số F1} \\
+        \midrule
+        LOS   & $2.000$ & $1.925$ & $92{,}64\%$ & $96{,}25\%$ & $94{,}41\%$ \\
+        Board & $2.000$ & $1.982$ & $98{,}71\%$ & $99{,}10\%$ & $98{,}90\%$ \\
+        Glass & $2.000$ & $1.835$ & $95{,}87\%$ & $91{,}75\%$ & $93{,}77\%$ \\
+        \midrule
+        \textbf{Trung bình vĩ mô} & $6.000$ & $5.742$ & $\mathbf{95{,}74\%}$ & $\mathbf{95{,}70\%}$ & $\mathbf{95{,}69\%}$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Mức độ khó của ba nhãn không đồng đều rõ rệt. Nhãn Board đạt độ chính xác cao nhất với $99{,}10\%$, phù hợp với phân tích dạng sóng ở mục \ref{subsec:phan_tich_cir}: vật cản gỗ làm suy giảm mạnh biên độ xung đầu tiên nên trạng thái này tách biệt rõ ràng khỏi hai trạng thái còn lại. Nhãn Glass có độ chính xác thấp nhất với $91{,}75\%$, cũng phù hợp với dự đoán vì tấm kính giữ lại phần lớn biên độ đỉnh của xung đầu tiên nên dạng sóng gần với trạng thái tầm nhìn thẳng. Đáng chú ý là độ chính xác dự đoán của nhãn LOS chỉ đạt $92{,}64\%$, thấp hơn cả nhãn Glass, cho thấy phần lớn sai sót của mô hình là việc gán nhầm mẫu Glass thành LOS.
+
+\subsubsection{Phân tích ma trận nhầm lẫn}
+
+Hình \ref{fig:cm_f32} và Hình \ref{fig:cm_int8} biểu diễn ma trận nhầm lẫn của hai phiên bản mô hình trên tập kiểm tra.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{images/cm_combined_3files_f32.png}
+    \caption{Ma trận nhầm lẫn của mô hình dấu phẩy động 32-bit trên tập kiểm tra}
+    \label{fig:cm_f32}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{images/cm_combined_3files_int8.png}
+    \caption{Ma trận nhầm lẫn của mô hình số nguyên 8-bit trên tập kiểm tra}
+    \label{fig:cm_int8}
+\end{figure}
+
+Ma trận nhầm lẫn của phiên bản số nguyên 8-bit có dạng:
+\begin{equation}
+\text{CM}_{\text{INT8}} = \begin{bmatrix}
+1925 & 5 & 70 \\
+9 & 1982 & 9 \\
+144 & 21 & 1835
+\end{bmatrix}
+\label{eq:cm_int8}
+\end{equation}
+trong đó hàng tương ứng với nhãn thực và cột tương ứng với nhãn dự đoán, theo thứ tự LOS, Board và Glass.
+
+Cấu trúc sai số cho thấy hai đặc điểm rõ rệt. Thứ nhất, mọi ô ngoài đường chéo đều có giá trị nhỏ, cho thấy mô hình không có xu hướng thiên lệch hệ thống về một nhãn bất kỳ. Thứ hai, sai số tập trung gần như hoàn toàn vào cặp nhãn Glass và LOS: có $144$ mẫu Glass bị dự đoán thành LOS và $70$ mẫu LOS bị dự đoán thành Glass, chiếm $214$ trong tổng số $258$ sai sót của toàn bộ mô hình, tương đương $83\%$. Các nhầm lẫn có liên quan tới nhãn Board chỉ chiếm $44$ mẫu.
+
+Sự mất cân đối giữa hai chiều nhầm lẫn của cặp Glass -- LOS cũng đáng lưu ý: số mẫu Glass bị nhận nhầm thành LOS ($144$) gấp đôi chiều ngược lại ($70$). Nguyên nhân nằm ở đặc điểm hình thái đã phân tích ở Chương I: kênh Glass có biên độ đỉnh tương đương kênh LOS và chỉ khác biệt ở cấu trúc đuôi xung, nên khi mức nhiễu nền che lấp phần đuôi, dạng sóng của một mẫu Glass có thể trùng với dạng sóng LOS. Việc mô hình có xu hướng dự đoán về phía LOS trong trường hợp mơ hồ là hợp lý về mặt thống kê vì đây là trạng thái phổ biến và có phương sai nhỏ hơn trong không gian đặc trưng.
+
+Đối với mục tiêu hiệu chỉnh sai số, đặc tính sai số này có ý nghĩa thực tiễn. Một mẫu Glass bị nhận nhầm thành LOS sẽ khiến hệ thống bỏ qua bước bù trừ và giữ nguyên khoảng cách đo chứa sai lệch dương, trong khi một mẫu LOS bị nhận nhầm thành Glass sẽ khiến hệ thống áp một lượng bù trừ không cần thiết. Cả hai loại sai sót đều làm suy giảm độ chính xác định vị, do đó hướng xử lý phù hợp là sử dụng xác suất đầu ra của mô hình để đưa ra quyết định mềm kèm ngưỡng chi phí, thay vì chỉ dùng nhãn rời rạc có xác suất cao nhất.
+
+\subsubsection{So sánh với các kiến trúc học sâu khác}
+
+Để đánh giá tính hợp lý của kiến trúc đề xuất, mô hình SPaG-Net được so sánh với ba kiến trúc phổ biến trên cùng bộ dữ liệu và cùng giao thức phân chia tập: mạng tích chập một chiều hai tầng, mạng truyền thẳng đa tầng có cùng cấu trúc tầng ẩn, và mạng hồi quy bộ nhớ dài -- ngắn hai tầng. Kết quả được tổng hợp trong Bảng \ref{tab:model_comparison}.
+
+\begin{table}[H]
+    \centering
+    \caption{So sánh bốn kiến trúc mô hình trên cùng bộ dữ liệu}
+    \label{tab:model_comparison}
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{lcccccc}
+        \toprule
+        \textbf{Kiến trúc} & \textbf{Độ chính xác} & \textbf{F1 vĩ mô} & \textbf{Số tham số} & \textbf{Thời gian suy luận} & \textbf{Thời gian huấn luyện} & \textbf{Số epoch} \\
+        \midrule
+        Mạng tích chập (CNN)      & $95{,}85\%$ & $95{,}85\%$ & $58.435$ & $9{,}087\text{ ms}$ & $41{,}5\text{ s}$ & $36$ \\
+        Mạng truyền thẳng (MLP)   & $95{,}52\%$ & $95{,}51\%$ & $10.243$ & $6{,}379\text{ ms}$ & $23{,}8\text{ s}$ & $68$ \\
+        Mạng đề xuất (SPaG-Net)   & $95{,}95\%$ & $95{,}94\%$ & $12.793$ & $6{,}927\text{ ms}$ & $24{,}3\text{ s}$ & $66$ \\
+        Mạng hồi quy (LSTM)       & $91{,}82\%$ & $91{,}82\%$ & $30.467$ & $165{,}157\text{ ms}$ & $422{,}4\text{ s}$ & $88$ \\
+        \bottomrule
+    \end{tabular}
+    }
+\end{table}
+
+Hình \ref{fig:comparison_chart} biểu diễn trực quan độ chính xác, chỉ số F1 vĩ mô và độ chính xác trên từng nhãn của bốn kiến trúc.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{images/comparison_chart.png}
+    \caption{So sánh độ chính xác, chỉ số F1 vĩ mô và độ chính xác trên từng nhãn của bốn kiến trúc mô hình}
+    \label{fig:comparison_chart}
+\end{figure}
+
+Các nhận xét rút ra từ Bảng \ref{tab:model_comparison} và Hình \ref{fig:comparison_chart} như sau:
+
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Về độ chính xác:} Hai kiến trúc dẫn đầu là mạng đề xuất và mạng tích chập với độ chính xác lần lượt $95{,}95\%$ và $95{,}85\%$, chênh lệch $0{,}10$ điểm phần trăm. Với cỡ mẫu kiểm tra $6.000$ mẫu, sai số chuẩn của ước lượng xấp xỉ $0{,}26$ điểm phần trăm, do đó khác biệt này không có ý nghĩa thống kê. Khóa luận vì vậy không kết luận mô hình đề xuất vượt trội về độ chính xác, mà tập trung vào tương quan giữa độ chính xác và chi phí tài nguyên.
+
+    \item \textbf{Về số tham số:} Mạng tích chập cần $58.435$ tham số, gấp $5{,}7$ lần số tham số của mô hình đề xuất sau khi gập lớp ($10.243$ tham số), trong khi độ chính xác tương đương. Đây là lợi thế có ý nghĩa quyết định đối với bài toán triển khai tại biên, bởi dung lượng bộ nhớ Flash của vi điều khiển là tài nguyên khan hiếm nhất.
+
+    \item \textbf{Về thời gian suy luận:} Mạng hồi quy có thời gian suy luận trung bình $165{,}157\text{ ms}$, gấp khoảng $18$ đến $26$ lần các kiến trúc còn lại, do phải xử lý tuần tự theo từng bước thời gian. Với yêu cầu cập nhật vị trí ở tần số hàng chục Hertz, kiến trúc này không đáp ứng được ràng buộc thời gian thực. Cần lưu ý rằng các giá trị thời gian trong bảng được đo bằng giao diện Keras trên CPU của máy tính, bao gồm cả chi phí của lớp giao tiếp phần mềm, nên chỉ có ý nghĩa so sánh tương đối giữa các kiến trúc.
+
+    \item \textbf{Về độ chính xác trên từng nhãn:} Mạng đề xuất đạt độ chính xác cao nhất trên nhãn LOS ($96{,}6\%$), vốn là nhãn quan trọng nhất đối với bài toán hiệu chỉnh sai số vì đây là trạng thái không cần bù trừ. Mạng tích chập nhỉnh hơn ở nhãn Glass ($94{,}5\%$ so với $92{,}1\%$), phù hợp với khả năng của phép tích chập trong việc phát hiện các mẫu hình cục bộ trên đuôi xung.
+\end{itemize}
+
+Cần lưu ý rằng SPaG-Net trong Bảng \ref{tab:model_comparison} được huấn luyện và đánh giá bằng một kịch bản độc lập trên mô hình Keras trước khi gập lớp và lượng hóa, trong khi kết quả ở mục \ref{subsec:ket_qua_spag} được đo trên tệp TensorFlow Lite đã gập lớp và lượng hóa số nguyên. Hai kết quả chênh lệch $0{,}27$ điểm phần trăm, tương đương $16$ trên $6.000$ mẫu kiểm tra. Sai khác này được ghi nhận công khai và nằm trong phạm vi biến động giữa các lần chạy; do đó khi so sánh với mạng tích chập, mô hình đề xuất nên được xem là tương đương về độ chính xác chứ không phải vượt trội.
+
+Hình \ref{fig:cm_all} biểu diễn ma trận nhầm lẫn của cả bốn kiến trúc, cho thấy cấu trúc sai số của mạng đề xuất có cùng dạng với mạng tích chập và mạng truyền thẳng, trong khi mạng hồi quy mắc sai số lớn hơn trên cả nhãn LOS và Glass.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{images/confusion_matrices_all.png}
+    \caption{Ma trận nhầm lẫn của bốn kiến trúc mô hình trên tập kiểm tra}
+    \label{fig:cm_all}
+\end{figure}
+
+\subsubsection{Thảo luận về hiệu quả của lượng hóa và kỹ thuật gập lớp}
+\label{sec:thao_luan}
+
+\textbf{Về mức độ suy giảm do lượng hóa.} Kết quả ở Bảng \ref{tab:f32_vs_int8} cho thấy lượng hóa số nguyên 8-bit không làm suy giảm chất lượng phân loại trên bộ dữ liệu này. Có hai nguyên nhân lý giải kết quả này. Thứ nhất, mô hình có kích thước nhỏ với khoảng mười nghìn tham số nên số phép tính tích lũy trong mỗi lần suy luận không lớn, do đó sai số tích lũy của phép lượng hóa được giữ ở mức thấp. Thứ hai, các tầng chuẩn hóa theo lô đặt xen giữa các tầng liên kết đầy đủ có tác dụng ổn định phân bố của tensor kích hoạt, nhờ đó dải động của từng tầng được co lại và phép ánh xạ sang miền số nguyên 8-bit ít mất mát thông tin hơn.
+
+\textbf{Về vai trò thực tế của khối PCA và cơ chế cổng.} Như đã phân tích ở mục \ref{subsec:gap_lop}, với hệ số điều chuẩn $\lambda = 10^{-2}$, toàn bộ $50$ hướng thành phần chính đều được giữ lại và mô hình sau khi gập có đúng $10.243$ tham số, bằng với một mạng truyền thẳng cùng cấu trúc tầng ẩn. Kết quả này cho thấy đóng góp của kiến trúc đề xuất không nằm ở việc giảm số tham số, mà nằm ở hai điểm: thứ nhất, phép chiếu trực giao PCA tạo ra hệ tọa độ trong đó các hướng biến thiên chính của dữ liệu CIR được tách bạch, giúp quá trình tối ưu hội tụ nhanh hơn và đạt độ chính xác cao hơn ở cùng ngân sách tham số; thứ hai, kỹ thuật gập lớp bảo đảm lợi ích đó không phải trả giá bằng chi phí suy luận tăng thêm, do toàn bộ khối PCA và khối cổng được hấp thụ vào tầng đầu tiên trước khi triển khai. So sánh giữa mạng đề xuất và mạng truyền thẳng thuần túy trong Bảng \ref{tab:model_comparison} cho thấy mức cải thiện $0{,}43$ điểm phần trăm về độ chính xác, tương ứng khoảng $26$ mẫu trên tập kiểm tra; mức cải thiện này tuy nhỏ nhưng nhất quán và không đi kèm chi phí tài nguyên.
+
+\textbf{Về giới hạn của cơ chế điều chuẩn thưa.} Kết quả cho thấy cơ chế cổng với $\lambda = 10^{-2}$ chưa tạo ra được mô hình thưa thực sự. Để cơ chế tự cắt tỉa phát huy tác dụng như tên gọi của kiến trúc, cần khảo sát các giá trị $\lambda$ lớn hơn và đánh giá đánh đổi giữa mức độ thưa và độ chính xác. Đây là nội dung được xác định cho giai đoạn nghiên cứu tiếp theo.
+
+\textbf{Ý nghĩa đối với bài toán hiệu chỉnh sai số.} Kết quả phân loại đạt được là điều kiện cần cho bước hiệu chỉnh sai số, nhưng chưa phải là kết quả hiệu chỉnh. Mô hình hiện tại cho biết trạng thái kênh truyền của từng phép đo, từ đó cung cấp cơ sở để quyết định có bù trừ hay không đối với khoảng cách đo. Ba hướng phát triển tiếp theo được xác định: xây dựng bảng giá trị bù trừ $b_{\text{NLOS}}$ theo từng loại vật cản và cự ly; thay thế quyết định phân loại rời rạc bằng một tầng ước lượng giá trị bù trừ liên tục nhận đầu vào là xác suất phân loại; và tích hợp trực tiếp nhãn trạng thái vào bài toán bình phương tối thiểu có trọng số ở công thức \eqref{eq:wls} thông qua việc gán trọng số thấp cho các liên kết bị nghi ngờ.
+
+\subsubsection{Các hạn chế của kết quả hiện tại}
+\label{sec:hanche}
+
+Nhằm bảo đảm tính khách quan của các kết luận, các hạn chế của kết quả hiện tại được liệt kê tường minh như sau:
+
+\begin{enumerate}[leftmargin=1.5cm]
+    \item \textbf{Chưa triển khai và đo đạc trên vi điều khiển.} Toàn bộ số liệu về kích thước mô hình và độ trễ trong khóa luận được đo trong môi trường máy tính bằng trình thông dịch TensorFlow Lite. Mức tiêu thụ bộ nhớ RAM và độ trễ thực tế khi mô hình chạy trên vi điều khiển nRF52832 chưa được đo, do đó các kết luận về khả năng đáp ứng yêu cầu thời gian thực mới dừng ở mức đánh giá qua số tham số và kích thước tệp.
+
+    \item \textbf{Dữ liệu chỉ ở một cự ly và một cấu hình hình học.} Cả ba kịch bản đều được thu thập ở cự ly $3{,}15\text{ m}$ với một cặp vị trí cố định. Ảnh hưởng của cự ly và góc tới lên dạng sóng CIR chưa được khảo sát, trong khi đây là hai yếu tố ảnh hưởng trực tiếp tới giá trị sai lệch $b_{\text{NLOS}}$.
+
+    \item \textbf{Chưa đánh giá khả năng tổng quát hóa sang môi trường mới.} Tập kiểm tra được lấy từ cùng điều kiện thí nghiệm với tập huấn luyện, do đó kết quả $95{,}70\%$ phản ánh năng lực phân loại trong cùng một môi trường đo chứ chưa phản ánh được khả năng thích ứng khi chuyển sang phòng khác hoặc bố trí vật cản khác.
+
+    \item \textbf{Hạn chế về số lớp và loại vật cản.} Bộ dữ liệu chỉ gồm ba trạng thái là tầm nhìn thẳng, vật cản gỗ và vật cản kính. Chương trình phần sụn hiện đã định nghĩa thêm một nhãn cho vật cản tường nhưng chưa thu thập đủ dữ liệu, trong khi các vật cản phổ biến khác như vách kim loại hoặc cơ thể người cũng chưa được khảo sát. Mô hình hiện tại vì vậy chưa bao quát được đầy đủ các tình huống gặp trong thực tế.
+
+    \item \textbf{Chưa có dữ liệu nhãn cho bài toán hiệu chỉnh sai số.} Trường cự ly do phần cứng trả về trong quá trình thu thập chịu ảnh hưởng của trễ hệ thống chưa được bù trừ triệt để và của sai số phi tầm nhìn thẳng, nên chưa thể dùng làm căn cứ ước lượng giá trị sai lệch thực tế. Để thực hiện bước hiệu chỉnh, cần một quy trình đo bổ sung với khoảng cách tham chiếu được xác lập độc lập và trễ ăng-ten được hiệu chuẩn lại cho từng nút.
+
+    \item \textbf{Cơ chế điều chuẩn thưa chưa phát huy tác dụng.} Với $\lambda = 10^{-2}$, không có hướng thành phần chính nào bị triệt tiêu, do đó mô hình triển khai có cùng số tham số với một mạng truyền thẳng thông thường. Cần khảo sát thêm các giá trị $\lambda$ khác để đánh giá đầy đủ cơ chế này.
+\end{enumerate}
+
+Việc nhận diện đầy đủ các hạn chế trên là cơ sở để xác định lộ trình nghiên cứu tiếp theo được trình bày trong phần kết luận của khóa luận.

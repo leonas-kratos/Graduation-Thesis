@@ -1,49 +1,67 @@
-\subsection{Quy trình tổng thể hệ thống (System Pipeline)}
+\subsection{Cơ sở lý thuyết của các kỹ thuật được sử dụng}
 
-Để giải quyết triệt để sự xung đột giữa độ chính xác nhận dạng kênh truyền và ràng buộc tài nguyên hạn chế trên các vi điều khiển nhúng, khóa luận đề xuất một quy trình phát triển và triển khai toàn diện mang tên \textbf{SPaG-Net} (Self-Pruning and Gated Network). 
+Nội dung của mục này trình bày ba kỹ thuật nền tảng được sử dụng trong khóa luận: phân tích thành phần chính, điều chuẩn thưa $L_1$ và lượng hóa số nguyên 8-bit. Việc phân tích cơ sở lý thuyết là tiền đề để trình bày kiến trúc mô hình đề xuất ở mục \ref{sec:spagnet} và kỹ thuật gập lớp ở mục \ref{sec:folding}.
 
-Quy trình tổng thể của hệ thống được tổ chức thành hai giai đoạn độc lập nhưng gắn kết chặt chẽ: \textbf{Pha 1 -- Phát triển ngoại tuyến trên máy tính (Offline Development on PC)} và \textbf{Pha 2 -- Triển khai thực thi trên vi điều khiển mục tiêu (Target Implementation on MCU)}. Toàn bộ kiến trúc quy trình gồm 7 bước tuần tự được thể hiện trực quan tại Hình \ref{fig:pipeline}.
+\subsubsection{Chuẩn hóa dữ liệu và phân tích thành phần chính}
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.98\textwidth]{images/pipeline.png}
-    \caption{Hình 2.1: Quy trình phát triển tổng thể của hệ thống SPaG-Net bao gồm hai pha: Phát triển ngoại tuyến (Phase 1) và Triển khai thực thi tại biên trên vi điều khiển (Phase 2)}
-    \label{fig:pipeline}
-\end{figure}
+Các mẫu CIR sau khi trích xuất có biên độ chênh lệch lớn giữa các mẫu trong cùng một chuỗi, do đó dữ liệu được chuẩn hóa theo phân phối chuẩn (chuẩn hóa Z-score) trước khi đưa vào mô hình:
+\begin{equation}
+x'_j = \frac{x_j - \mu_j}{\sigma_j}
+\label{eq:zscore}
+\end{equation}
+trong đó $\mu_j$ và $\sigma_j$ lần lượt là giá trị trung bình và độ lệch chuẩn của mẫu thứ $j$ trên tập huấn luyện. Việc chuẩn hóa giúp các thành phần có đơn vị biên độ khác nhau đóng góp tương đương vào quá trình tối ưu và ổn định hóa quá trình huấn luyện.
 
-\subsubsection{Pha 1: Phát triển ngoại tuyến trên máy chủ/PC (Offline Development)}
+Phân tích thành phần chính (Principal Component Analysis -- PCA) là phép biến đổi trực giao chiếu dữ liệu lên hệ tọa độ mới, trong đó các trục tọa độ được sắp xếp theo mức độ biến thiên của dữ liệu. Với ma trận dữ liệu đã chuẩn hóa $X \in \mathbb{R}^{N \times d}$, ma trận hiệp phương sai được tính như sau:
+\begin{equation}
+C = \frac{1}{N-1} X^{\top} X \in \mathbb{R}^{d \times d}
+\end{equation}
+các thành phần chính thu được từ việc phân tích trị riêng của $C$. Ma trận cơ sở $P \in \mathbb{R}^{d \times k}$ được lập từ $k$ vector riêng ứng với $k$ trị riêng lớn nhất, và phép chiếu dữ liệu sang không gian thành phần chính được viết dưới dạng:
+\begin{equation}
+\mathbf{z} = \mathbf{x} P \in \mathbb{R}^{k}
+\label{eq:pca_proj}
+\end{equation}
+Do các vector riêng trực giao với nhau, khi $k = d$ thì $P$ là ma trận trực giao và phép biến đổi \eqref{eq:pca_proj} bảo toàn toàn bộ thông tin của dữ liệu gốc. Trong thực tế, người ta thường chọn $k < d$ để giảm số chiều, với đánh đổi là một phần năng lượng phương sai bị loại bỏ. Việc lựa chọn $k$ theo cách thủ công có hai nhược điểm: nếu $k$ quá nhỏ thì mất mát thông tin phân tán, còn nếu $k$ quá lớn thì giữ lại cả các hướng nhiễu, và trong cả hai trường hợp giá trị tối ưu của $k$ phụ thuộc vào từng môi trường đo đạc. Khóa luận chọn giữ nguyên $k = d = 50$ để bảo toàn thông tin, và thay việc cắt bớt số chiều bằng một cơ chế học được trình bày ở mục \ref{sec:spagnet}.
 
-Pha phát triển ngoại tuyến tận dụng năng lực tính toán mạnh mẽ của máy trạm để xử lý dữ liệu, huấn luyện mô hình học sâu kết hợp cơ chế phạt thưa, và tối ưu hóa toán học trước khi xuất mô hình sang định dạng nhúng:
+\subsubsection{Điều chuẩn thưa $L_1$ và bài toán Lasso}
 
+Điều chuẩn thưa $L_1$ là kỹ thuật bổ sung một số hạng tỷ lệ với tổng trị tuyệt đối của các tham số vào hàm mất mát \cite{tibshirani1996}. Với bài toán hồi quy, dạng điều chuẩn này được biết đến với tên gọi Lasso và có đặc tính đẩy một phần các hệ số về đúng giá trị không, nhờ đó tạo ra mô hình thưa. Xét bài toán tối ưu tổng quát:
+\begin{equation}
+\min_{\bm{\theta}} \; \mathcal{L}_{\text{data}}(\bm{\theta}) + \lambda \lVert \bm{\theta} \rVert_1
+\label{eq:lasso}
+\end{equation}
+trong đó $\mathcal{L}_{\text{data}}$ là hàm mất mát trên dữ liệu và $\lambda \geq 0$ là hệ số điều chuẩn. Về mặt hình học, số hạng $L_1$ tạo ra vùng ràng buộc có dạng đa diện với các đỉnh nằm trên các trục tọa độ, khiến nghiệm tối ưu có xu hướng rơi vào các đỉnh, tức là một số thành phần của $\bm{\theta}$ nhận giá trị bằng không. Đặc tính này khác với điều chuẩn $L_2$, vốn chỉ co nhỏ các hệ số mà không triệt tiêu chúng.
+
+Giá trị của $\lambda$ quyết định mức độ thưa của nghiệm: $\lambda$ càng lớn thì số thành phần bị triệt tiêu càng nhiều, đổi lại có thể làm suy giảm năng lực biểu diễn của mô hình. Trong khóa luận, điều chuẩn $L_1$ được áp dụng lên vector trọng số của tầng cổng trong kiến trúc đề xuất, với mục đích để mô hình tự điều chỉnh mức độ quan trọng của từng hướng đặc trưng thay vì người thiết kế phải lựa chọn thủ công.
+
+\subsubsection{Lượng hóa số nguyên 8-bit và suy luận số nguyên thuần}
+
+Lượng hóa là phép ánh xạ các tensor số thực sang miền số nguyên có biểu diễn nhỏ hơn. Với lượng hóa affine, quan hệ giữa giá trị thực $r$ và giá trị số nguyên $q$ tương ứng được biểu diễn như sau:
+\begin{equation}
+r \approx S \cdot (q - Z)
+\label{eq:quant_affine}
+\end{equation}
+và phép lượng hóa một giá trị thực được thực hiện theo:
+\begin{equation}
+q = \mathrm{clamp}\left( \mathrm{round}\left( \frac{r}{S} \right) + Z, \; q_{\min}, \; q_{\max} \right)
+\label{eq:quant_round}
+\end{equation}
+trong đó:
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Bước 1: Thu thập và Tiền xử lý dữ liệu (Data Acquisition \& Preprocessing):} 
-    Dữ liệu được tổng hợp từ 5 bộ cơ sở dữ liệu UWB thực nghiệm tiêu chuẩn trong cộng đồng nghiên cứu (eWINE, Bregar, IULCD, OUCD, OIUD). Với mỗi lần thu nhận tín hiệu, chuỗi CIR gốc gồm 1016 điểm lấy mẫu được cắt tỉa thành một cửa sổ thu gọn $50$ mẫu ($\mathbf{x} \in \mathbb{R}^{50}$) bao quanh thời điểm xung đầu tiên (First Path). Đồng thời, $10$ đặc trưng vật lý quan trọng ($\mathbf{m} \in \mathbb{R}^{10}$) như công suất thu RSSI, mức nhiễu nền, tỷ số công suất đỉnh được trích xuất từ phần cứng, đi kèm nhãn nhị phân ($y \in \{0, 1\}$ tương ứng với LOS/NLOS).
-
-    \item \textbf{Bước 2: Xây dựng không gian cơ sở đặc trưng PCA (PCA Feature Basis Generation):} 
-    Một ma trận chiếu trực giao PCA cố định ($P \in \mathbb{R}^{50 \times 50}$) được tính toán sẵn từ tập dữ liệu huấn luyện. Việc giữ nguyên không gian 50 chiều (thay vì cắt bớt thủ công $k$ thành phần) giúp bảo toàn nguyên vẹn năng lượng và thông tin phân tán của dạng sóng CIR.
-
-    \item \textbf{Bước 3: Huấn luyện mô hình với cơ chế tự cắt tỉa (Model Training with Self-Pruning):} 
-    Mô hình được huấn luyện trên môi trường TensorFlow. Đầu vào gồm chuỗi CIR $\mathbf{x}$, vector metadata $\mathbf{m}$ và ma trận cơ sở $P$. Tại đây, một vector cổng học được $\mathbf{g} \in \mathbb{R}^{50}$ được nhân từng phần tử với vector hình chiếu PCA. Hàm mất mát tối ưu hóa bao gồm hàm mất mát phân loại Cross-Entropy kết hợp với thành phần điều chuẩn thưa $L_1$ đặt lên trọng số cổng:
+    \item $S > 0$ là hệ số tỷ lệ, được xác định từ dải động $[\alpha, \beta]$ của tensor và miền giá trị số nguyên đích:
     \begin{equation}
-        \mathcal{L} = \mathcal{L}_{\text{CE}} + \lambda \|\mathbf{g}\|_1
+        S = \frac{\beta - \alpha}{q_{\max} - q_{\min}}
+        \label{eq:scale}
     \end{equation}
-    Cơ chế này ép các thành phần không quan trọng của vector cơ sở triệt tiêu dần về 0 một cách tự động và tối ưu nhất đối với từng tập dữ liệu.
-
-    \item \textbf{Bước 4: Tối ưu hóa mô hình bằng gập lớp toán học (Folded Model Generation):} 
-    Sau khi huấn luyện hoàn tất, các tham số tĩnh bao gồm ma trận PCA cố định $P$ và vector cổng thưa $\mathbf{g}$ được gập trực tiếp bằng toán học (Mathematical Folding) vào ma trận trọng số của lớp liên kết đầy đủ đầu tiên (Dense\_1). Kết quả sinh ra một mô hình thu gọn thuần túy MLP kiểu số thực 32-bit (FP32 Model), tiếp nhận trực tiếp đầu vào thô $[\mathbf{x}; \mathbf{m}] \in \mathbb{R}^{60}$ mà không phát sinh thêm bất kỳ chi phí tính toán tiền xử lý hay nhân ma trận trung gian nào lúc thực thi.
+    \item $Z$ là điểm không, biểu diễn giá trị thực $0$ trong miền số nguyên;
+    \item $\mathrm{round}(\cdot)$ là phép làm tròn tới số nguyên gần nhất và hàm $\mathrm{clamp}(x, a, b) = \max(a, \min(b, x))$ giới hạn kết quả trong miền biểu diễn.
 \end{itemize}
+Với cấu hình số nguyên 8-bit có dấu, $q_{\min} = -128$, $q_{\max} = 127$ và $q_{\max} - q_{\min} = 255$.
 
-\subsubsection{Pha 2: Triển khai thực thi trên vi điều khiển mục tiêu (Target Implementation)}
+Điểm mấu chốt để lượng hóa có ý nghĩa thực tiễn trên vi điều khiển là khả năng thực hiện toàn bộ phép suy luận bằng số học số nguyên. Xét phép nhân ma trận giữa hai tensor đã lượng hóa $\mathbf{Y} = \mathbf{X}\mathbf{W}$; thay biểu diễn \eqref{eq:quant_affine} cho từng tensor và đồng nhất hệ số, ta thu được:
+\begin{equation}
+q_{Y} = Z_Y + M \sum_{k} \left( q_{X,k} - Z_X \right)\left( q_{W,k} - Z_W \right), \qquad M = \frac{S_X S_W}{S_Y}
+\label{eq:int_matmul}
+\end{equation}
+Như vậy, phép nhân ma trận số nguyên chỉ bao gồm phép nhân và phép cộng trên các số nguyên 8-bit, với kết quả tích lũy trên thanh ghi 32-bit để tránh tràn số. Hệ số tỷ lệ ghép $M$ được phân rã thành $M = 2^{-n} M_0$ với $M_0 \in [0{,}5, 1)$ là số nguyên 32-bit, nhờ đó phép nhân với $M$ được thực hiện bằng một phép nhân lấy phần cao kết hợp dịch bit thay vì phép chia. Kết quả là toàn bộ quá trình suy luận không cần tới bất kỳ phép tính dấu phẩy động nào, phù hợp với các vi điều khiển không có khối xử lý dấu phẩy động hiệu năng cao \cite{jacob2018}.
 
-Pha triển khai tập trung vào việc biến đổi mô hình tối ưu sang định dạng số nguyên và nhúng vào phần cứng vi điều khiển:
-
-\begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Bước 5: Lượng hóa toàn bộ số nguyên (Full-Integer Quantization -- PTQ):} 
-    Áp dụng kỹ thuật Lượng hóa sau huấn luyện (Post-Training Quantization -- PTQ) thông qua TensorFlow Lite. Một tập dữ liệu hiệu chuẩn (calibration set) gồm 500 mẫu đại diện được sử dụng để ước lượng chính xác phạm vi phân bố động của các kích hoạt (activation scales). Mô hình FP32 được chuyển đổi toàn diện sang định dạng Full-Integer INT8 (`.tflite`), đảm bảo cả trọng số và các tensor kích hoạt trung gian đều hoạt động trên miền số nguyên 8-bit có dấu.
-
-    \item \textbf{Bước 6: Biên dịch và nạp lên vi điều khiển (Compilation \& Deployment):} 
-    Mô hình INT8 được ánh xạ trực tiếp sang mã nguồn C/C++ tận dụng tối đa thư viện nhân CMSIS-NN của hãng ARM. Chương trình được biên dịch và nạp vào bo mạch vi điều khiển mục tiêu STM32F401RE (nhân ARM Cortex-M4 hoạt động ở xung nhịp $84\text{ MHz}$).
-
-    \item \textbf{Bước 7: Đánh giá thực thi tại biên (On-device Evaluation):} 
-    Toàn bộ tập kiểm thử (Test Set) được truyền xuống vi điều khiển qua cổng giao tiếp nối tiếp UART để tiến hành suy luận độc lập trên bo mạch. Hệ thống ghi nhận các chỉ số hiệu năng thực tế on-device bao gồm: dung lượng bộ nhớ Flash chứa trọng số (Model Size), lượng RAM tĩnh và đỉnh RAM tiêu thụ (Peak RAM), độ trễ thực thi cho một lần suy luận (Latency) và độ chính xác phân loại tổng thể.
-\end{itemize}
+Việc xác định dải động $[\alpha, \beta]$ cho các tensor kích hoạt được thực hiện thông qua một tập dữ liệu hiệu chuẩn đại diện, vì các giá trị này chỉ biết được khi cho dữ liệu thực chạy qua mô hình. Chất lượng của tập hiệu chuẩn do đó ảnh hưởng trực tiếp tới sai số lượng hóa, đặc biệt với các mạng nhỏ và dữ liệu có phân bố không đối xứng như chuỗi CIR.

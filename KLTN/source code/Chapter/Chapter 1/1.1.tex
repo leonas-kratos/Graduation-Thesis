@@ -1,20 +1,56 @@
-\subsection{Tổng quan về công nghệ UWB (ultra-wide band)}
+\subsection{Tổng quan về công nghệ định vị trong nhà sử dụng băng siêu rộng}
 
-\subsubsection{Giới thiệu chung}
+\subsubsection{Khái niệm và đặc trưng tín hiệu băng siêu rộng}
 
-Ultra Wide Band là một công nghệ truyền thông và định vị sử dụng phổ tần cực rộng, cho phép truyền tải dữ liệu với tốc độ cao và đo khoảng cách chính xác. UWB nổi bật với khả năng chống nhiễu vượt trội, tiêu thụ năng lượng thấp và khả năng xuyên qua các vật cản, khiến nó trở thành lựa chọn ưu việt cho các ứng dụng định vị trong nhà, radar và truyền dữ liệu khoảng cách ngắn. Công nghệ này đã và đang tạo ra những bước đột phá trong nhiều lĩnh vực, từ an ninh, giám sát đến chăm sóc sức khỏe và tự động hóa.
+Băng siêu rộng (Ultra-Wideband -- UWB) là công nghệ truyền thông vô tuyến sử dụng tín hiệu có độ rộng phổ rất lớn so với tần số trung tâm. Theo định nghĩa của Ủy ban Truyền thông Liên bang Hoa Kỳ (FCC), một tín hiệu được coi là băng siêu rộng khi băng thông tuyệt đối đạt tối thiểu $500\text{ MHz}$, hoặc băng thông tương đối (tỷ số giữa băng thông và tần số trung tâm) đạt tối thiểu $20\%$ \cite{fcc0248}. Năm 2002, FCC đã cho phép khai thác dải tần từ $3{,}1\text{ GHz}$ đến $10{,}6\text{ GHz}$ cho các ứng dụng dân dụng với giới hạn công suất bức xạ đẳng hướng tương đương chỉ $-41{,}3\text{ dBm/MHz}$. Giới hạn công suất rất thấp này cho phép UWB hoạt động như một lớp phủ (underlay) chia sẻ phổ tần với các hệ thống băng hẹp đang khai thác cùng dải tần mà không gây nhiễu đáng kể.
 
-\subsubsection{Lịch sử phát triển của UWB}
+Khác với các công nghệ băng hẹp sử dụng sóng mang liên tục, UWB truyền thông tin bằng các xung rất ngắn, thường có độ rộng dưới một nano-giây. Độ phân giải thời gian của hệ thống tỷ lệ nghịch với băng thông tín hiệu:
+\begin{equation}
+\Delta t \approx \frac{1}{B}
+\label{eq:time_resolution}
+\end{equation}
+Với băng thông $B = 500\text{ MHz}$, độ phân giải thời gian đạt khoảng $2\text{ ns}$, tương ứng khả năng phân biệt hai đường truyền có chênh lệch quãng đường khoảng $30\text{ cm}$. Đây là cơ sở vật lý cho độ chính xác đo cự ly vượt trội của UWB so với các công nghệ băng hẹp, đồng thời là điều kiện để máy thu tách biệt rõ ràng từng thành phần đa đường riêng lẻ thay vì bị chồng lấn như trong Wi-Fi hay Bluetooth.
 
-Trong giai đoạn đầu (1960 – 1980), UWB được nghiên cứu dưới dạng truyền tín hiệu bằng các xung ngắn với băng thông rộng, nhằm truyền dữ liệu qua khoảng cách ngắn, nhưng bị hạn chế do công nghệ bán dẫn và điều chế tín hiệu khi đó. Các nhà khoa học đã thử nghiệm các xung tín hiệu ngắn để giảm nhiễu và cải thiện khả năng xuyên qua vật cản, chủ yếu tập trung vào nghiên cứu lý thuyết và một số ứng dụng quân sự sơ khai.
+\subsubsection{Lịch sử phát triển và quá trình chuẩn hóa}
 
-Từ những năm 1980 đến nay, với sự phát triển của vi xử lý và kỹ thuật số, công nghệ UWB dần được ứng dụng rộng rãi, từ hệ thống radar và cảm biến đến các ứng dụng dân dụng như truyền thông tốc độ cao. Sự chấp thuận của FCC trong những năm đầu 2000 đã mở rộng dải tần sử dụng UWB, thúc đẩy nghiên cứu và phát triển các mô-đun UWB nhỏ gọn, tiết kiệm năng lượng, qua đó tích hợp vào các giải pháp IoT, hệ thống an ninh và ứng dụng tự động hóa thông minh.
+Giai đoạn từ thập niên 1960 đến thập niên 1980, kỹ thuật truyền xung cực ngắn được nghiên cứu chủ yếu trong lĩnh vực radar và một số ứng dụng quân sự. Các nghiên cứu thời kỳ này tập trung vào lý thuyết lan truyền xung và khả năng xuyên qua vật cản, nhưng bị giới hạn bởi năng lực của linh kiện bán dẫn và kỹ thuật điều chế khi đó. Từ thập niên 1990, sự phát triển của mạch tích hợp tốc độ cao và xử lý tín hiệu số đã đưa UWB ra khỏi phạm vi phòng thí nghiệm.
 
-\subsubsection{Nguyên lý hoạt động và tính năng đặc trưng của UWB}
+Mốc quan trọng nhất là quyết định phân bổ phổ tần của FCC năm 2002, tạo hành lang pháp lý cho UWB thương mại. Tiếp đó, Viện Kỹ thuật Điện và Điện tử (IEEE) ban hành chuẩn IEEE 802.15.4a năm 2007 bổ sung lớp vật lý UWB cho mạng cảm biến không dây, sau đó được hợp nhất vào chuẩn IEEE 802.15.4-2011 \cite{ieee802154a}. Phiên bản IEEE 802.15.4z bổ sung cơ chế chuỗi dấu thời gian được xáo trộn (Scrambled Timestamp Sequence) nhằm tăng cường bảo mật ở lớp vật lý, chống lại các tấn công giả mạo tín hiệu đo cự ly. Về mặt linh kiện, dòng chip DW1000 của DecaWave (hiện thuộc Qorvo) là một trong những bộ thu phát UWB thương mại phổ biến nhất và tuân theo chuẩn IEEE 802.15.4a; các thế hệ kế tiếp như DW3000 tuân theo chuẩn IEEE 802.15.4z \cite{dw1000}.
 
-Nguyên lý hoạt động của UWB dựa trên việc truyền tín hiệu qua các xung ngắn có băng thông rất rộng (thường vượt quá 500 MHz). Phương pháp này cho phép xác định khoảng cách giữa các thiết bị dựa trên thời gian truyền xung (Time of Flight – ToF), giúp đo khoảng cách chính xác đến mức vài centimet trong điều kiện tối ưu. Do thời gian xung rất ngắn, UWB không chỉ giảm thiểu ảnh hưởng của nhiễu mà còn tối ưu khả năng tương tác giữa các tín hiệu từ nhiều nguồn khác nhau.
+\subsubsection{Nguyên lý đo cự ly và các phương pháp định vị}
 
-Về tính năng đặc trưng, UWB nổi bật với khả năng chống nhiễu tốt nhờ băng thông rộng, tiêu thụ năng lượng thấp phù hợp với các thiết bị nhúng và ứng dụng IoT, qua đó kéo dài tuổi thọ pin. Bên cạnh đó, tín hiệu UWB có khả năng xuyên qua tường và các vật cản, góp phần nâng cao hiệu quả định vị trong môi trường phức tạp.
+Nguyên lý cơ bản của định vị UWB là xác định thời gian bay của tín hiệu giữa hai thiết bị. Do yêu cầu đồng bộ đồng hồ chính xác tuyệt đối giữa máy phát và máy thu rất khắt khe, các hệ thống thực tế sử dụng phương pháp đo cự ly hai chiều (Two-Way Ranging -- TWR), trong đó thiết bị chủ động (Tag) và thiết bị mốc (Anchor) trao đổi các bản tin và đo thời gian theo đồng hồ cục bộ của mình.
 
+Với giao thức đo cự ly hai chiều một phía (Single-Sided Two-Way Ranging -- SS-TWR), Tag phát bản tin yêu cầu và ghi nhận thời điểm phát, Anchor nhận bản tin, chờ một khoảng thời gian xử lý rồi phát bản tin phản hồi. Thời gian bay được ước lượng theo:
+\begin{equation}
+\hat{T}_{\text{prop}} = \frac{T_{\text{round}} - T_{\text{reply}}}{2}, \qquad \hat{d} = c \cdot \hat{T}_{\text{prop}}
+\label{eq:ss_twr}
+\end{equation}
+trong đó $T_{\text{round}}$ là khoảng thời gian đo được tại Tag giữa thời điểm phát và thời điểm nhận, $T_{\text{reply}}$ là khoảng thời gian xử lý đo được tại Anchor, và $c$ là tốc độ ánh sáng trong chân không. Giao thức SS-TWR có ưu điểm là đơn giản, chỉ cần hai bản tin cho một phép đo, nhưng kết quả còn phụ thuộc vào sai lệch tần số giữa dao động của hai thiết bị. Giao thức đo cự ly hai chiều hai phía (Double-Sided Two-Way Ranging -- DS-TWR) thực hiện thêm một vòng trao đổi theo chiều ngược lại, nhờ đó triệt tiêu được sai số do lệch tần số với chi phí là số lượng bản tin tăng gấp đôi.
 
+Sau khi có các khoảng cách tới nhiều Anchor, vị trí của Tag được xác định bằng phương pháp đa phương hóa (multilateration), thường thông qua bài toán bình phương tối thiểu. Ngoài phương pháp dựa trên thời gian, UWB còn hỗ trợ định vị dựa trên hiệu thời gian đến (TDoA), góc đến (AoA) hoặc cường độ tín hiệu thu (RSSI), mỗi phương pháp có đánh đổi riêng về yêu cầu đồng bộ, độ phức tạp phần cứng và độ chính xác. Bảng \ref{tab:tech_compare} tóm tắt đặc trưng điển hình của một số công nghệ định vị trong nhà phổ biến.
 
+\begin{table}[H]
+    \centering
+    \caption{So sánh đặc trưng điển hình của một số công nghệ định vị trong nhà}
+    \label{tab:tech_compare}
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{lccccc}
+        \toprule
+        \textbf{Công nghệ} & \textbf{Đại lượng đo} & \textbf{Độ chính xác điển hình} & \textbf{Phạm vi} & \textbf{Tiêu thụ năng lượng} & \textbf{Khả năng chống đa đường} \\
+        \midrule
+        UWB          & Thời gian bay        & $0{,}1 - 0{,}3\text{ m}$ & $10 - 50\text{ m}$    & Trung bình & Rất tốt \\
+        Wi-Fi (RSSI) & Cường độ tín hiệu    & $2 - 5\text{ m}$         & $30 - 100\text{ m}$   & Cao        & Kém \\
+        Wi-Fi (FTM)  & Thời gian bay        & $0{,}5 - 2\text{ m}$     & $30 - 100\text{ m}$   & Cao        & Trung bình \\
+        Bluetooth LE & Cường độ tín hiệu    & $1 - 3\text{ m}$         & $10 - 30\text{ m}$    & Rất thấp   & Kém \\
+        RFID         & Cường độ tín hiệu    & Khoảng $1\text{ m}$      & $1 - 10\text{ m}$     & Rất thấp   & Kém \\
+        \bottomrule
+    \end{tabular}
+    }
+\end{table}
+
+\subsubsection{Ưu điểm và hạn chế của UWB trong bài toán định vị trong nhà}
+
+Các ưu điểm chính của UWB bao gồm: độ chính xác đo cự ly ở mức decimet hoặc tốt hơn nhờ độ phân giải thời gian cao; khả năng chống nhiễu đa đường vượt trội do các thành phần đa đường được tách biệt về mặt thời gian; mật độ công suất phát thấp nên thời lượng pin của thiết bị di động được kéo dài; và khả năng xuyên qua một số vật liệu xây dựng thông thường.
+
+Bên cạnh đó, UWB cũng tồn tại những hạn chế cần lưu ý. Hệ thống đòi hỏi hạ tầng Anchor được bố trí hợp lý để bảo đảm hình học định vị tốt, vì sai số đo cự ly sẽ bị khuếch đại theo hệ số suy giảm độ chính xác hình học (GDOP). Giới hạn công suất phát thấp khiến tầm hoạt động bị giới hạn trong phạm vi một tòa nhà. Quan trọng nhất, trong môi trường có vật cản, hiện tượng truyền sóng phi tầm nhìn thẳng (Non-Line-of-Sight -- NLOS) làm xuất hiện sai số đo cự ly có hệ thống, có thể lên tới hàng mét và là nguyên nhân chính làm suy giảm độ chính xác định vị. Đây cũng chính là vấn đề trọng tâm mà khóa luận hướng tới giải quyết.

@@ -1,0 +1,43 @@
+\subsection{Quy trình phát triển và triển khai mô hình}
+\label{sec:pipeline}
+
+\subsubsection{Tổng quan quy trình hai giai đoạn}
+
+Quy trình phát triển của khóa luận được tổ chức thành hai giai đoạn tách biệt về mặt thời điểm và môi trường thực thi.
+
+\textbf{Giai đoạn một -- phát triển ngoại tuyến trên máy tính:} Toàn bộ dữ liệu CIR được thu thập từ hệ thống phần cứng, sau đó trải qua các bước xử lý và huấn luyện mô hình. Kết thúc giai đoạn này, mô hình được chuyển đổi sang định dạng TensorFlow Lite và lượng hóa về số nguyên 8-bit, sẵn sàng để nhúng vào chương trình phần sụn. Mọi phép tính nặng như phân tích thành phần chính, tối ưu trọng số và hiệu chuẩn dải động đều được thực hiện ở giai đoạn này, không tiêu tốn tài nguyên của thiết bị.
+
+\textbf{Giai đoạn hai -- triển khai trên thiết bị nhúng:} Tệp mô hình đã lượng hóa được nhúng trực tiếp vào bộ nhớ Flash của vi điều khiển, cùng với một thư viện suy luận tối giản. Tại thời điểm vận hành, nút mạng chỉ thực hiện trích cửa sổ CIR quanh xung đầu tiên, chuẩn hóa dữ liệu và gọi một lượt suy luận để thu được nhãn trạng thái kênh truyền. Nhãn này sau đó được cung cấp cho khối hiệu chỉnh sai số và giải bài toán định vị.
+
+Quy trình được trình bày tường minh dưới dạng danh mục các bước trong Bảng \ref{tab:pipeline_steps} nhằm bảo đảm tính rõ ràng và khả năng kiểm chứng cho từng công đoạn.
+
+\begin{table}[H]
+    \centering
+    \caption{Các bước trong quy trình phát triển và triển khai mô hình}
+    \label{tab:pipeline_steps}
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{clllc}
+        \toprule
+        \textbf{Bước} & \textbf{Công đoạn} & \textbf{Môi trường thực thi} & \textbf{Đầu ra} & \textbf{Trạng thái} \\
+        \midrule
+        1 & Thu thập dữ liệu CIR theo kịch bản gán nhãn & Vi điều khiển DWM1001 & Tệp CSV $1016$ điểm mẫu/mẫu đo & Đã thực hiện \\
+        2 & Trích cửa sổ CIR quanh xung đầu tiên & Máy tính & Vector $50$ chiều & Đã thực hiện \\
+        3 & Chuẩn hóa Z-score, chia tập huấn luyện -- kiểm định -- kiểm tra & Máy tính & Ba tập dữ liệu phân tầng & Đã thực hiện \\
+        4 & Xác định ma trận cơ sở PCA và đóng băng & Máy tính & Ma trận $P \in \mathbb{R}^{50 \times 50}$ & Đã thực hiện \\
+        5 & Huấn luyện mô hình SPaG-Net & Máy tính & Trọng số và vector cổng $\mathbf{g}$ & Đã thực hiện \\
+        6 & Gập lớp toán học & Máy tính & Ma trận $W_1^{\text{folded}}$ & Đã thực hiện \\
+        7 & Chuyển đổi TensorFlow Lite và lượng hóa INT8 & Máy tính & Tệp mô hình $17{,}45\text{ KB}$ & Đã thực hiện \\
+        8 & Đánh giá mô hình trên tập kiểm tra & Máy tính & Độ chính xác, ma trận nhầm lẫn & Đã thực hiện \\
+        9 & Nhúng mô hình vào phần sụn và gọi thư viện CMSIS-NN & Vi điều khiển DWM1001 & Hàm suy luận trên thiết bị & Bước tiếp theo \\
+        10 & Đo độ trễ và bộ nhớ tiêu thụ trên vi điều khiển & Vi điều khiển DWM1001 & Số liệu thực thi tại biên & Bước tiếp theo \\
+        11 & Tích hợp nhãn trạng thái vào khối hiệu chỉnh sai số & Máy tính và vi điều khiển & Cự ly đã hiệu chỉnh & Bước tiếp theo \\
+        \bottomrule
+    \end{tabular}
+    }
+\end{table}
+
+\subsubsection{Phạm vi thực hiện của khóa luận}
+
+Từ Bảng \ref{tab:pipeline_steps}, khóa luận hoàn thành các bước từ 1 đến 8, tức là toàn bộ chuỗi công đoạn từ thu thập dữ liệu tới đánh giá mô hình đã lượng hóa. Các số liệu về độ chính xác, kích thước mô hình và độ trễ suy luận được trình bày trong Chương III vì vậy đều được đo trong môi trường máy tính; độ trễ được đo bằng trình thông dịch TensorFlow Lite chạy trên bộ xử lý của máy tính, không phải trên vi điều khiển.
+
+Các bước từ 9 đến 11 nằm ngoài phạm vi thực nghiệm của khóa luận và được xác định là hướng phát triển tiếp theo. Việc phân định rõ ràng này nhằm bảo đảm mọi kết luận trong khóa luận đều gắn với số liệu đã được kiểm chứng, đồng thời xác lập lộ trình cụ thể cho giai đoạn tiếp theo của đề tài.

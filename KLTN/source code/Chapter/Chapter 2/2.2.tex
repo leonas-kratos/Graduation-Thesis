@@ -1,96 +1,121 @@
-\subsection{Kiến trúc mô hình SPaG-Net và Kỹ thuật gập lớp tuyến tính}
+\subsection{Kiến trúc mô hình SPaG-Net và kỹ thuật gập lớp toán học}
+\label{sec:spagnet}
 
-\subsubsection{Cấu trúc mô hình trong giai đoạn huấn luyện (Training-Time Model)}
+\subsubsection{Cấu trúc mô hình trong giai đoạn huấn luyện}
 
-Để khai thác tối đa cả thông tin dạng sóng vi mô lẫn các đại lượng vật lý vĩ mô của kênh truyền UWB, kiến trúc \textbf{SPaG-Net} được thiết kế dưới dạng mạng hai nhánh đa phương thức (multi-branch multimodal network). Hình \ref{fig:architecture} minh họa chi tiết cấu trúc mô hình ở hai pha: mô hình lúc huấn luyện (nửa trên) và mô hình gập lớp khi triển khai thực tế (nửa dưới).
+Mục tiêu thiết kế của mô hình SPaG-Net (Self-Pruning and Gated Network) là khai thác đặc trưng hình thái của chuỗi CIR trong khi vẫn giữ số lượng tham số ở mức thấp. Kiến trúc gồm ba khối nối tiếp: khối chiếu không gian cơ sở PCA đóng băng, khối cổng học được có điều chuẩn thưa, và bộ phân loại nhiều tầng. Cấu trúc chi tiết được tổng hợp trong Bảng \ref{tab:spagnet_layers}.
 
-\begin{figure}[H]
+\begin{table}[H]
     \centering
-    \includegraphics[width=0.98\textwidth]{images/architechture.png}
-    \caption{Hình 2.2: Kiến trúc mô hình SPaG-Net trong giai đoạn huấn luyện (Training-Time Model) và kiến trúc tối ưu gập lớp Full-Integer INT8 triển khai trên STM32F401RE (Deployed Model)}
-    \label{fig:architecture}
-\end{figure}
+    \caption{Cấu trúc các tầng của mô hình SPaG-Net trong giai đoạn huấn luyện}
+    \label{tab:spagnet_layers}
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{llcc}
+        \toprule
+        \textbf{Khối / Tầng} & \textbf{Phép biến đổi} & \textbf{Kích thước đầu ra} & \textbf{Số tham số} \\
+        \midrule
+        Đầu vào            & Cửa sổ CIR quanh xung đầu tiên & 50 & 0 \\
+        Chuẩn hóa Z-score  & Biến đổi affine theo từng đặc trưng & 50 & 0 \\
+        Chiếu PCA (đóng băng) & $\mathbf{z} = \mathbf{x}P$, $P \in \mathbb{R}^{50 \times 50}$ & 50 & 2.500 \\
+        Cổng học được      & $\tilde{\mathbf{z}} = \mathbf{g} \odot \mathbf{z}$ & 50 & 50 \\
+        Dense 1            & $50 \rightarrow 64$ & 64 & 3.264 \\
+        BatchNorm 1 + ReLU 1 & Chuẩn hóa và kích hoạt & 64 & 256 \\
+        Dropout 1 ($p = 0{,}25$) & Chỉ hoạt động khi huấn luyện & 64 & 0 \\
+        Dense 2            & $64 \rightarrow 64$ & 64 & 4.160 \\
+        BatchNorm 2 + ReLU 2 & Chuẩn hóa và kích hoạt & 64 & 256 \\
+        Dropout 2 ($p = 0{,}25$) & Chỉ hoạt động khi huấn luyện & 64 & 0 \\
+        Dense 3            & $64 \rightarrow 32$ & 32 & 2.080 \\
+        BatchNorm 3 + ReLU 3 & Chuẩn hóa và kích hoạt & 32 & 128 \\
+        Dropout 3 ($p = 0{,}25$) & Chỉ hoạt động khi huấn luyện & 32 & 0 \\
+        Đầu ra (Softmax)   & $32 \rightarrow 3$ & 3 & 99 \\
+        \midrule
+        \textbf{Tổng cộng} & & & \textbf{12.793} \\
+        \bottomrule
+    \end{tabular}
+    }
+\end{table}
 
-Trong giai đoạn huấn luyện, mô hình tiếp nhận hai nguồn thông tin độc lập:
+Luồng xử lý của mô hình trong giai đoạn huấn luyện được mô tả như sau:
+
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Nhánh xử lý dạng sóng CIR:} 
-    Chuỗi CIR được rút gọn thành một cửa sổ gồm 50 điểm mẫu bao quanh xung đầu tiên, biểu diễn bằng vector $\mathbf{x} \in \mathbb{R}^{50}$. Vector này đi qua một lớp chiếu trực giao PCA cố định (Frozen PCA) với ma trận cơ sở $P \in \mathbb{R}^{50 \times 50}$, chuyển đổi tín hiệu sang không gian tọa độ các thành phần chính:
+    \item \textbf{Khối chiếu không gian cơ sở PCA đóng băng:} Chuỗi CIR được rút gọn thành vector $\mathbf{x} \in \mathbb{R}^{50}$ gồm $50$ điểm mẫu quanh xung đầu tiên. Vector này được chiếu lên không gian thành phần chính bằng ma trận cơ sở $P \in \mathbb{R}^{50 \times 50}$ đã được xác định trước trên tập huấn luyện và được đóng băng (không cập nhật trong quá trình tối ưu):
     \begin{equation}
         \mathbf{z} = \mathbf{x} P \in \mathbb{R}^{50}
     \end{equation}
-    Tiếp đó, vector $\mathbf{z}$ được đưa qua một tầng Cổng tự cắt tỉa học được (Learnable Gate) biểu diễn bởi vector trọng số $\mathbf{g} = [g_1, g_2, \dots, g_{50}]^T \in \mathbb{R}^{50}$. Đầu ra của cổng được tính thông qua phép nhân từng phần tử Hadamard:
-    \begin{equation}
-        \tilde{\mathbf{z}} = \mathbf{g} \odot \mathbf{z} \in \mathbb{R}^{50}, \quad \text{với } \tilde{z}_i = g_i \cdot z_i
-    \end{equation}
-    Dưới tác động của hàm mất mát phạt thưa $L_1$ trong quá trình huấn luyện:
-    \begin{equation}
-        \mathcal{L} = \mathcal{L}_{\text{CE}}(y, \hat{y}) + \lambda \sum_{i=1}^{50} |g_i|
-    \end{equation}
-    với $\lambda$ là siêu tham số điều chuẩn, cơ chế Cổng sẽ tự động triệt tiêu các trọng số $g_i$ của những hướng thành phần phụ ít mang giá trị phân biệt về sát mức $0$. Nhờ đó, mô hình tự động chọn lọc không gian đặc trưng tối ưu mà không cần kỹ sư phải thử nghiệm thủ công số chiều cắt bớt $k$.
 
-    \item \textbf{Nhánh đặc trưng vật lý phần cứng (Metadata):} 
-    Vector $\mathbf{m} \in \mathbb{R}^{10}$ bao gồm 10 chỉ số kênh truyền được đọc từ các thanh ghi chuyên dụng của chip DecaWave DW1000/DW3000 (như công suất thu tổng thể $P_{\text{rx}}$, công suất xung đầu $F_{\text{p}}$, mức nhiễu nền Noise, hệ số khuếch đại Peak Growth...).
+    \item \textbf{Khối cổng học được:} Vector $\mathbf{z}$ được nhân từng phần tử với vector cổng $\mathbf{g} \in \mathbb{R}^{50}$ có tham số học được:
+    \begin{equation}
+        \tilde{\mathbf{z}} = \mathbf{g} \odot \mathbf{z}, \qquad \tilde{z}_i = g_i \cdot z_i
+        \label{eq:gate}
+    \end{equation}
+    Vector $\mathbf{g}$ được khởi tạo bằng $1$ và chịu tác động của điều chuẩn thưa $L_1$, do đó hàm mất mát huấn luyện có dạng:
+    \begin{equation}
+        \mathcal{L} = \mathcal{L}_{\text{CE}}(y, \hat{y}) + \lambda \sum_{i=1}^{50} \lvert g_i \rvert
+        \label{eq:loss}
+    \end{equation}
+    với $\mathcal{L}_{\text{CE}}$ là mất mát entropy chéo nhiều lớp trên ba nhãn. Cơ chế này cho phép mô hình tự điều chỉnh mức độ quan trọng của từng hướng trong không gian thành phần chính: hướng nào ít đóng góp cho việc phân biệt trạng thái kênh truyền sẽ bị số hạng $L_1$ kéo về giá trị nhỏ. Cần lưu ý rằng mức độ triệt tiêu phụ thuộc vào hệ số $\lambda$; với giá trị $\lambda$ đủ lớn, một phần các hướng sẽ bị triệt tiêu hoàn toàn (đặc tính tự cắt tỉa), còn với giá trị nhỏ hơn, cơ chế đóng vai trò tái phân bổ trọng số giữa các hướng. Kết quả quan sát được với giá trị $\lambda$ sử dụng trong khóa luận sẽ được phân tích trong Chương III.
 
-    \item \textbf{Tầng ghép nối và Bộ phân loại đa tầng (MLP Classifier):} 
-    Đặc trưng dạng sóng đã lọc $\tilde{\mathbf{z}}$ và vector siêu dữ liệu $\mathbf{m}$ được ghép nối (Concatenate) thành một vector đặc trưng hợp nhất:
+    \item \textbf{Bộ phân loại nhiều tầng:} Đặc trưng sau cổng được đưa vào mạng nơ-ron truyền thẳng gồm ba tầng ẩn kích thước $64$, $64$ và $32$. Mỗi tầng ẩn gồm phép biến đổi tuyến tính, chuẩn hóa theo lô, hàm kích hoạt ReLU và loại bỏ ngẫu nhiên với tỷ lệ $0{,}25$ nhằm hạn chế hiện tượng quá khớp. Tầng đầu ra là hàm softmax tính phân bố xác suất trên ba trạng thái kênh truyền:
     \begin{equation}
-        \mathbf{h} = [\tilde{\mathbf{z}}; \mathbf{m}] \in \mathbb{R}^{60}
+        P(y = c \mid \mathbf{x}) = \frac{\exp(\mathbf{w}_c^{\top} \mathbf{a}_3 + b_c)}{\sum_{j \in \{\text{LOS}, \text{Board}, \text{Glass}\}} \exp(\mathbf{w}_j^{\top} \mathbf{a}_3 + b_j)}
+        \label{eq:softmax}
     \end{equation}
-    Vector $\mathbf{h}$ được nạp vào mạng nơ-ron truyền thẳng gồm 3 tầng liên kết đầy đủ (Dense 64 -- Dense 64 -- Dense 32). Mỗi tầng ẩn được kết hợp với chuẩn hóa theo lô (Batch Normalization), hàm kích hoạt phi tuyến ReLU, và tỷ lệ loại bỏ ngẫu nhiên (Dropout) $0.25$ để hạn chế hiện tượng quá khớp (overfitting). Cuối cùng, tầng phân loại Softmax đưa ra phân bố xác suất cho hai lớp LOS và NLOS:
-    \begin{equation}
-        P(y = c \mid \mathbf{h}) = \frac{e^{\mathbf{w}_c^T \mathbf{h}_{\text{final}} + b_c}}{\sum_{j \in \{\text{LOS}, \text{NLOS}\}} e^{\mathbf{w}_j^T \mathbf{h}_{\text{final}} + b_j}}
-    \end{equation}
+    trong đó $\mathbf{a}_3 \in \mathbb{R}^{32}$ là đầu ra của tầng ẩn thứ ba và $c \in \{0, 1, 2\}$ tương ứng ba nhãn LOS, Board và Glass.
 \end{enumerate}
 
-\subsubsection{Kỹ thuật gập lớp toán học (Mathematical Folding)}
+\subsubsection{Kỹ thuật gập lớp toán học}
+\label{sec:folding}
 
-Dù kiến trúc lúc huấn luyện mang lại độ chính xác cao và khả năng tự động cắt tỉa đặc trưng mạnh mẽ, việc triển khai nguyên vẹn khối Frozen PCA và khối Gate lên vi điều khiển sẽ gây ra tổn thất lớn về hiệu năng: phải lưu trữ thêm ma trận $P$ kích thước $50 \times 50$, cấp phát bộ nhớ đệm cho vector trung gian $\mathbf{z}$ và $\tilde{\mathbf{z}}$, cùng các phép nhân ma trận rời rạc.
+Việc đưa trực tiếp mô hình ở dạng huấn luyện lên vi điều khiển sẽ phát sinh chi phí không cần thiết: phải lưu trữ ma trận cơ sở $P$ kích thước $50 \times 50$, phải cấp phát bộ đệm cho các vector trung gian $\mathbf{z}$ và $\tilde{\mathbf{z}}$, và phải thực hiện thêm hai phép biến đổi tuyến tính trên mỗi lần suy luận. Với một vi điều khiển chỉ có vài chục kilobyte bộ nhớ, chi phí này là đáng kể.
 
-Để giải quyết triệt để vấn đề này, đề tài đề xuất giải pháp \textbf{Gập lớp toán học (Mathematical Folding)}, chứng minh rằng toàn bộ các phép biến đổi tuyến tính của khối PCA và khối Cổng đều có thể được hấp thụ hoàn toàn vào tầng Dense đầu tiên:
-
-Gọi ma trận trọng số và vector độ lệch của tầng Dense đầu tiên trong bộ phân loại MLP lần lượt là $W_1 \in \mathbb{R}^{60 \times 64}$ và $\mathbf{b}_1 \in \mathbb{R}^{64}$. Ta phân rã ma trận $W_1$ theo hai phần không gian đầu vào:
+Kỹ thuật gập lớp toán học (Mathematical Folding) giải quyết vấn đề trên bằng cách hấp thụ toàn bộ các phép biến đổi tuyến tính của khối PCA và khối cổng vào tầng liên kết đầy đủ đầu tiên. Gọi $W_1 \in \mathbb{R}^{50 \times 64}$ và $\mathbf{b}_1 \in \mathbb{R}^{64}$ lần lượt là ma trận trọng số và vector độ lệch của tầng Dense thứ nhất trong bộ phân loại. Giá trị kích hoạt trước hàm phi tuyến của tầng này được tính như sau:
 \begin{equation}
-W_1 = \begin{bmatrix} W_{1,z} \\ W_{1,m} \end{bmatrix}
+\mathbf{a}_1 = \tilde{\mathbf{z}} W_1 + \mathbf{b}_1
+\label{eq:a1_before}
 \end{equation}
-trong đó $W_{1,z} \in \mathbb{R}^{50 \times 64}$ tương ứng với nhánh đặc trưng PCA $\tilde{\mathbf{z}}$, và $W_{1,m} \in \mathbb{R}^{10 \times 64}$ tương ứng với nhánh Metadata $\mathbf{m}$.
-
-Tín hiệu kích hoạt trước phi tuyến của tầng Dense\_1 được tính như sau:
+Biểu diễn phép nhân từng phần tử ở công thức \eqref{eq:gate} dưới dạng ma trận đường chéo:
 \begin{equation}
-\mathbf{a}_1 = \mathbf{h} W_1 + \mathbf{b}_1 = \tilde{\mathbf{z}} W_{1,z} + \mathbf{m} W_{1,m} + \mathbf{b}_1
-\end{equation}
-
-Mặt khác, phép biến đổi đặc trưng qua PCA và Cổng được biểu diễn qua dạng ma trận:
-\begin{equation}
-\label{eq:gate_matrix}
 \tilde{\mathbf{z}} = \mathbf{g} \odot \mathbf{z} = (\mathbf{x} P) \odot \mathbf{g} = \mathbf{x} \cdot P \cdot \operatorname{diag}(\mathbf{g})
+\label{eq:gate_matrix}
 \end{equation}
-trong đó $\operatorname{diag}(\mathbf{g}) \in \mathbb{R}^{50 \times 50}$ là ma trận đường chéo nhận các phần tử của vector cổng $\mathbf{g}$ làm các giá trị trên đường chéo chính.
-
-Thay biểu thức (\ref{eq:gate_matrix}) vào thành phần $\tilde{\mathbf{z}} W_{1,z}$, ta có:
+trong đó $\operatorname{diag}(\mathbf{g}) \in \mathbb{R}^{50 \times 50}$ là ma trận đường chéo nhận các phần tử của vector cổng làm các phần tử trên đường chéo chính:
 \begin{equation}
-\tilde{\mathbf{z}} W_{1,z} = \left( \mathbf{x} \cdot P \cdot \operatorname{diag}(\mathbf{g}) \right) W_{1,z} = \mathbf{x} \left( P \cdot \operatorname{diag}(\mathbf{g}) \cdot W_{1,z} \right)
+\operatorname{diag}(\mathbf{g}) = \begin{bmatrix}
+g_1 & 0 & \cdots & 0 \\
+0 & g_2 & \cdots & 0 \\
+\vdots & \vdots & \ddots & \vdots \\
+0 & 0 & \cdots & g_{50}
+\end{bmatrix}
 \end{equation}
-
-Nhờ tính chất kết hợp của phép nhân ma trận, ta có thể nhân trước cụm ma trận tĩnh này ngay trên máy tính ngoại tuyến:
+Thay \eqref{eq:gate_matrix} vào \eqref{eq:a1_before} và sử dụng tính chất kết hợp của phép nhân ma trận:
 \begin{equation}
-W_{1,x}^{\text{folded}} = P \cdot \operatorname{diag}(\mathbf{g}) \cdot W_{1,z} \in \mathbb{R}^{50 \times 64}
+\mathbf{a}_1 = \left( \mathbf{x} \cdot P \cdot \operatorname{diag}(\mathbf{g}) \right) W_1 + \mathbf{b}_1 = \mathbf{x} \left( P \cdot \operatorname{diag}(\mathbf{g}) \cdot W_1 \right) + \mathbf{b}_1
+\label{eq:fold_step}
 \end{equation}
-
-Từ đó, ta xây dựng được ma trận trọng số gập tổng hợp duy nhất cho lớp đầu tiên:
+Biểu thức trong ngoặc ở vế phải của \eqref{eq:fold_step} chỉ phụ thuộc vào các tham số đã biết sau khi huấn luyện, nên có thể được tính trước hoàn toàn trên máy tính:
 \begin{equation}
-W_1^{\text{folded}} = \begin{bmatrix} W_{1,x}^{\text{folded}} \\ W_{1,m} \end{bmatrix} \in \mathbb{R}^{60 \times 64}
+W_1^{\text{folded}} = P \cdot \operatorname{diag}(\mathbf{g}) \cdot W_1 \in \mathbb{R}^{50 \times 64}
+\label{eq:folded_weight}
 \end{equation}
-
-Khi đó, biểu thức tính toán của tầng Dense đầu tiên tại thời điểm suy luận rút gọn hoàn toàn về dạng:
+Khi đó, biểu thức suy luận của tầng đầu tiên trở về dạng tích vô hướng tiêu chuẩn:
 \begin{equation}
-\mathbf{a}_1 = [\mathbf{x}; \mathbf{m}] W_1^{\text{folded}} + \mathbf{b}_1
+\mathbf{a}_1 = \mathbf{x} W_1^{\text{folded}} + \mathbf{b}_1
+\label{eq:a1_after}
 \end{equation}
+Phép biến đổi \eqref{eq:folded_weight} là một đẳng thức đại số tuyến tính, do đó hai mô hình trước và sau khi gập cho kết quả đầu ra giống nhau về mặt toán học khi tính toán trên cùng một độ chính xác số. Về chi phí tính toán, số phép nhân - cộng dồn của tầng đầu tiên không đổi ($50 \times 64$), trong khi hai phép biến đổi trung gian với tổng $50 \times 50 + 50$ phép nhân bị loại bỏ hoàn toàn, cùng với bộ nhớ đệm và ma trận $P$ đi kèm. Hệ quả quan trọng là số tham số của mô hình sau khi gập đúng bằng số tham số của một mạng truyền thẳng đa tầng có cùng cấu trúc tầng ẩn, tức là cơ chế cổng và không gian PCA không tiêu tốn thêm bất kỳ tham số nào tại thời điểm suy luận.
 
-\subsubsection{Mô hình triển khai nhúng tối ưu (Deployed Model)}
+Cần lưu ý rằng phép gập lớp chỉ thực hiện được với các phép biến đổi tuyến tính. Phép chuẩn hóa Z-score ở đầu vào cũng có dạng affine theo từng đặc trưng nên trên nguyên tắc có thể tiếp tục được gộp vào ma trận $W_1^{\text{folded}}$ cùng với vector độ lệch. Trong khóa luận, phép chuẩn hóa được giữ lại như một bước tiền xử lý riêng trên thiết bị vì chi phí chỉ gồm $50$ phép nhân và $50$ phép cộng cho mỗi lần suy luận, không ảnh hưởng tới các ràng buộc về bộ nhớ.
 
-Như thể hiện ở nửa dưới Hình \ref{fig:architecture}, mô hình sau khi gập lớp được chuyển đổi thành một mạng MLP tiêu chuẩn:
+\subsubsection{Mô hình sau khi gập và khả năng triển khai trên vi điều khiển}
+
+Sau khi áp dụng kỹ thuật gập lớp, mô hình triển khai trở thành một mạng truyền thẳng đa tầng thuần túy với các đặc điểm sau:
+
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Đầu vào thô thống nhất:} Tiếp nhận trực tiếp chuỗi ghép $[\mathbf{x}; \mathbf{m}] \in \mathbb{R}^{60}$ từ thanh ghi phần cứng mà không qua bất kỳ khâu xử lý PCA hay hàm nhân cổng nào.
-    \item \textbf{Cấu trúc mạng thu gọn:} Tầng Dense\_1 gập ($60 \to 64$), tiếp nối bởi tầng Dense ($64 \to 32$), và tầng Softmax đầu ra (2 lớp).
-    \item \textbf{Tính tương thích tối đa với CMSIS-NN:} Mọi phép tính đều quy về phép nhân ma trận - vector (GEMV) tiêu chuẩn, cho phép lượng hóa nguyên vẹn sang chuẩn Full-Integer INT8 và khai thác tối đa các chỉ lệnh SIMD trên nhân ARM Cortex-M4 của vi điều khiển STM32F401RE.
+    \item \textbf{Đầu vào thô:} Mô hình nhận trực tiếp vector cửa sổ CIR đã chuẩn hóa, không cần thực hiện phép chiếu PCA hay phép nhân cổng ở thời điểm suy luận.
+
+    \item \textbf{Cấu trúc thu gọn:} Tầng Dense thứ nhất với ma trận trọng số gập $W_1^{\text{folded}} \in \mathbb{R}^{50 \times 64}$, tiếp nối bởi hai tầng ẩn $64 \rightarrow 64$ và $64 \rightarrow 32$, kết thúc bằng tầng softmax ba lớp. Toàn bộ mạng chỉ gồm các phép nhân ma trận với vector, phù hợp với các nhân tính toán số nguyên của thư viện CMSIS-NN trên vi điều khiển ARM Cortex-M \cite{cmsisnn}.
+
+    \item \textbf{Bảo toàn kết quả:} Do là đẳng thức đại số, phép gập không gây sai lệch kết quả đầu ra; sai số chỉ có thể xuất hiện ở bước lượng hóa số nguyên được trình bày trong Chương III.
+
+    \item \textbf{Đơn giản hóa triển khai:} Việc mô hình trở về dạng mạng truyền thẳng tiêu chuẩn giúp quá trình chuyển đổi sang định dạng TensorFlow Lite và lượng hóa số nguyên diễn ra thuận lợi, đồng thời giảm số lượng toán tử mà thư viện nhúng phải hỗ trợ.
 \end{itemize}

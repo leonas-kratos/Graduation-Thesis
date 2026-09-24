@@ -3,20 +3,33 @@
 \addcontentsline{toc}{section}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
 
 \subsection*{1. Kết luận}
-Khóa luận đã nghiên cứu và xây dựng thành công mô hình học máy siêu nhẹ mang tên \textbf{SPaG-Net}, phục vụ bài toán nhận dạng trạng thái kênh truyền phi tầm nhìn thẳng (NLOS) trong hệ thống định vị UWB trực tiếp trên các thiết bị vi điều khiển có tài nguyên phần cứng cực kỳ hạn chế. 
 
-Các đóng góp khoa học và kỹ thuật nổi bật của đề tài bao gồm:
+Khóa luận đã nghiên cứu và xây dựng mô hình học máy nhẹ mang tên SPaG-Net phục vụ bài toán nhận dạng trạng thái kênh truyền và phân loại loại vật cản trong hệ thống định vị UWB trong nhà. Đây là bước tiên quyết hướng tới mục tiêu hiệu chỉnh sai số định vị trong môi trường tầm nhìn thẳng và phi tầm nhìn thẳng. Các kết quả chính của khóa luận bao gồm:
+
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Cơ chế Cổng tự cắt tỉa $L_1$ linh hoạt:} Tích hợp thành công lớp cổng tham số học được trên không gian biểu diễn cơ sở PCA cố định, kết hợp với hàm mất mát điều chuẩn thưa $L_1$. Cơ chế này giúp tự động triệt tiêu các thành phần đặc trưng dư thừa hoặc kém phân biệt mà không đòi hỏi người phát triển phải tinh chỉnh thủ công số lượng thành phần chính $k$.
-    \item \textbf{Đề xuất kỹ thuật gập lớp toán học (Mathematical Folding):} Chứng minh toán học và hiện thực hóa việc gập hoàn toàn ma trận phép chiếu PCA và vector cổng học được vào ma trận trọng số của lớp liên kết đầy đủ (Dense) đầu tiên. Giải pháp này chuyển đổi mô hình lúc thực thi về cấu trúc mạng nơ-ron đa tầng (MLP) tiêu chuẩn, loại bỏ $100\%$ chi phí tính toán và bộ nhớ đệm dành cho tiền xử lý PCA khi suy luận on-device.
-    \item \textbf{Lượng hóa Full-Integer INT8 và tối ưu hóa nhúng:} Áp dụng thành công quy trình lượng hóa sau huấn luyện (PTQ) với 500 mẫu hiệu chuẩn, đưa toàn bộ trọng số và tensor kích hoạt về định dạng số nguyên 8-bit có dấu. Mô hình được biên dịch tối ưu hóa bằng thư viện nhân số học CMSIS-NN trên vi điều khiển STM32F401RE (nhân ARM Cortex-M4 @ 84 MHz).
-    \item \textbf{Hiệu năng vượt trội so với các mô hình SOTA:} Thực nghiệm trên phần cứng thực tế chứng minh mô hình đạt độ chính xác \textbf{93.76\%} ở định dạng INT8 (mức suy hao chỉ 0.06\% so với FP32), kích thước bộ nhớ Flash cực nhỏ chỉ \textbf{10.45 KB}, dung lượng RAM đỉnh chỉ \textbf{3.6 KB}, và thời gian suy luận siêu tốc \textbf{0.56 ms}. Hiệu năng này vượt trội hoàn toàn so với các nghiên cứu tiên tiến hiện nay như LightMamba, TinySA, hay OCT cả về độ nhỏ gọn của bộ nhớ lẫn tốc độ thực thi.
+    \item \textbf{Hệ thống đo đạc và bộ dữ liệu thực nghiệm:} Hệ thống thu nhận chuỗi CIR được xây dựng trên module thương mại DWM1001, kết hợp chip thu phát DW1000 và vi điều khiển ARM Cortex-M4 nRF52832, sử dụng giao thức đo cự ly hai chiều một phía. Bộ dữ liệu gồm $30.000$ mẫu CIR thực tế được thu thập ở cự ly $3{,}15\text{ m}$ cho ba trạng thái kênh truyền gồm tầm nhìn thẳng, vật cản gỗ và vật cản kính.
+
+    \item \textbf{Kiến trúc mô hình và cơ chế cổng học được:} Mô hình SPaG-Net khai thác cửa sổ $50$ điểm mẫu quanh xung đầu tiên, kết hợp phép chiếu lên không gian thành phần chính đã đóng băng với một vector cổng học được chịu điều chuẩn thưa $L_1$. Cơ chế này cho phép mô hình tự điều chỉnh mức độ đóng góp của từng hướng đặc trưng, thay thế cho việc lựa chọn thủ công số lượng thành phần chính. Kết quả thực nghiệm cho thấy với hệ số điều chuẩn đã sử dụng, cơ chế cổng đóng vai trò tái phân bổ trọng số giữa các hướng thay vì triệt tiêu hoàn toàn một số hướng; việc khảo sát hệ số điều chuẩn lớn hơn để đạt được tính thưa thực sự là nội dung của giai đoạn tiếp theo.
+
+    \item \textbf{Kỹ thuật gập lớp toán học:} Khóa luận đã chứng minh và hiện thực hóa việc hấp thụ ma trận phép chiếu thành phần chính và vector cổng vào ma trận trọng số của tầng liên kết đầy đủ đầu tiên, thu được ma trận $W_1^{\text{folded}} \in \mathbb{R}^{50 \times 64}$. Phép biến đổi này là một đẳng thức đại số tuyến tính, được kiểm chứng bằng thực nghiệm với sai lệch độ chính xác $0{,}0000$ điểm phần trăm. Nhờ đó mô hình triển khai trở về cấu trúc mạng truyền thẳng tiêu chuẩn với $10.243$ tham số, không phát sinh chi phí tính toán và bộ nhớ đệm cho bước chiếu thành phần chính ở thời điểm suy luận.
+
+    \item \textbf{Lượng hóa số nguyên 8-bit:} Quy trình lượng hóa sau huấn luyện với $500$ mẫu hiệu chuẩn đã đưa toàn bộ trọng số và tensor kích hoạt về định dạng số nguyên 8-bit có dấu. Mô hình đạt độ chính xác $95{,}70\%$ ở định dạng số nguyên, tương đương phiên bản dấu phẩy động 32-bit (chênh lệch $+0{,}02$ điểm phần trăm), với dung lượng tệp giảm $2{,}32$ lần từ $40{,}54\text{ KB}$ xuống $17{,}45\text{ KB}$. Cần lưu ý rằng các phép đo độ trễ trong khóa luận được thực hiện bằng trình thông dịch TensorFlow Lite trên bộ xử lý của máy tính; việc đo đạc trên vi điều khiển chưa được thực hiện.
+
+    \item \textbf{So sánh đối chiếu với các kiến trúc tham chiếu:} Trên cùng bộ dữ liệu và cùng giao thức phân chia tập, mô hình đề xuất đạt độ chính xác tương đương mạng tích chập một chiều trong phạm vi sai số thống kê, trong khi số tham số của mô hình triển khai chỉ bằng khoảng một phần năm. So với mạng hồi quy, mô hình đề xuất vượt trội cả về độ chính xác lẫn thời gian suy luận, qua đó khẳng định sự phù hợp của kiến trúc đối với ràng buộc tài nguyên của thiết bị nhúng.
 \end{enumerate}
 
-\subsection*{2. Hướng phát triển trong tương lai}
-Để tiếp tục nâng cao tính hoàn thiện và mở rộng phạm vi ứng dụng của đề tài, các hướng nghiên cứu tiếp theo được đề xuất bao gồm:
+Bên cạnh các kết quả đạt được, khóa luận cũng xác định rõ các hạn chế của kết quả hiện tại, bao gồm việc mô hình chưa được triển khai và đo đạc trên vi điều khiển, bộ dữ liệu mới bao phủ một cự ly và một cấu hình hình học, và chưa có dữ liệu nhãn đủ tin cậy cho bài toán ước lượng sai số cự ly.
+
+\subsection*{2. Hướng phát triển}
+
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Huấn luyện nhận biết lượng hóa (Quantization-Aware Training -- QAT):} Nghiên cứu áp dụng kỹ thuật QAT để mô phỏng sai số làm tròn số nguyên ngay trong quá trình lan truyền tiến và lan truyền ngược, nhằm bù đắp sự suy giảm độ chính xác khi triển khai trên các tập dữ liệu tổng hợp đa kênh phức tạp như Bregar.
-    \item \textbf{Mở rộng sang bài toán Hồi quy bù sai số khoảng cách (Ranging Error Regression):} Mở rộng kiến trúc SPaG-Net không chỉ phân loại nhị phân LOS/NLOS mà còn hồi quy trực tiếp độ lớn sai số khoảng cách đo ($\Delta d$), giúp hệ thống định vị có thể trực tiếp bù trừ khoảng cách mà không cần loại bỏ các liên kết NLOS.
-    \item \textbf{Đo đạc mức tiêu thụ năng lượng và thử nghiệm trên phần cứng thế hệ mới:} Thực hiện đo lường định lượng công suất tiêu thụ thực tế (Power Consumption / Energy per Inference) trên các dòng chip UWB thế hệ mới (DecaWave DW3000 series tuân theo chuẩn IEEE 802.15.4z) nhằm hoàn thiện giải pháp hệ thống định vị thời gian thực bền bỉ về năng lượng.
+    \item \textbf{Triển khai và đo đạc trên vi điều khiển:} Nhúng tệp mô hình đã lượng hóa vào chương trình phần sụn của nút UWB, gọi các nhân tính toán số nguyên của thư viện CMSIS-NN, và đo trực tiếp độ trễ suy luận cùng mức tiêu thụ bộ nhớ RAM trên vi điều khiển nRF52832. Đây là công đoạn cần thiết để kiểm chứng ràng buộc thời gian thực trong điều kiện vận hành thực tế.
+
+    \item \textbf{Xây dựng dữ liệu nhãn cho bài toán hiệu chỉnh sai số:} Thiết lập quy trình đo bổ sung với khoảng cách tham chiếu được xác lập độc lập và trễ ăng-ten được hiệu chuẩn lại cho từng nút, qua đó thu được giá trị sai lệch cự ly thực tế cho từng trạng thái kênh truyền. Trên cơ sở đó, xây dựng bảng giá trị bù trừ theo loại vật cản và cự ly.
+
+    \item \textbf{Mở rộng mô hình sang bài toán hồi quy giá trị bù trừ:} Phát triển kiến trúc hai đầu ra vừa phân loại trạng thái kênh truyền vừa ước lượng trực tiếp giá trị sai lệch cự ly, cho phép hệ thống bù trừ sai số thay vì loại bỏ các liên kết bị ảnh hưởng.
+
+    \item \textbf{Mở rộng không gian và kịch bản đo đạc:} Thu thập dữ liệu ở nhiều cự ly và nhiều cấu hình hình học khác nhau, bổ sung các loại vật cản phổ biến như tường bê tông, vách kim loại và cơ thể người, đồng thời đánh giá khả năng tổng quát hóa của mô hình khi chuyển sang môi trường đo mới.
+
+    \item \textbf{Khảo sát điều chuẩn thưa và các dòng chip thế hệ mới:} Đánh giá ảnh hưởng của hệ số điều chuẩn $L_1$ tới mức độ thưa của vector cổng và độ chính xác phân loại; đồng thời nghiên cứu khả năng áp dụng phương pháp trên các dòng chip UWB thế hệ mới tuân theo chuẩn IEEE 802.15.4z.
 \end{enumerate}

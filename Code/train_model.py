@@ -1,17 +1,29 @@
 """
-run_combined_3files.py
-======================
-Gộp 3 bộ dữ liệu (BOARD.csv, GLASS_315G2.csv, LOS_315G2.csv):
+train_model.py
+==============
+Gộp bộ dữ liệu ĐỘNG trong Data/ (LOS_315G2, BOARD_315G2, GLASS_315G2, NLOS_315G2):
+  - Tự dò mọi file CSV trong Data/ và LOẠI BỎ hoàn toàn các file đo tĩnh (*Static*)
   - Trích xuất 50 đặc trưng CIR theo cửa sổ FP: CIR[FP_IDX-2 .. FP_IDX+47]
-  - Shuffle toàn bộ dữ liệu
-  - Phân chia 60% Train, 20% Val, 20% Test (stratified)
-  - Huấn luyện SPaG-Net multi-class (3 nhãn: LOS, Board, Glass)
+  - Phân chia 60% Train, 20% Val, 20% Test
+  - Xáo trộn thứ tự bên trong từng tập
+  - Huấn luyện SPaG-Net multi-class (4 nhãn: LOS, Board, Glass, Wall)
   - Gập mô hình (Folded SPaG-Net)
   - Lượng hóa Full-Integer INT8 PTQ
-  - Lưu kết quả vào result/combined_3files/
+  - Lưu kết quả vào result/combined_4files_<chế độ chia>/
+
+Hai chế độ chia tập (SPLIT_MODE):
+  - "block"  : mỗi file cắt thành 3 khối LIÊN TỤC theo thứ tự thời gian
+               (60% đầu → Train, 20% giữa → Val, 20% cuối → Test). Tập test là
+               một đoạn phiên đo mà mô hình chưa từng thấy vùng lân cận.
+  - "random" : shuffle toàn bộ rồi chia stratified (cách cũ). Cách này cho
+               điểm cao hơn hẳn vì 40.000 dòng chỉ đến từ 4 phiên đo liên tục,
+               không phải 40.000 quan sát độc lập: mỗi phiên bị rải vào cả 3
+               tập nên tập test nằm xen kẽ ngay giữa các mẫu train, cùng điều
+               kiện đo, cùng vùng đặc trưng. Xem thêm ``SPLIT_MODE`` bên dưới.
 """
 
 import os
+import re
 import time
 import random
 from pathlib import Path
@@ -32,116 +44,75 @@ import seaborn as sns
 
 # ── Seed ──────────────────────────────────────────────────────────────────────
 SEED = 456
-random.seed(SEED)
-np.random.seed(SEED)
-tf.random.set_seed(SEED)
+# Keras 3 (TF 2.22) lấy trọng số khởi tạo từ module ``random`` của PYTHON khi
+# ``seed=None`` — ``tf.random.set_seed`` KHÔNG đụng tới nó. Vì vậy bản cũ chỉ seed
+# ``random`` một lần lúc import: model ĐẦU TIÊN tất định, các model sau trôi theo
+# dòng ``random`` đã tiêu thụ. Đo được: 5 lần chạy cùng dữ liệu, cùng seed cho
+# 82,49%…89,50% (SD 2,81 điểm). ``set_random_seed`` đặt seed cho cả
+# random/numpy/tensorflow và phải gọi lại TRƯỚC MỖI lần dựng model.
+tf.keras.utils.set_random_seed(SEED)
 
 # ── Đường dẫn ─────────────────────────────────────────────────────────────────
 BASE_DIR   = Path(__file__).resolve().parent
 DATA_DIR   = BASE_DIR / "../Data"
 RESULT_DIR = BASE_DIR / "../result"
-OUT_DIR    = RESULT_DIR / "combined_3files"
+
+# ── Nạp dữ liệu & chia tập: do split_io.py sở hữu ─────────────────────────────
+# Việc đọc CSV và chia tập đã chuyển hẳn sang ``split_io.py`` (nguồn sự thật duy
+# nhất), và phép chia được ĐÓNG BĂNG thành ``Data/splits/*.npz``. Script này chỉ
+# còn ĐỌC lại, không tự chia — nhờ vậy kết quả truy vết được, và hai script huấn
+# luyện không thể âm thầm lệch nhau. Chưa có npz thì chạy:
+#     python3 Code/make_split.py
+from split_io import (
+    SPLIT_DIR,
+    LABEL_NAMES, STATIC_PATTERN,
+    SPLIT_RATIOS, SPLIT_RATIOS_STATIC_TEST,
+    N_CIR, FP_OFFSET_PRE, FP_OFFSET_POST, MAX_CIR_IDX,
+    PHY_COLS, N_PHY, USE_PHY, N_IN, PHY_TAG,
+    NUM_CLASSES, CLASS_NAMES, DATA_FILES, SKIPPED_STATIC,
+    split_path, load_split,
+)
+
+# ── Chọn phép chia nào (đã đóng băng sẵn trong Data/splits/) ──────────────────
+# Tỉ lệ chia KHÔNG còn ở đây: nó thuộc về split_io và đã được đóng băng vào npz.
+SPLIT_MODE   = "block"   # "block" = chia khối liên tục | "random" = shuffle rồi chia stratified
+
+# ── Tập test ──────────────────────────────────────────────────────────────────
+# "dynamic" = giữ 20% cuối mỗi phiên động làm test (mặc định)
+# "static"  = train+val trên TOÀN BỘ dữ liệu động, test trên gộp 4 file đo tĩnh
+TEST_SOURCE  = "dynamic"
+
+# ── Thư mục kết quả ───────────────────────────────────────────────────────────
+# Thẻ đặc trưng + nguồn test nằm trong tên thư mục để các cấu hình không ghi đè
+# nhau. ``PHY_TAG`` đến từ split_io (ở đó nó suy từ chính bộ cột) — KHÔNG định
+# nghĩa lại ở đây, nếu không nó sẽ đè lên bản import và làm sai cả tên thư mục
+# lẫn số chiều N_IN.
+if TEST_SOURCE == "static":
+    MODE = f"statictest{PHY_TAG}"
+else:
+    MODE = f"combined_{NUM_CLASSES}files_{SPLIT_MODE}{PHY_TAG}"
+OUT_DIR = RESULT_DIR / MODE
 OUT_DIR.mkdir(parents=True, exist_ok=True)
-
-# ── Cấu hình dữ liệu ──────────────────────────────────────────────────────────
-# Mỗi tuple: (file_csv, label_int, tên_hiển_thị)
-DATA_FILES = [
-    ("LOS_315G2.csv",   0, "LOS"),
-    ("BOARD.csv",       1, "Board"),
-    ("GLASS_315G2.csv", 2, "Glass"),
-]
-NUM_CLASSES  = 3
-CLASS_NAMES  = ["0: LOS", "1: Board", "2: Glass"]
-
-# Cửa sổ CIR quanh First Path: [FP_IDX - FP_OFFSET_PRE .. FP_IDX + FP_OFFSET_POST)
-N_CIR          = 50
-FP_OFFSET_PRE  = 2   # lấy 2 mẫu trước FP
-FP_OFFSET_POST = 48  # lấy 48 mẫu từ FP trở đi  → tổng = 2+48 = 50
-MAX_CIR_IDX    = 1015  # CIR0..CIR1015
 
 # ── Siêu tham số mô hình ──────────────────────────────────────────────────────
 PCA_N        = 50
 L1_GATE      = 1e-2
 GATE_OPEN_THR = 0.10
 HIDDEN       = [64, 64, 32]
-DROPOUT      = 0.25
+DROPOUT      = 0.40
+L2_REG       = 3e-3
 BATCH_SIZE   = 256
 EPOCHS       = 200
 LR           = 1e-3
-ES_PAT       = 25
+ES_PAT       = 15
 CALIB_N      = 500
-MODE         = "combined_3files"
 
-
-# ══════════════════════════════════════════════════════════════════════════════
-# Hàm trích xuất CIR theo cửa sổ FP
-# ══════════════════════════════════════════════════════════════════════════════
-def extract_fp_window(df: pd.DataFrame) -> np.ndarray:
-    """
-    Với mỗi dòng trong df:
-      - Đọc FP_IDX (index first-path trong mảng CIR)
-      - Lấy cửa sổ CIR[fp-2 .. fp+47] (50 mẫu)
-      - Clamp chỉ số vào [0, MAX_CIR_IDX]
-    Trả về mảng shape (N, 50) kiểu float32.
-    """
-    # Lấy toàn bộ 1016 cột CIR thành ma trận numpy một lần (nhanh hơn loop)
-    all_cir_cols = [f"CIR{i}" for i in range(MAX_CIR_IDX + 1)]
-    cir_matrix = df[all_cir_cols].values.astype(np.float32)  # (N, 1016)
-    fp_indices = df["FP_IDX"].values.astype(int)              # (N,)
-
-    N = len(df)
-    X = np.empty((N, N_CIR), dtype=np.float32)
-
-    for row in range(N):
-        fp = fp_indices[row]
-        start = max(fp - FP_OFFSET_PRE, 0)
-        end   = start + N_CIR
-        # Nếu end vượt quá biên, dịch cửa sổ về phía trái
-        if end > MAX_CIR_IDX + 1:
-            end   = MAX_CIR_IDX + 1
-            start = end - N_CIR
-        X[row] = cir_matrix[row, start:end]
-
-    return X
-
-
-# ══════════════════════════════════════════════════════════════════════════════
-# Load từng file
-# ══════════════════════════════════════════════════════════════════════════════
-def load_file(csv_path: Path, label_int: int, display_name: str):
-    """
-    Đọc file CSV, trích xuất cửa sổ CIR 50 mẫu quanh FP_IDX,
-    trả về (X, y) với y = label_int cho toàn bộ file
-    (ưu tiên dùng cột LABEL nếu có, ngược lại gán label_int).
-    """
-    print(f"  Đang đọc {csv_path.name} ...")
-    df = pd.read_csv(csv_path)
-
-    # Kiểm tra cột bắt buộc
-    if "FP_IDX" not in df.columns:
-        raise KeyError(f"Thiếu cột FP_IDX trong {csv_path.name}")
-    if not all(f"CIR{i}" in df.columns for i in range(MAX_CIR_IDX + 1)):
-        raise KeyError(f"Thiếu các cột CIR0..CIR{MAX_CIR_IDX} trong {csv_path.name}")
-
-    X = extract_fp_window(df)
-
-    # Xác định nhãn
-    label_col = None
-    for cand in ["LABEL", "Label", "label", "target", "y"]:
-        if cand in df.columns:
-            label_col = cand
-            break
-
-    if label_col is not None:
-        y = df[label_col].values.astype(np.int64)
-        # Nếu nhãn trong file không khớp với label_int ta mong đợi, cảnh báo
-        unique_labels = np.unique(y)
-        print(f"    → {len(X):,} mẫu | Nhãn từ cột '{label_col}': {unique_labels.tolist()}")
-    else:
-        y = np.full(len(X), label_int, dtype=np.int64)
-        print(f"    → {len(X):,} mẫu | Không có cột nhãn, gán label = {label_int} ({display_name})")
-
-    return X, y
+# Trọng số lớp khi huấn luyện. Lớp 3 (Wall) là lớp khó nhất — nó là lớp DUY NHẤT
+# mà các phiên đo khác nhau rõ về cự ly, và trong cả ba phép chia nó luôn có recall
+# thấp nhất (≈58–72% so với 91–99% của ba lớp kia). Nâng trọng số lớp này lên 1,5
+# đẩy mô hình chú ý hơn vào nó, đổi lại có thể mất chút độ chính xác ở ba lớp dễ.
+# Keras hiểu dict {chỉ_số_lớp: trọng_số}; lớp không có mặt mặc định là 1,0.
+CLASS_WEIGHT = None
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -149,45 +120,77 @@ def load_file(csv_path: Path, label_int: int, display_name: str):
 # ══════════════════════════════════════════════════════════════════════════════
 @tf.keras.utils.register_keras_serializable(package="custom")
 class PCAGate(tf.keras.layers.Layer):
-    def __init__(self, n, l1=0.0, **kw):
+    """Cổng học được trên các thành phần PCA.
+
+    ``n_trainable`` phần tử đầu là tham số huấn luyện (các PC của CIR);
+    phần còn lại đi thẳng qua với hệ số 1 — dùng cho đặc trưng kênh, vốn
+    không qua PCA nên không được để cổng L1 co chúng về 0.
+    """
+
+    def __init__(self, n, n_trainable=None, l1=0.0, **kw):
         super().__init__(**kw)
         self.n  = n
+        self.n_trainable = n if n_trainable is None else n_trainable
         self.l1 = l1
 
     def build(self, _):
         self.g = self.add_weight(
-            shape=(self.n,), initializer="ones", trainable=True, name="gate"
+            shape=(self.n_trainable,), initializer="ones", trainable=True, name="gate"
         )
+
+    def gate_full(self):
+        """Vector cổng đầy đủ độ dài ``n`` (phần huấn luyện + phần hằng số 1)."""
+        if self.n_trainable == self.n:
+            return self.g
+        return tf.concat([self.g, tf.ones([self.n - self.n_trainable])], axis=0)
 
     def call(self, x, training=None):
         if training and self.l1 > 0:
             self.add_loss(self.l1 * tf.reduce_sum(tf.abs(self.g)))
-        return x * self.g
+        return x * self.gate_full()
 
     def get_config(self):
         c = super().get_config()
-        c.update({"n": self.n, "l1": self.l1})
+        c.update({"n": self.n, "n_trainable": self.n_trainable, "l1": self.l1})
         return c
 
 
 def build_spag_net(p_matrix):
-    inp  = tf.keras.Input(shape=(N_CIR,), name="cir_raw")
-    pl   = tf.keras.layers.Dense(PCA_N, use_bias=False, name="pca_projection", trainable=False)(inp)
-    gated = PCAGate(PCA_N, l1=L1_GATE, name="pca_gate")(pl)
+    """SPaG-Net trên đầu vào N_IN chiều: [50 mẫu CIR | các đặc trưng kênh].
+
+    PCA Gate chỉ áp lên 50 mẫu CIR (đúng ngữ nghĩa SPaG-Net); đặc trưng kênh
+    đi thẳng vào tầng ``dense_1``.
+
+    Thay vì cắt tensor bằng ``Lambda`` (dễ gây rắc rối khi convert TFLite), tầng
+    ``pca_projection`` được mở rộng thành ma trận khối ``blockdiag(Pw, I₇)``:
+    ``W @ [cir ; phy] = [Pw @ cir ; phy]`` — tương đương phép cắt nhưng chỉ là
+    một tầng Dense thông thường, an toàn cho lượng hóa INT8.
+    """
+    inp = tf.keras.Input(shape=(N_IN,), name="cir_raw")
+
+    W = np.zeros((N_IN, N_IN), dtype=np.float32)
+    W[:N_CIR, :N_CIR] = p_matrix        # khối PCA cho 50 mẫu CIR
+    if USE_PHY:
+        W[N_CIR:, N_CIR:] = np.eye(N_PHY)   # đặc trưng kênh đi thẳng qua
+
+    pl    = tf.keras.layers.Dense(N_IN, use_bias=False, trainable=False,
+                                  name="pca_projection")(inp)
+    gated = PCAGate(N_IN, n_trainable=N_CIR, l1=L1_GATE, name="pca_gate")(pl)
     x = gated
+    reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
     for i, u in enumerate(HIDDEN, 1):
-        x = tf.keras.layers.Dense(u, name=f"dense_{i}")(x)
+        x = tf.keras.layers.Dense(u, kernel_regularizer=reg, name=f"dense_{i}")(x)
         x = tf.keras.layers.BatchNormalization(name=f"bn_{i}")(x)
         x = tf.keras.layers.ReLU(name=f"relu_{i}")(x)
         x = tf.keras.layers.Dropout(DROPOUT, name=f"drop_{i}")(x)
-    out = tf.keras.layers.Dense(NUM_CLASSES, activation="softmax", name="output")(x)
-    m   = tf.keras.Model(inp, out, name="SPaG_Net_3files")
-    m.get_layer("pca_projection").set_weights([p_matrix])
+    out = tf.keras.layers.Dense(NUM_CLASSES, activation="softmax", kernel_regularizer=reg, name="output")(x)
+    m   = tf.keras.Model(inp, out, name=f"SPaG_Net_{NUM_CLASSES}files")
+    m.get_layer("pca_projection").set_weights([W])
     return m
 
 
 def build_folded_net():
-    inp = tf.keras.Input(shape=(N_CIR,), name="cir_raw")
+    inp = tf.keras.Input(shape=(N_IN,), name="cir_raw")
     x   = inp
     for i, u in enumerate(HIDDEN, 1):
         x = tf.keras.layers.Dense(u, name=f"dense_{i}")(x)
@@ -195,7 +198,7 @@ def build_folded_net():
         x = tf.keras.layers.ReLU(name=f"relu_{i}")(x)
         x = tf.keras.layers.Dropout(DROPOUT, name=f"drop_{i}")(x)
     out = tf.keras.layers.Dense(NUM_CLASSES, activation="softmax", name="output")(x)
-    return tf.keras.Model(inp, out, name="SPaG_Net_Folded_3files")
+    return tf.keras.Model(inp, out, name=f"SPaG_Net_Folded_{NUM_CLASSES}files")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -244,58 +247,66 @@ def plot_confusion_matrix(cm, class_names, title, out_path):
 # MAIN
 # ══════════════════════════════════════════════════════════════════════════════
 def main():
+    file_names = " + ".join(name for _, _, name in DATA_FILES)
+    feat_desc = (f"50 MẪU CIR + {N_PHY} ĐẶC TRƯNG VẬT LÝ (={N_IN}D)" if USE_PHY
+                 else "50 MẪU CIR")
     print("=" * 80)
-    print("SPaG-Net | 3 FILES: BOARD + GLASS + LOS | CỬA SỔ FP -2..+47 (50 MẪU)")
+    print(f"SPaG-Net | {NUM_CLASSES} FILES: {file_names}")
+    print(f"ĐẦU VÀO: {feat_desc} | CỬA SỔ FP -{FP_OFFSET_PRE}..+{FP_OFFSET_POST-1}")
+    print(f"TẬP TEST: {TEST_SOURCE.upper()}")
+    print(f"TRỌNG SỐ LỚP: {CLASS_WEIGHT if CLASS_WEIGHT else 'không dùng (đều = 1,0)'}")
     print("=" * 80)
 
-    # ── 1. Đọc & gộp 3 file ───────────────────────────────────────────────
-    print("\n[BƯỚC 1: ĐỌC DỮ LIỆU]")
-    Xs, ys = [], []
-    for fname, label_int, display in DATA_FILES:
-        fpath = DATA_DIR / fname
-        if not fpath.exists():
-            raise FileNotFoundError(f"Không tìm thấy file: {fpath}")
-        X_f, y_f = load_file(fpath, label_int, display)
-        Xs.append(X_f)
-        ys.append(y_f)
+    # ── 1. Đọc phép chia ĐÃ ĐÓNG BĂNG từ Data/splits/*.npz ─────────────────
+    print("\n[BƯỚC 1: ĐỌC PHÉP CHIA ĐÃ ĐÓNG BĂNG]")
+    if SKIPPED_STATIC and TEST_SOURCE != "static":
+        print(f"  (Bỏ qua {len(SKIPPED_STATIC)} file đo tĩnh: {', '.join(SKIPPED_STATIC)})")
+    spath = split_path(SPLIT_MODE, TEST_SOURCE)
+    payload = load_split(spath, SPLIT_MODE, TEST_SOURCE)
+    X_tr_raw, y_tr = payload["X_tr"], payload["y_tr"]
+    X_va_raw, y_va = payload["X_va"], payload["y_va"]
+    X_te_raw, y_te = payload["X_te"], payload["y_te"]
+    idx_tr, idx_va, idx_te = payload["idx_tr"], payload["idx_va"], payload["idx_te"]
+    assert X_tr_raw.shape[1] == N_IN, \
+        f"Đầu vào phải có {N_IN} đặc trưng, npz đang có {X_tr_raw.shape[1]}"
 
-    X_all = np.concatenate(Xs, axis=0)
-    y_all = np.concatenate(ys, axis=0)
-    print(f"\nĐã gộp 3 file: tổng {len(X_all):,} mẫu, {N_CIR} đặc trưng CIR (cửa sổ FP-{FP_OFFSET_PRE}..FP+{FP_OFFSET_POST-1})")
+    # Gộp lại dữ liệu ĐỘNG chỉ để in thống kê mô tả — KHÔNG dùng để chia tập.
+    # Chế độ test tĩnh không có mẫu động nào trong tập test, nên chỉ gộp train+val.
+    _x = [X_tr_raw, X_va_raw] + ([X_te_raw] if TEST_SOURCE == "dynamic" else [])
+    _y = [y_tr, y_va] + ([y_te] if TEST_SOURCE == "dynamic" else [])
+    X_all, y_all = np.concatenate(_x, axis=0), np.concatenate(_y, axis=0)
+
+    print(f"\n  • {N_CIR} mẫu CIR (cửa sổ FP-{FP_OFFSET_PRE}..FP+{FP_OFFSET_POST-1})")
+    if USE_PHY:
+        print(f"  • {N_PHY} đặc trưng vật lý: {', '.join(PHY_COLS)}")
     for c, cname in enumerate(CLASS_NAMES):
-        print(f"  Nhãn {cname}: {(y_all == c).sum():,} mẫu")
+        print(f"  Nhãn {cname}: {(y_all == c).sum():,} mẫu động")
 
-    # ── 2. Shuffle ────────────────────────────────────────────────────────
-    print(f"\n[BƯỚC 2: SHUFFLE] seed={SEED}")
-    rng  = np.random.RandomState(SEED)
-    perm = rng.permutation(len(y_all))
-    X_all = X_all[perm]
-    y_all = y_all[perm]
+    if USE_PHY:
+        print(f"\n  Trung bình {N_PHY} đặc trưng vật lý theo từng nhãn (dữ liệu động):")
+        hdr = f"    {'Nhãn':<12}" + "".join(f"{c:>13}" for c in PHY_COLS)
+        print(hdr)
+        for c, cname in enumerate(CLASS_NAMES):
+            m = X_all[y_all == c, N_CIR:].mean(axis=0)
+            print(f"    {cname:<12}" + "".join(f"{v:>13,.0f}" for v in m))
 
-    # ── 3. Phân chia 60/20/20 stratified ─────────────────────────────────
-    print("\n[BƯỚC 3: SPLIT 60/20/20 stratified]")
-    idx_all = np.arange(len(y_all))
-    idx_tr, idx_tmp = train_test_split(idx_all, test_size=0.40, random_state=SEED, stratify=y_all)
-    idx_va, idx_te  = train_test_split(idx_tmp, test_size=0.50, random_state=SEED, stratify=y_all[idx_tmp])
-    print(f"  Train: {len(idx_tr):,} mẫu (60%)")
-    print(f"  Val:   {len(idx_va):,} mẫu (20%)")
-    print(f"  Test:  {len(idx_te):,} mẫu (20%)")
-
-    # ── 4. Chuẩn hoá ──────────────────────────────────────────────────────
+    # ── 2. Chuẩn hoá — CHỈ fit trên tập Train ─────────────────────────────
+    print("\n[BƯỚC 2: CHUẨN HOÁ] StandardScaler chỉ fit trên tập Train")
     scaler = StandardScaler()
-    X_tr = scaler.fit_transform(X_all[idx_tr]).astype(np.float32)
-    X_va = scaler.transform(X_all[idx_va]).astype(np.float32)
-    X_te = scaler.transform(X_all[idx_te]).astype(np.float32)
-    y_tr, y_va, y_te = y_all[idx_tr], y_all[idx_va], y_all[idx_te]
+    X_tr = scaler.fit_transform(X_tr_raw).astype(np.float32)
+    X_va = scaler.transform(X_va_raw).astype(np.float32)
+    X_te = scaler.transform(X_te_raw).astype(np.float32)
 
-    # ── 5. PCA ────────────────────────────────────────────────────────────
-    print(f"\n[BƯỚC 4: PCA] Học {PCA_N} components trên tập Train...")
+    # ── 5. PCA (chỉ trên 50 mẫu CIR, KHÔNG gồm đặc trưng kênh) ────────────
+    print(f"\n[BƯỚC 3: PCA] Học {PCA_N} components trên {N_CIR} mẫu CIR của tập Train...")
     pca = PCA(n_components=PCA_N, random_state=SEED)
-    pca.fit(X_tr)
-    P_matrix = pca.components_.T.astype(np.float32)
+    pca.fit(X_tr[:, :N_CIR])
+    P_matrix = pca.components_.T.astype(np.float32)   # (50, 50)
+    print(f"  Phương sai tích lũy: {pca.explained_variance_ratio_.sum()*100:.2f}%")
+
 
     # ── 6. Huấn luyện SPaG-Net ────────────────────────────────────────────
-    print(f"\n[BƯỚC 5: HUẤN LUYỆN] Batch={BATCH_SIZE}, Epochs={EPOCHS}")
+    print(f"\n[BƯỚC 4: HUẤN LUYỆN] Batch={BATCH_SIZE}, Epochs={EPOCHS}")
     tf.keras.backend.clear_session()
     model = build_spag_net(P_matrix)
     model.compile(
@@ -310,20 +321,21 @@ def main():
         restore_best_weights=True, verbose=1
     )]
     model.fit(X_tr, y_tr, validation_data=(X_va, y_va),
-              epochs=EPOCHS, batch_size=BATCH_SIZE, callbacks=cbs, verbose=1)
+              epochs=EPOCHS, batch_size=BATCH_SIZE, callbacks=cbs, verbose=1,
+              class_weight=CLASS_WEIGHT)
 
     preds_spag = np.argmax(model.predict(X_te, verbose=0), axis=1)
     acc_spag   = accuracy_score(y_te, preds_spag) * 100
     print(f"\nSPaG-Net F32 Test Accuracy: {acc_spag:.2f}%")
 
-    # ── 7. Gate analysis ──────────────────────────────────────────────────
-    g_signed = model.get_layer("pca_gate").get_weights()[0].astype(np.float32)
-    g_abs    = np.abs(g_signed)
-    n_open   = int((g_abs / (g_abs.max() + 1e-12) > GATE_OPEN_THR).sum())
-    print(f"PC mở (|g|/max > {GATE_OPEN_THR}): {n_open}/{PCA_N}")
+    # ── 7. Gate analysis (chỉ trên các PC của CIR) ────────────────────────
+    g_cir  = model.get_layer("pca_gate").get_weights()[0].astype(np.float32)
+    g_abs  = np.abs(g_cir)
+    n_open = int((g_abs / (g_abs.max() + 1e-12) > GATE_OPEN_THR).sum())
+    print(f"PC mở (|g|/max > {GATE_OPEN_THR}): {n_open}/{len(g_cir)}")
 
     # ── 8. Fold mô hình ───────────────────────────────────────────────────
-    print("\n[BƯỚC 6: FOLD MODEL]")
+    print("\n[BƯỚC 5: FOLD MODEL]")
     folded = build_folded_net()
     for i in range(1, len(HIDDEN) + 1):
         folded.get_layer(f"bn_{i}").set_weights(model.get_layer(f"bn_{i}").get_weights())
@@ -332,8 +344,10 @@ def main():
     folded.get_layer("output").set_weights(model.get_layer("output").get_weights())
 
     W1, b1  = model.get_layer("dense_1").get_weights()
-    Pw      = model.get_layer("pca_projection").get_weights()[0]
-    W1_fold = (Pw @ (g_signed[:, None] * W1)).astype(np.float32)
+    Pw      = model.get_layer("pca_projection").get_weights()[0]   # (N_IN, N_IN) ma trận khối
+    # Vector cổng đầy đủ: 50 gate CIR học được + 7 hệ số 1 cho đặc trưng vật lý
+    g_full  = model.get_layer("pca_gate").gate_full().numpy().astype(np.float32)
+    W1_fold = (Pw @ (g_full[:, None] * W1)).astype(np.float32)
     folded.get_layer("dense_1").set_weights([W1_fold, b1])
 
     preds_fold = np.argmax(folded.predict(X_te, verbose=0), axis=1)
@@ -342,7 +356,7 @@ def main():
     print(f"Folded F32 Accuracy: {acc_fold:.2f}% | Fold delta: {fold_delta:.4f} pp")
 
     # ── 9. TFLite F32 & INT8 ──────────────────────────────────────────────
-    print("\n[BƯỚC 7: TFLITE CONVERSION & EVAL]")
+    print("\n[BƯỚC 6: TFLITE CONVERSION & EVAL]")
     conv_f32 = tf.lite.TFLiteConverter.from_keras_model(folded)
     conv_f32.target_spec.supported_ops = [tf.lite.OpsSet.TFLITE_BUILTINS]
     tfl_f32  = conv_f32.convert()
@@ -440,14 +454,33 @@ def main():
         f"Confusion Matrix (INT8) – {MODE}",       OUT_DIR / f"cm_{MODE}_int8.png")
 
     # ── 11. Summary ───────────────────────────────────────────────────────
+    ratios = payload.get("meta", {}).get(
+        "ratios", SPLIT_RATIOS_STATIC_TEST if TEST_SOURCE == "static" else SPLIT_RATIOS
+    )
+    if TEST_SOURCE == "static":
+        split_desc = (f"Train+Val trên toàn bộ dữ liệu động ({int(ratios[0]*100)}/"
+                      f"{int(ratios[1]*100)}) → TEST TRÊN TẬP ĐO TĨNH")
+    elif SPLIT_MODE == "block":
+        split_desc = (f"Chia khối liên tục {int(ratios[0]*100)}/{int(ratios[1]*100)}/{int(ratios[2]*100)} theo từng phiên đo "
+                      "(test = đoạn cuối, không kề mẫu train)")
+    else:
+        split_desc = f"Shuffle toàn bộ rồi chia {int(ratios[0]*100)}/{int(ratios[1]*100)}/{int(ratios[2]*100)} (stratified)"
+
+    feat_desc = (f"{N_CIR} mẫu CIR + {N_PHY} đặc trưng vật lý = {N_IN} chiều "
+                 f"({', '.join(PHY_COLS)})" if USE_PHY else f"{N_CIR} mẫu CIR")
+    n_train = len(y_tr)
+    n_val   = len(y_va)
+    n_test  = len(y_te)
+
     summary_text = f"""
 ================================================================================
-KẾT QUẢ: {MODE.upper()} | {len(X_all):,} MẪU | CỬA SỔ CIR: FP-{FP_OFFSET_PRE}..FP+{FP_OFFSET_POST-1}
+KẾT QUẢ: {MODE.upper()} | {len(X_all):,} MẪU ĐỘNG | CỬA SỔ CIR: FP-{FP_OFFSET_PRE}..FP+{FP_OFFSET_POST-1}
 ================================================================================
-Quy trình: Gộp 3 file → Shuffle → Chia 60/20/20 (stratified)
-Kích thước: {len(X_all):,} mẫu  (Train: {len(idx_tr):,} | Val: {len(idx_va):,} | Test: {len(idx_te):,})
-Số đặc trưng CIR: {N_CIR} (cửa sổ FP_IDX-{FP_OFFSET_PRE} .. FP_IDX+{FP_OFFSET_POST-1})
-Số PC mở (|g|/max > {GATE_OPEN_THR}): {n_open}/{PCA_N}
+Quy trình: Gộp {NUM_CLASSES} file động (bỏ qua file đo tĩnh) → {split_desc}
+Đầu vào ({N_IN} chiều): {feat_desc}
+Kích thước: Train {n_train:,} | Val {n_val:,} | Test {n_test:,}
+  (Test lấy từ: {'các file đo TĨNH' if TEST_SOURCE == 'static' else '20% cuối mỗi phiên động'})
+Số PC mở (|g|/max > {GATE_OPEN_THR}): {n_open}/{N_CIR}
 Fold delta: {fold_delta:.4f} pp
 
 ĐỘ CHÍNH XÁC TỪNG NHÃN (F32 vs INT8):
@@ -484,10 +517,16 @@ Chi tiết từng nhãn:
 
     entry = {
         "dataset":        MODE,
-        "files":          "LOS_315G2 + BOARD + GLASS_315G2",
+        "split_mode":     SPLIT_MODE,
+        "test_source":    TEST_SOURCE,
+        "files":          " + ".join(f.name for f, _, _ in DATA_FILES),
         "fp_window":      f"FP-{FP_OFFSET_PRE}..FP+{FP_OFFSET_POST-1}",
         "n_samples":      len(X_all),
-        "n_features":     N_CIR,
+        "n_train":        n_train,
+        "n_val":          n_val,
+        "n_test":         n_test,
+        "n_features":     X_all.shape[1],
+        "feature_set":    ("CIR50 + " + " + ".join(PHY_COLS)) if USE_PHY else "CIR50",
         "acc_f32":        round(acc_fold, 2),
         "acc_int8":       round(acc_i8,   2),
         "macro_f1_f32":   round(rep_fold["macro avg"]["f1-score"] * 100, 2),

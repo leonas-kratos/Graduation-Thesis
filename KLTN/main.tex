@@ -2,40 +2,53 @@
 
 
 \begin{document}
+
+% ================= PHẦN ĐẦU KHÓA LUẬN =================
 \input{source code/Preprocessor/title}
 \input{source code/Preprocessor/title_part2}
-\input{source code/PreChapter/Abstract}
-\input{source code/PreChapter/Thanks}
+
+\pagenumbering{roman}
+
 \input{source code/PreChapter/Declaration}
+\input{source code/PreChapter/Thanks}
 \input{source code/Preprocessor/tableOfContent}
+\input{source code/Preprocessor/abbreviations}
+\input{source code/Preprocessor/listOfFiguresTables}
+\input{source code/PreChapter/Abstract}
+
+% ================= PHẦN NỘI DUNG KHÓA LUẬN =================
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
 \input{source code/PreChapter/Introduction}
 
-\clearpage
-\setcounter{section}{1}
-\section*{CHƯƠNG I: GIỚI THIỆU VỀ HỆ THỐNG ĐỊNH VỊ SỬ DỤNG ULTRA-WIDEBAND}
-\addcontentsline{toc}{section}{CHƯƠNG I: GIỚI THIỆU VỀ HỆ THỐNG ĐỊNH VỊ SỬ DỤNG ULTRA-WIDEBAND}
+% ================= CHƯƠNG I =================
+\chuong{1}{I}{TỔNG QUAN VỀ ĐỊNH VỊ TRONG NHÀ BẰNG CÔNG NGHỆ UWB VÀ BÀI TOÁN NLOS}
 
 \input{source code/Chapter/Chapter 1/1.1}
 \input{source code/Chapter/Chapter 1/1.2}
 \input{source code/Chapter/Chapter 1/1.3}
+\input{source code/Chapter/Chapter 1/1.4}
 
-\clearpage
-\setcounter{section}{2}
-\section*{CHƯƠNG II: KIẾN TRÚC MÔ HÌNH SPaG-Net VÀ QUY TRÌNH HỆ THỐNG}
-\addcontentsline{toc}{section}{CHƯƠNG II: KIẾN TRÚC MÔ HÌNH SPaG-Net VÀ QUY TRÌNH HỆ THỐNG}
+% ================= CHƯƠNG II =================
+\chuong{2}{II}{CƠ SỞ LÝ THUYẾT VÀ KIẾN TRÚC MÔ HÌNH SPaG-NET ĐỀ XUẤT}
 
 \input{source code/Chapter/Chapter 2/2.1}
 \input{source code/Chapter/Chapter 2/2.2}
+\input{source code/Chapter/Chapter 2/2.3}
+\input{source code/Chapter/Chapter 2/2.4}
 
-\clearpage
-\setcounter{section}{3}
-\section*{CHƯƠNG III: THỰC NGHIỆM, LƯỢNG HÓA VÀ ĐÁNH GIÁ TRÊN VI ĐIỀU KHIỂN}
-\addcontentsline{toc}{section}{CHƯƠNG III: THỰC NGHIỆM, LƯỢNG HÓA VÀ ĐÁNH GIÁ TRÊN VI ĐIỀU KHIỂN}
+% ================= CHƯƠNG III =================
+\chuong{3}{III}{HỆ THỐNG THỰC NGHIỆM VÀ KẾT QUẢ ĐÁNH GIÁ}
 
 \input{source code/Chapter/Chapter 3/3.1}
 \input{source code/Chapter/Chapter 3/3.2}
 \input{source code/Chapter/Chapter 3/3.3}
+\input{source code/Chapter/Chapter 3/3.4}
+\input{source code/Chapter/Chapter 3/3.5}
 
+% ================= PHẦN CUỐI KHÓA LUẬN =================
 \input{source code/Chapter/Conclusion}
 \input{source code/Chapter/References}
 

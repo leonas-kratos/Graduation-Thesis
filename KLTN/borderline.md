@@ -1,27 +1,30 @@
-1. **Giải pháp Cổng $L_1$ tự cắt tỉa linh hoạt:** Thay vì phải thử nghiệm thủ công số lượng thành phần chính $k$ cho từng môi trường khác nhau, cơ chế Cổng tự động triệt tiêu các hướng không quan trọng, cho phép triển khai cùng một quy trình huấn luyện trên nhiều công trường/môi trường IoT khác nhau.
-2. **Lợi ích thực tế của Lượng hóa Full-Integer INT8:** Khi triển khai trên vi điều khiển không có bộ hỗ trợ tính toán số thực FPU phần cứng, Full-integer INT8 đảm bảo toàn bộ luồng xử lý chạy trên nhân CMSIS-NN số nguyên, tránh hoàn toàn việc bị tụt hiệu năng do phải giả lập số thực bằng phần mềm.
-3. **Ý nghĩa thiết kế hệ thống On-node/Edge AI:** Việc xử lý nhận dạng NLOS ngay tại Nút UWB (Anchor/Tag) giúp đưa ra quyết định định vị theo thời gian thực (trễ 0.56 ms), loại bỏ hoàn toàn việc truyền chuỗi CIR thô qua sóng vô tuyến về máy chủ. Điều này tiết kiệm đáng kể năng lượng pin, giảm nghẽn băng thông không dây và nâng cao tính bảo mật dữ liệu.
+1. **Giải pháp Cổng PCA tự cắt tỉa linh hoạt:** Thay vì phải thử nghiệm thủ công số lượng thành phần chính $k$ cho từng môi trường khác nhau, cơ chế Cổng tự động gán trọng số tối ưu và triệt tiêu các hướng không quan trọng thông qua hàm phạt thưa $L_1$, nâng cao độ chính xác phân biệt trạng thái kênh truyền.
+2. **Kỹ thuật Gập lớp toán học (Mathematical Folding):** Toàn bộ ma trận phép chiếu PCA $P \in \mathbb{R}^{50 \times 50}$ và vector cổng học được $\mathbf{g} \in \mathbb{R}^{50}$ được gập trực tiếp vào ma trận trọng số tầng Dense đầu tiên ($W_1^{\text{folded}} = P \cdot \operatorname{diag}(\mathbf{g}) \cdot W_1$). Mô hình suy luận thu gọn về dạng MLP tiêu chuẩn mà không phát sinh thêm bất kỳ chi phí tính toán hay bộ nhớ đệm trung gian nào ($\Delta_{\text{fold}} = 0.0000\text{ pp}$).
+3. **Lợi ích thực tế của Lượng hóa Full-Integer INT8:** Khi triển khai trên vi điều khiển có tài nguyên hạn chế, Full-Integer INT8 nén mô hình từ 40.54 KB xuống chỉ còn 17.45 KB (nén 2.32×), giữ nguyên độ chính xác 95.70% (tăng nhẹ +0.02 pp so với FP32), độ trễ suy luận siêu nhanh 0.003 ms, cho phép thực thi trực tiếp trên nhân số nguyên của ARM Cortex-M mà không cần giả lập số thực.
+4. **Ý nghĩa thiết kế hệ thống On-node/Edge AI:** Việc xử lý nhận dạng và phân loại kênh truyền (LOS, Board, Glass) ngay tại nút cảm biến UWB DWM1001 giúp đưa ra quyết định tức thì, loại bỏ hoàn toàn việc truyền chuỗi CIR thô gồm 1016 mẫu qua sóng vô tuyến về máy chủ. Điều này tiết kiệm đáng kể năng lượng pin, giảm nghẽn băng thông không dây và nâng cao tính bảo mật dữ liệu.
 
 ### 4.2. Hạn chế của nghiên cứu
-1. **Suy giảm độ chính xác trên tập Bregar:** Khi lượng hóa INT8 trên tập dữ liệu Bregar, độ chính xác giảm từ 92.18% xuống 89.55%. Nguyên nhân do Bregar tổng hợp dữ liệu từ 6 kênh UWB khác nhau, tạo ra biên giới phân loại phức tạp hơn.
-2. **Kỹ thuật Lượng hóa:** Nghiên cứu hiện áp dụng Lượng hóa sau huấn luyện (PTQ). Chưa thử nghiệm kỹ thuật Huấn luyện nhận biết lượng hóa (Quantization-Aware Training - QAT).
-3. **Phạm vi đầu ra:** Mô hình mới dừng lại ở bài toán phân loại nhị phân (LOS/NLOS), chưa mở rộng sang ước lượng trực tiếp giá trị sai số khoảng cách (Ranging Error Regression).
+1. **Phạm vi cự ly và môi trường đo đạc:** Dữ liệu thực nghiệm hiện tại được thu thập ở cự ly cố định 3.15 m trong phòng thí nghiệm. Cần mở rộng đo đạc ở nhiều cự ly khác nhau (từ 1 m đến trên 15 m) và trong nhiều môi trường thực tế (hành lang, nhà kho công nghiệp).
+2. **Số lượng loại vật cản:** Hiện mới tập trung khảo sát 2 loại vật cản đại diện (tấm bảng gỗ và tấm kính). Cần bổ sung các vật cản phức tạp khác như kim loại, tường bê tông cốt thép và người di chuyển.
+3. **Phạm vi bài toán đầu ra:** Mô hình hiện tại tập trung vào bài toán phân loại trạng thái kênh truyền (Classification); chưa mở rộng sang bài toán hồi quy ước lượng trực tiếp giá trị sai số khoảng cách (Ranging Error Regression).
 
 ---
 
 ## KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
 
 ### 1. Kết luận
-Khóa luận đã nghiên cứu và xây dựng thành công mô hình học máy nhẹ **SPaG-Net** phục vụ nhận dạng NLOS UWB trên các thiết bị tài nguyên hạn chế. Các đóng góp chính gồm:
-- Thiết kế cơ chế Cổng tự cắt tỉa $L_1$ trên không gian PCA cố định, giúp loại bỏ việc tìm kiếm thủ công số lượng thành phần.
-- Đề xuất giải pháp gập lớp tuyến tính gập hoàn toàn toán học PCA và Cổng vào lớp Dense đầu tiên, đưa mô hình về dạng MLP thuần túy không phát sinh thêm chi phí tính toán khi suy luận.
-- Lượng hóa thành công mô hình sang chuẩn Full-Integer INT8 và triển khai trên vi điều khiển STM32F401RE.
-- Đạt độ chính xác **93.76%** ở dạng INT8 với dung lượng trọng số chỉ **10.45 KB**, RAM **3.6 KB** và thời gian thực thi cực nhanh **0.56 ms**, vượt qua các mô hình SOTA hiện nay như LightMamba, TinySA, OCT.
+Khóa luận đã nghiên cứu và xây dựng thành công mô hình học máy siêu nhẹ **SPaG-Net** phục vụ nhận dạng NLOS và phân loại vật cản UWB trên các thiết bị tài nguyên hạn chế. Các đóng góp chính gồm:
+- Xây dựng hệ thống thực nghiệm trên phần cứng DecaWave DWM1001 (chip DW1000 + MCU nRF52832 ARM Cortex-M4), giao thức SS-TWR và thu thập bộ dữ liệu gồm **30.000 mẫu CIR thực tế** (10.000 mẫu LOS, 10.000 mẫu Board, 10.000 mẫu Glass).
+- Thiết kế cơ chế Cổng tự cắt tỉa $L_1$ trên không gian PCA cố định, khai thác hiệu quả cửa sổ 50 mẫu CIR quanh First Path ($FP\_IDX - 2 .. FP\_IDX + 47$).
+- Đề xuất và chứng minh kỹ thuật gập lớp toán học đưa mô hình về dạng MLP thuần túy không phát sinh chi phí tính toán khi suy luận ($\Delta_{\text{fold}} = 0.0000\text{ pp}$).
+- Lượng hóa thành công mô hình sang chuẩn Full-Integer INT8 với dung lượng chỉ **17.45 KB** (nén 2.32× so với FP32), độ trễ suy luận **0.003 ms**, và đạt độ chính xác **95.70\%** trên 6.000 mẫu kiểm thử (Board đạt 99.10\%, LOS đạt 96.25\%, Glass đạt 91.75\%, Macro-F1 đạt 95.69\%).
+- Đánh giá đối sánh chứng minh SPaG-Net đạt độ chính xác cao nhất (95.95\%) và Macro-F1 cao nhất (95.94\%), vượt trội hơn CNN (95.85\%), MLP (95.52\%) và LSTM (91.82\%); đặc biệt nhận dạng trạng thái LOS đạt 96.60\% (vượt CNN 93.75\%), kích thước nhỏ hơn CNN 4.5× và loại bỏ hoàn toàn độ trễ 165 ms của LSTM.
 
 ### 2. Hướng phát triển
-- Nghiên cứu áp dụng kỹ thuật **Huấn luyện nhận biết lượng hóa (QAT)** để nâng cao độ chính xác trên các tập dữ liệu đa kênh phức tạp như Bregar.
+- Mở rộng tập dữ liệu thực nghiệm ở nhiều khoảng cách cự ly và môi trường đa dạng.
+- Khảo sát thêm các chủng loại vật cản mới (kim loại, tường bê tông, người di chuyển).
 - Mở rộng kiến trúc SPaG-Net cho bài toán **Hồi quy ước lượng sai số khoảng cách (Ranging Error Regression)** để trực tiếp bù trừ khoảng cách đo.
-- Tích hợp và đo đạc mức độ tiêu thụ năng lượng thực tế (Power Consumption/Energy per Inference) trên các dòng phần cứng chip UWB thế hệ mới (DW3000 series).
+- Triển khai và đo đạc mức tiêu thụ năng lượng thực tế trên các dòng phần cứng chip UWB thế hệ mới (DecaWave DW3000 series tuân theo IEEE 802.15.4z).
 
 ---
 

@@ -1,0 +1,16 @@
+\subsection{Kết luận chương II}
+\label{sec:ketluan2}
+
+Chương này đã trình bày phương pháp đề xuất của khóa luận với các nội dung chính sau:
+
+\begin{itemize}[leftmargin=1.5cm]
+    \item Ba kỹ thuật nền tảng được sử dụng gồm chuẩn hóa dữ liệu và phân tích thành phần chính, điều chuẩn thưa $L_1$, và lượng hóa số nguyên 8-bit với cơ chế suy luận số nguyên thuần. Trong đó, việc giữ nguyên số chiều ở bước phân tích thành phần chính kết hợp với một cơ chế cổng học được cho phép mô hình tự quyết định mức độ quan trọng của từng hướng đặc trưng, thay vì người thiết kế phải lựa chọn số chiều thủ công.
+
+    \item Kiến trúc SPaG-Net gồm ba khối nối tiếp với tổng số $12.793$ tham số, trong đó $2.500$ tham số thuộc ma trận cơ sở PCA được đóng băng và không tham gia quá trình tối ưu.
+
+    \item Kỹ thuật gập lớp toán học cho phép hấp thụ toàn bộ khối PCA và khối cổng vào tầng liên kết đầy đủ đầu tiên thông qua đẳng thức $W_1^{\text{folded}} = P \cdot \operatorname{diag}(\mathbf{g}) \cdot W_1$. Nhờ đó mô hình triển khai trở về dạng mạng truyền thẳng thuần túy, không phát sinh thêm tham số, không cần bộ đệm trung gian và không làm thay đổi kết quả đầu ra.
+
+    \item Quy trình phát triển gồm $11$ công đoạn thuộc hai giai đoạn ngoại tuyến và tại biên, trong đó khóa luận hoàn thành tám công đoạn đầu và xác định rõ ba công đoạn còn lại là hướng phát triển tiếp theo.
+\end{itemize}
+
+Trên cơ sở phương pháp đã trình bày, Chương III mô tả hệ thống thực nghiệm, quy trình huấn luyện và lượng hóa mô hình, cùng các kết quả đánh giá thu được.

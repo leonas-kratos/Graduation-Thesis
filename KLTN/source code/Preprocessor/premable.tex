@@ -1,5 +1,5 @@
 \documentclass{article}
-\usepackage{emptypage} % xóa đánh số trang
+\usepackage{emptypage} % xóa đánh số trang ở trang trắng
 \usepackage{graphicx} % thư viện chèn ảnh
 \usepackage{iftex}
 \ifXeTeX
@@ -23,11 +23,36 @@
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{mathtools}
+\usepackage{bm}
 \usepackage{array}
-\usetikzlibrary{calc} % thư viện tikz
-\usepackage[labelformat=empty]{caption}
-\usepackage{amsmath} %soạn công thức toán, hệ phương trình nhiều hàng
-\captionsetup{labelformat=empty}
+\usetikzlibrary{calc}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref} % tham chiếu chéo và bookmark PDF
+
+% ===== Đánh số hình vẽ, bảng biểu và công thức theo chương =====
+% Ví dụ: Hình 1.1, Bảng 3.2, công thức (2.7)
+\counterwithin{figure}{section}
+\counterwithin{table}{section}
+\counterwithin{equation}{section}
+\captionsetup{labelsep=colon, labelfont=bf, font=small}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+
+% ===== Macro mở đầu một chương mới =====
+% \chuong{số Ả-rập}{số La Mã}{TIÊU ĐỀ CHƯƠNG}
+% Đặt lại toàn bộ bộ đếm để hình vẽ, bảng biểu, công thức và các mục con
+% được đánh số lại từ đầu trong mỗi chương.
+\newcommand{\chuong}[3]{%
+  \clearpage
+  \setcounter{section}{#1}%
+  \setcounter{subsection}{0}%
+  \setcounter{subsubsection}{0}%
+  \setcounter{figure}{0}%
+  \setcounter{table}{0}%
+  \setcounter{equation}{0}%
+  \section*{CHƯƠNG #2: #3}%
+  \addcontentsline{toc}{section}{CHƯƠNG #2: #3}%
+}
 
 % Giãn dòng
 \renewcommand{\baselinestretch}{1.3}
@@ -44,7 +69,7 @@
 
 
 % ===== Heading 1 =====
-% Ví dụ: CHƯƠNG 1, GIỚI THIỆU
+% Ví dụ: CHƯƠNG 1, KẾT LUẬN
 \titlespacing*{\section}{0pt}{12pt}{12pt}
 \titleformat{\section}
 {\fontsize{16pt}{19pt}\selectfont\bfseries}

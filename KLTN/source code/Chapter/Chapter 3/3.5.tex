@@ -1,0 +1,18 @@
+\subsection{Kết luận chương III}
+\label{sec:ketluan3}
+
+Chương này đã trình bày hệ thống thực nghiệm, quy trình huấn luyện, lượng hóa mô hình và các kết quả đánh giá thu được. Các kết quả chính được tổng kết như sau:
+
+\begin{itemize}[leftmargin=1.5cm]
+    \item Bộ dữ liệu gồm $30.000$ mẫu CIR được thu thập trên phần cứng DWM1001 với cấu hình kênh CH5, tần số lặp xung $64\text{ MHz}$, độ dài chuỗi tiền tố $1024$ ký hiệu, tốc độ dữ liệu $6{,}8\text{ Mbps}$, ở cự ly $3{,}15\text{ m}$ trong ba kịch bản tầm nhìn thẳng, vật cản gỗ và vật cản kính.
+
+    \item Mô hình SPaG-Net sau khi gập lớp và lượng hóa số nguyên 8-bit đạt độ chính xác $95{,}70\%$ trên tập kiểm tra $6.000$ mẫu, tương đương với phiên bản dấu phẩy động 32-bit (chênh lệch $+0{,}02$ điểm phần trăm) trong khi kích thước tệp mô hình giảm từ $40{,}54\text{ KB}$ xuống $17{,}45\text{ KB}$, tương ứng mức nén $2{,}32$ lần.
+
+    \item Độ chính xác không đồng đều giữa các nhãn: nhãn Board đạt $99{,}10\%$, nhãn LOS đạt $96{,}25\%$ và nhãn Glass đạt $91{,}75\%$. Phân tích ma trận nhầm lẫn cho thấy $83\%$ sai sót của mô hình tập trung vào cặp nhãn Glass và LOS, phù hợp với đặc điểm dạng sóng của kênh Glass đã phân tích ở Chương I.
+
+    \item So sánh với ba kiến trúc phổ biến trên cùng bộ dữ liệu cho thấy mô hình đề xuất đạt độ chính xác tương đương mạng tích chập nhưng chỉ cần số tham số bằng khoảng một phần năm, và vượt trội rõ rệt so với mạng hồi quy về cả độ chính xác lẫn thời gian suy luận.
+
+    \item Các hạn chế của kết quả hiện tại đã được liệt kê tường minh, trong đó quan trọng nhất là mô hình chưa được triển khai và đo đạc trên vi điều khiển, bộ dữ liệu mới bao phủ một cự ly và một cấu hình hình học, và chưa có dữ liệu nhãn cho bài toán hiệu chỉnh sai số.
+\end{itemize}
+
+Như vậy, kết quả của chương này xác lập được tiền đề cần thiết cho mục tiêu hiệu chỉnh sai số của khóa luận: một mô hình nhận dạng trạng thái kênh truyền có độ chính xác cao, kích thước nhỏ và đã sẵn sàng ở định dạng số nguyên để nhúng vào vi điều khiển.

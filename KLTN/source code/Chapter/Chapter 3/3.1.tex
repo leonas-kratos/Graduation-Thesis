@@ -1,28 +1,71 @@
-\subsection{Thiết lập thực nghiệm và tập cơ sở dữ liệu}
+\subsection{Hệ thống phần cứng và kịch bản thu thập dữ liệu thực nghiệm}
 
-\subsubsection{Các tập cơ sở dữ liệu UWB thực nghiệm}
+\subsubsection{Cấu hình phần cứng và tham số vô tuyến}
 
-Để đánh giá toàn diện năng lực tổng quát hóa của mô hình \textbf{SPaG-Net} trong nhiều kịch bản truyền sóng khác nhau, nghiên cứu đã sử dụng $5$ bộ cơ sở dữ liệu UWB công khai tiêu chuẩn được đo đạc trong các môi trường vật lý thực tế:
+Hệ thống thực nghiệm được xây dựng trên hai nút UWB sử dụng module DWM1001 của DecaWave. Module này tích hợp chip thu phát DW1000 \cite{dw1000} và vi điều khiển nRF52832 thuộc họ ARM Cortex-M4 với tần số xung nhịp $64\text{ MHz}$, $512\text{ KB}$ bộ nhớ Flash và $64\text{ KB}$ SRAM. Một nút giữ vai trò thiết bị cố định (Anchor) và nút còn lại giữ vai trò thiết bị di động (Tag). Tham số vô tuyến được cấu hình cố định trong suốt quá trình đo và được tổng hợp trong Bảng \ref{tab:radio_config}.
 
-\begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Tập dữ liệu Bregar (2018):} Gồm hàng chục ngàn mẫu đo đạc được thu thập trong môi trường văn phòng và hành lang phức tạp, sử dụng module DecaWave DW1000 kết hợp với 6 kênh vô tuyến UWB khác nhau (kênh 1, 2, 3, 4, 5, 7). Tập này có độ nhiễu cao và biên giới phân loại LOS/NLOS rất mờ do có sự xuất hiện của nhiều vật cản phản xạ đa dạng (kính, gỗ, tường gạch).
-    \item \textbf{Tập dữ liệu eWINE:} Đo đạc trong các kịch bản môi trường công nghiệp và nhà xưởng mở rộng, nơi có mật độ cấu trúc kim loại cao tạo nên hiện tượng tán xạ và giao thoa đa đường đặc biệt mạnh.
-    \item \textbf{Các tập dữ liệu IULCD, OUCD và OIUD:} Được đo đạc ở các môi trường kết hợp trong nhà (Indoor) và ngoài trời (Outdoor), ghi nhận cả trường hợp người đi bộ chắn ngang giữa thiết bị phát và thu.
-\end{enumerate}
+\begin{table}[H]
+    \centering
+    \caption{Cấu hình phần cứng và tham số vô tuyến của hệ thống thực nghiệm}
+    \label{tab:radio_config}
+    \begin{tabular}{lll}
+        \toprule
+        \textbf{Thành phần} & \textbf{Tham số} & \textbf{Giá trị} \\
+        \midrule
+        \multirow{4}{*}{Module DWM1001} & Vi điều khiển & nRF52832, ARM Cortex-M4, $64\text{ MHz}$ \\
+                                        & Bộ nhớ Flash & $512\text{ KB}$ \\
+                                        & Bộ nhớ SRAM & $64\text{ KB}$ \\
+                                        & Chip thu phát & DecaWave DW1000 \\
+        \midrule
+        \multirow{6}{*}{Cấu hình vô tuyến} & Kênh hoạt động & CH5 ($6489{,}6\text{ MHz}$) \\
+                                        & Băng thông & $499{,}2\text{ MHz}$ \\
+                                        & Tần số lặp xung (PRF) & $64\text{ MHz}$ \\
+                                        & Độ dài chuỗi tiền tố & $1024$ ký hiệu \\
+                                        & Tốc độ dữ liệu & $6{,}8\text{ Mbps}$ \\
+                                        & Giao thức đo cự ly & Hai chiều một phía (SS-TWR) \\
+        \midrule
+        \multirow{3}{*}{CIR và hiệu chuẩn} & Số điểm mẫu CIR & $1016$ \\
+                                        & Độ phân giải thời gian & xấp xỉ $1\text{ ns}$ \\
+                                        & Trễ ăng-ten đã hiệu chuẩn & TX $16456$, RX $16325$ \\
+        \midrule
+        Thu thập dữ liệu & Giao tiếp truyền dữ liệu & UART $921600$ baud, ghi ra tệp CSV \\
+        \bottomrule
+    \end{tabular}
+\end{table}
 
-\subsubsection{Tiền xử lý và trích xuất đặc trưng}
+Việc lựa chọn kênh CH5 với băng thông $499{,}2\text{ MHz}$ cho phép đạt độ phân giải thời gian lý thuyết vào khoảng $2\text{ ns}$, tương ứng sai số cự ly khoảng $30\text{ cm}$ trong điều kiện lý tưởng khi xác định được chính xác thời điểm tới của xung đầu tiên. Trong thực tế, sai số này còn chịu ảnh hưởng của tỷ số tín hiệu trên nhiễu và điều kiện lan truyền, đặc biệt là trong trường hợp phi tầm nhìn thẳng.
 
-Quy trình tiền xử lý được thiết kế nhằm tối ưu hóa tính toán khi triển khai thực tế:
-\begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Cắt tỉa cửa sổ CIR ($\mathbf{x} \in \mathbb{R}^{50}$):} Thay vì xử lý toàn bộ $1016$ điểm mẫu gây lãng phí bộ nhớ và thời gian tính toán, thuật toán xác định vị trí chỉ số xung đầu tiên (First Path Index -- FPI) từ phần cứng, sau đó trích xuất một cửa sổ gồm $50$ mẫu liên tiếp bắt đầu từ $5$ mẫu trước FPI đến $44$ mẫu sau FPI. Cửa sổ này bao trọn năng lượng của xung trực tiếp và các thành phần đa đường thứ cấp ban đầu. Biên độ mẫu được chuẩn hóa chia cho giá trị đỉnh để đưa về thang đo $[0, 1]$.
-    \item \textbf{Vector siêu dữ liệu phần cứng ($\mathbf{m} \in \mathbb{R}^{10}$):} Trích xuất trực tiếp $10$ tham số vật lý từ thanh ghi của chip UWB theo khuyến nghị DecaWave APS006, bao gồm: mức công suất thu tín hiệu (Total RSSI), công suất xung đầu (First Path RSSI), độ lệch giữa hai mức công suất ($P_{\text{rx}} - F_{\text{p}}$), tỷ số công suất cực đại trên công suất xung đầu, ước lượng mức nhiễu nền chuẩn hóa, và các hệ số tích lũy bộ tiền tố (Preamble Accumulation).
-\end{itemize}
+\subsubsection{Quy trình thu thập và gán nhãn dữ liệu}
 
-\subsubsection{Môi trường phần cứng triển khai on-device}
+Dữ liệu được thu thập theo phương pháp kịch bản có kiểm soát: mỗi trạng thái kênh truyền được thiết lập bằng cách đặt một vật cản xác định trên đường truyền thẳng giữa Tag và Anchor, sau đó cố định vị trí và ghi nhận liên tục nhiều phép đo. Cự ly hình học giữa hai nút được giữ ở $3{,}15\text{ m}$ trong cả ba kịch bản nhằm loại bỏ ảnh hưởng của khoảng cách tới dạng sóng CIR, nhờ đó mô hình chỉ học các đặc trưng gắn với bản chất vật cản.
 
-Để chứng minh tính khả thi của giải pháp Edge AI on-node, toàn bộ hệ thống thực thi được triển khai trên phần cứng thực tế:
-\begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Bo mạch xử lý vi điều khiển:} Sử dụng bo mạch phát triển \textbf{STM32 Nucleo-64} tích hợp vi điều khiển \textbf{STM32F401RE} của STMicroelectronics. Vi điều khiển trang bị lõi \textbf{ARM Cortex-M4} hoạt động ở tần số xung nhịp danh định $84\text{ MHz}$, dung lượng bộ nhớ chương trình $512\text{ KB}$ Flash và bộ nhớ dữ liệu $96\text{ KB}$ SRAM.
-    \item \textbf{Module thu phát UWB:} Tích hợp module UWB DecaWave DW1000/DW3000 hỗ trợ các dải tần số trung tâm $3.5 - 6.5\text{ GHz}$ với băng thông danh định $500\text{ MHz}$.
-    \item \textbf{Môi trường đo kiểm và công cụ phần mềm:} Mã nguồn mô hình được chuyển đổi qua TensorFlow Lite for Microcontrollers (TFLM) và tối ưu hóa bằng thư viện nhân số học CMSIS-NN v5.4.0. Đo đạc thời gian thực thi on-device được thực hiện thông qua bộ đếm xung chu kỳ phần cứng DWT (Data Watchpoint and Trace Cycle Counter) tích hợp sẵn trong nhân Cortex-M4, mang lại độ chính xác ở cấp độ chu kỳ đồng hồ (clock cycle).
-\end{itemize}
+Ba kịch bản tương ứng với ba nhãn của bài toán phân loại được mô tả trong Bảng \ref{tab:scenarios}.
+
+\begin{table}[H]
+    \centering
+    \caption{Các kịch bản thu thập dữ liệu và nhãn tương ứng}
+    \label{tab:scenarios}
+    \begin{tabular}{clllc}
+        \toprule
+        \textbf{Nhãn} & \textbf{Kịch bản} & \textbf{Vật cản trên đường truyền} & \textbf{Cự ly} & \textbf{Số mẫu} \\
+        \midrule
+        0 & LOS & Không có vật cản (tầm nhìn thẳng) & $3{,}15\text{ m}$ & $10.000$ \\
+        1 & Board & Tấm bảng gỗ chắn đường truyền & $3{,}15\text{ m}$ & $10.000$ \\
+        2 & Glass & Tấm kính chắn đường truyền & $3{,}15\text{ m}$ & $10.000$ \\
+        \midrule
+        \multicolumn{4}{r}{\textbf{Tổng số mẫu}} & \textbf{30.000} \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\textbf{Kịch bản LOS:} Hai nút được đặt trong tầm nhìn thẳng, không có vật cản và không có người di chuyển giữa hai nút trong quá trình đo. Đây là kịch bản tham chiếu phản ánh trạng thái lan truyền lý tưởng.
+
+\textbf{Kịch bản Board:} Một tấm bảng gỗ được dựng vuông góc với đường nối Tag -- Anchor và cắt ngang đường truyền thẳng. Gỗ hấp thụ và tán xạ năng lượng mạnh ở dải tần số hoạt động của UWB, đồng thời bản chất không đồng nhất của vật liệu tạo ra cấu trúc đa đường phức tạp phía sau xung đầu tiên.
+
+\textbf{Kịch bản Glass:} Một tấm kính được đặt tương tự như kịch bản Board. Khác với gỗ, kính có hằng số điện môi tương đối lớn nên vừa phản xạ một phần năng lượng tại mặt phân cách, vừa cho phần lớn năng lượng xuyên qua với vận tốc lan truyền bị giảm. Đây là kịch bản có mức độ thách thức cao nhất đối với bài toán phân loại, như phân tích ở mục \ref{subsec:phan_tich_cir}.
+
+\subsubsection{Định dạng dữ liệu ghi nhận}
+
+Mỗi phép đo được ghi thành một dòng trong tệp CSV với các trường sau: nhãn của kịch bản, mã định danh Anchor, giá trị cự ly đo được do phần cứng trả về, chỉ số của xung đầu tiên cùng ba giá trị biên độ liên quan, các thống kê nhiễu nền và quan trọng nhất là chuỗi $1016$ điểm mẫu của đáp ứng xung kênh truyền. Chuỗi CIR là trường dữ liệu duy nhất được đưa vào mô hình học máy; các trường còn lại chỉ phục vụ cho việc kiểm tra chất lượng dữ liệu.
+
+Một điểm cần lưu ý về trường cự ly do phần cứng trả về: giá trị này không được sử dụng làm nhãn hay làm căn cứ đánh giá trong khóa luận. Lý do là ở giai đoạn thu thập hiện tại, phép đo chịu ảnh hưởng của trễ hệ thống chưa được bù trừ triệt để và của sai số phi tầm nhìn thẳng, nên giá trị cự ly ghi nhận có độ tán xạ lớn và không phản ánh đúng khoảng cách hình học thực tế. Nhãn của dữ liệu vì vậy được xác lập theo kịch bản có kiểm soát, vốn là cách gán nhãn đáng tin cậy hơn trong điều kiện thí nghiệm này. Việc hiệu chỉnh trường cự ly để sử dụng cho bài toán ước lượng sai số là nội dung của giai đoạn nghiên cứu tiếp theo và được trình bày trong mục \ref{sec:hanche}.
