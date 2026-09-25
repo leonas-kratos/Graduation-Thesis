@@ -1,16 +1,26 @@
 """
 plot_cir_offline.py
 ===================
-Vẽ CIR đầy đủ 1016 mẫu cho từng trạng thái kênh truyền, lấy mẫu từ bộ dữ liệu
-ĐO TĨNH (static) — tức các file dạng ``Data/*Static*.csv``.
+Vẽ dạng sóng CIR cho từng trạng thái kênh truyền, lấy mẫu từ bộ dữ liệu ĐO TĨNH
+(static) — tức các file dạng ``Data/**/*Static*.csv``.
 
 Khác với bộ dữ liệu động (Tag di chuyển), bộ tĩnh được thu với Tag và Anchor
 giữ nguyên vị trí, nên mỗi mẫu phản ánh đúng dạng sóng đặc trưng của vật cản.
 
-Script tự dò mọi file khớp ``Data/*Static*.csv``, suy ra tên hiển thị từ tên
-file (``NLOS_Static_315G2.csv`` → ``NLOS``) và đọc nhãn thật trong cột LABEL.
-File chưa đo xong sẽ bị bỏ qua kèm cảnh báo, nên có thể chạy lại bất cứ lúc nào
-khi bổ sung thêm dữ liệu.
+Script tự dò mọi file khớp ``*Static*.csv`` trong ``Data/`` (quét cả các thư mục
+con theo ngày đo), suy ra tên hiển thị từ tên file (``NLOS_Static_315G2.csv`` →
+``NLOS``) và đọc nhãn thật trong cột LABEL. File chưa đo xong sẽ bị bỏ qua kèm
+cảnh báo, nên có thể chạy lại bất cứ lúc nào khi bổ sung thêm dữ liệu.
+
+HAI FORMAT CSV
+--------------
+Firmware CŨ in cả 1016 mẫu CIR → cửa sổ quanh FP phải CẮT RA khi vẽ, và hình
+CIR đầy đủ 1016 mẫu vẽ được. Firmware MỚI chỉ in 50 mẫu quanh FP → file ĐÃ là
+cửa sổ, không còn dữ liệu ngoài cửa sổ để vẽ.
+
+Script tự nhận diện theo số cột CIR và vẽ được cả hai:
+    - 1016 cột → hình CIR đầy đủ, kèm dải tô vị trí cửa sổ FP
+    - 50 cột   → chỉ vẽ cửa sổ, đánh dấu vạch First Path
 
 Kết quả: 3 ảnh trong ``result/static/``
     1. cir_all_labels.png     — mỗi trạng thái một subplot riêng
@@ -47,10 +57,15 @@ RESULT_DIR.mkdir(parents=True, exist_ok=True)
 
 GLOB_PATTERN = "*Static*.csv"
 
-CIR_COLS  = [f"CIR{i}" for i in range(1016)]
+# Hai format CSV cùng tồn tại — xem ``Code/split_io.py`` để biết lý do.
+#   - firmware CŨ: đủ 1016 cột CIR → phải cắt cửa sổ theo FP_IDX
+#   - firmware MỚI: chỉ 50 cột CIR, bản thân file ĐÃ là cửa sổ quanh FP
+N_CIR_LEGACY    = 1016
+CIR_COLS_LEGACY = [f"CIR{i}" for i in range(N_CIR_LEGACY)]
 FP_PRE    = 2
 FP_POST   = 48   # tổng cửa sổ = 50
 N_CIR_WIN = FP_PRE + FP_POST
+CIR_COLS_WIN = [f"CIR{i}" for i in range(N_CIR_WIN)]
 
 # Khoá trạng thái (suy ra từ tên file) → (tên hiển thị, màu)
 LABEL_STYLE = {
@@ -58,10 +73,11 @@ LABEL_STYLE = {
     "board": ("Board", "#F44336"),   # đỏ
     "glass": ("Glass", "#4CAF50"),   # xanh lá
     "nlos":  ("NLOS",  "#FF9800"),   # cam
+    "table": ("Table", "#9C27B0"),   # tím
 }
 # Thứ tự hiển thị mong muốn; trạng thái lạ sẽ được xếp sau, theo alphabet
-DISPLAY_ORDER = ["los", "board", "glass", "nlos"]
-FALLBACK_COLORS = ["#9C27B0", "#00BCD4", "#795548", "#607D8B"]
+DISPLAY_ORDER = ["los", "board", "glass", "nlos", "table"]
+FALLBACK_COLORS = ["#00BCD4", "#795548", "#607D8B", "#E91E63"]
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -75,13 +91,18 @@ def state_key(csv_path: Path) -> str:
 
 
 def discover_static_files():
-    """Trả về list[(state_key, csv_path)] đã sắp xếp theo DISPLAY_ORDER."""
+    """Trả về list[(state_key, csv_path)] đã sắp xếp theo DISPLAY_ORDER.
+
+    Quét ĐỆ QUY trong ``Data/`` vì dữ liệu được tổ chức theo ngày đo
+    (``Data/Day 1/``, ``Data/Day 2/``, …). Mỗi trạng thái chỉ lấy file ĐẦU TIÊN
+    gặp được, để một trạng thái không lấn át các trạng thái khác trên hình.
+    """
     found = {}
-    for fpath in sorted(DATA_DIR.glob(GLOB_PATTERN)):
+    for fpath in sorted(DATA_DIR.rglob(GLOB_PATTERN)):
         key = state_key(fpath)
         if key in found:
-            print(f"  [!] Bỏ qua {fpath.name}: trùng trạng thái '{key}' "
-                  f"(đã có {found[key].name})")
+            print(f"  [!] Bỏ qua {fpath.relative_to(DATA_DIR)}: trùng trạng thái "
+                  f"'{key}' (đã có {found[key].relative_to(DATA_DIR)})")
             continue
         found[key] = fpath
 
@@ -99,13 +120,39 @@ def style_for(key: str, idx: int):
     return key.upper(), FALLBACK_COLORS[idx % len(FALLBACK_COLORS)]
 
 
+def cir_column_count(df) -> int:
+    """Số cột CIR liên tục có trong df (``CIR0``, ``CIR1``, … cho tới khi đứt)."""
+    n = 0
+    while f"CIR{n}" in df.columns:
+        n += 1
+    return n
+
+
 def load_random_sample(csv_path: Path, seed: int):
-    """Đọc file, lấy 1 dòng ngẫu nhiên, trả về (cir_array, fp_idx, label_val)."""
-    keep = set(CIR_COLS) | {"FP_IDX", "LABEL", "Label", "label"}
+    """Đọc file, lấy 1 dòng ngẫu nhiên.
+
+    Trả về ``(cir, fp_idx, label_val, n_rows, is_window)``. ``is_window=True``
+    nghĩa là ``cir`` ĐÃ là cửa sổ 50 mẫu quanh FP (format mới, firmware chỉ gửi
+    50 mẫu); ``False`` là chuỗi đầy đủ 1016 mẫu (format cũ).
+    """
+    keep = set(CIR_COLS_LEGACY) | {"FP_IDX", "LABEL", "Label", "label"}
     df = pd.read_csv(csv_path, usecols=lambda c: c in keep)
 
+    n_cols = cir_column_count(df)
+    if n_cols == N_CIR_WIN:
+        is_window, cir_cols = True, CIR_COLS_WIN
+    elif n_cols == N_CIR_LEGACY:
+        is_window, cir_cols = False, CIR_COLS_LEGACY
+    else:
+        raise ValueError(
+            f"{csv_path.name}: số cột CIR không nhận dạng được ({n_cols}); "
+            f"cần {N_CIR_WIN} (format mới) hoặc {N_CIR_LEGACY} (format cũ)")
+
+    if "FP_IDX" not in df.columns:
+        raise KeyError(f"{csv_path.name}: thiếu cột FP_IDX")
+
     row = df.sample(n=1, random_state=seed).iloc[0]
-    cir = row[CIR_COLS].values.astype(float)
+    cir = row[cir_cols].values.astype(float)
     fp  = int(row["FP_IDX"])
 
     label_val = None
@@ -113,25 +160,32 @@ def load_random_sample(csv_path: Path, seed: int):
         if cand in df.columns:
             label_val = row[cand]
             break
-    return cir, fp, label_val, len(df)
+    return cir, fp, label_val, len(df), is_window
 
 
 def fp_window(fp: int):
     """Cửa sổ 50 mẫu [FP-2 .. FP+47], kẹp trong biên mảng CIR."""
     win_start = max(fp - FP_PRE, 0)
-    win_end   = min(win_start + N_CIR_WIN, len(CIR_COLS) - 1)
+    win_end   = min(win_start + N_CIR_WIN, len(CIR_COLS_LEGACY) - 1)
     if win_end - win_start < N_CIR_WIN:
         win_start = win_end - N_CIR_WIN
     return win_start, win_end
 
 
-def panel_series(cir, fp: int, window_only: bool = False):
-    """Dữ liệu (x, y) của một panel.
+def panel_series(cir, fp: int, is_window: bool, window_only: bool = False):
+    """Dữ liệu (x, y) của một panel, trục x theo CHỈ SỐ CIR TUYỆT ĐỐI.
 
-    window_only=True → chỉ 50 mẫu quanh FP; ngược lại → toàn bộ 1016 mẫu.
+    ``window_only=True`` → chỉ 50 mẫu quanh FP. Với format cũ, ``window_only=
+    False`` trả về toàn bộ 1016 mẫu; với format mới chỉ có 50 mẫu nên hai chế
+    độ trùng nhau (không còn dữ liệu ngoài cửa sổ để vẽ).
     """
+    if is_window:
+        # File đã là cửa sổ: mẫu thứ 0 ứng với chỉ số FP - FP_PRE
+        return np.arange(fp - FP_PRE, fp - FP_PRE + N_CIR_WIN), cir
+
     if not window_only:
-        return np.arange(len(CIR_COLS)), cir
+        return np.arange(len(CIR_COLS_LEGACY)), cir
+
     win_start, win_end = fp_window(fp)
     return np.arange(win_start, win_end), cir[win_start:win_end]
 
@@ -143,7 +197,8 @@ def shared_limits(samples, window_only: bool = False, headroom: float = 1.15):
     và so sánh được trực tiếp bằng mắt. ``headroom`` là hệ số chừa biên trên
     (đủ chỗ cho dải tô cửa sổ FP, vốn vẽ tới ``max * 1.15``).
     """
-    series = [panel_series(cir, fp, window_only) for _, _, _, cir, fp, _ in samples]
+    series = [panel_series(cir, fp, is_win, window_only)
+              for _, _, _, cir, fp, _, is_win in samples]
 
     x_lo = min(float(x.min()) for x, _ in series)
     x_hi = max(float(x.max()) for x, _ in series)
@@ -167,19 +222,29 @@ def plot_all_in_one(samples):
                              squeeze=False)
     axes = axes[:, 0]
 
-    for ax, (key, display, color, cir, fp, label_val) in zip(axes, samples):
-        x, y = panel_series(cir, fp)
-        win_start, win_end = fp_window(fp)
+    for ax, (key, display, color, cir, fp, label_val, is_win) in zip(axes, samples):
+        x, y = panel_series(cir, fp, is_win)
+        label_str = f" (LABEL={int(label_val)})" if label_val is not None else ""
 
-        ax.fill_betweenx(
-            [cir.min() * 1.05, cir.max() * 1.15],
-            win_start, win_end,
-            color=color, alpha=0.12, label=f"Cửa sổ FP [{win_start}..{win_end}]"
-        )
         ax.plot(x, y, color=color, linewidth=0.8, alpha=0.85, label="CIR")
 
-        label_str = f" (LABEL={int(label_val)})" if label_val is not None else ""
-        ax.set_title(f"{display}{label_str}   —   FP_IDX={fp}", fontsize=11)
+        if is_win:
+            # File chỉ chứa cửa sổ quanh FP → không còn phần sóng ngoài cửa sổ
+            # để tô dải; đánh dấu First Path bằng vạch đứng.
+            ax.axvline(fp, color=color, ls="--", lw=1.3, alpha=0.9,
+                       label=f"First Path @ {fp}")
+            title = (f"{display}{label_str}   —   FP_IDX={fp} "
+                     f"(cửa sổ {N_CIR_WIN} mẫu)")
+        else:
+            win_start, win_end = fp_window(fp)
+            ax.fill_betweenx(
+                [cir.min() * 1.05, cir.max() * 1.15],
+                win_start, win_end,
+                color=color, alpha=0.12, label=f"Cửa sổ FP [{win_start}..{win_end}]"
+            )
+            title = f"{display}{label_str}   —   FP_IDX={fp}"
+
+        ax.set_title(title, fontsize=11)
         ax.set_ylabel("Biên độ CIR", fontsize=9)
         ax.set_xlim(x_lo, x_hi)
         ax.set_ylim(y_lo, y_hi)
@@ -204,11 +269,13 @@ def plot_overlay(samples):
 
     fig, ax = plt.subplots(figsize=(14, 5))
 
-    for key, display, color, cir, fp, label_val in samples:
-        x, y = panel_series(cir, fp)
+    for key, display, color, cir, fp, label_val, is_win in samples:
+        x, y = panel_series(cir, fp, is_win)
         label_str = f" (LABEL={int(label_val)})" if label_val is not None else ""
         ax.plot(x, y, color=color, linewidth=0.8, alpha=0.75,
                 label=f"{display}{label_str}  FP={fp}")
+        if is_win:
+            ax.axvline(fp, color=color, ls=":", lw=1.0, alpha=0.7)
 
     ax.set_xlabel("Chỉ số CIR", fontsize=10)
     ax.set_ylabel("Biên độ CIR", fontsize=10)
@@ -235,11 +302,13 @@ def plot_fp_window_zoom(samples):
                              squeeze=False)
     axes = axes[0]
 
-    for ax, (key, display, color, cir, fp, label_val) in zip(axes, samples):
-        x_win, cir_win = panel_series(cir, fp, window_only=True)
+    for ax, (key, display, color, cir, fp, label_val, is_win) in zip(axes, samples):
+        x_win, cir_win = panel_series(cir, fp, is_win, window_only=True)
 
         ax.plot(x_win, cir_win, color=color, linewidth=1.4, marker="o",
                 markersize=3, label=f"FP={fp}")
+        # Với cả hai format, First Path luôn nằm tại chỉ số tuyệt đối `fp`
+        ax.axvline(fp, color=color, ls="--", lw=1.2, alpha=0.85)
 
         label_str = f" (LABEL={int(label_val)})" if label_val is not None else ""
         ax.set_title(f"{display}{label_str}", fontsize=11)
@@ -304,24 +373,25 @@ def report_distance_stats(rows):
 # ══════════════════════════════════════════════════════════════════════════════
 if __name__ == "__main__":
     print("=" * 64)
-    print("Vẽ CIR 1016 mẫu — bộ dữ liệu ĐO TĨNH (static)")
+    print("Vẽ dạng sóng CIR — bộ dữ liệu ĐO TĨNH (static)")
     print("=" * 64)
 
     files = discover_static_files()
 
     if not files:
-        print(f"\n[LỖI] Không tìm thấy file nào khớp Data/{GLOB_PATTERN}")
-        print("Hãy đặt các file đo tĩnh vào thư mục Data/ (VD: NLOS_Static_315G2.csv).")
+        print(f"\n[LỖI] Không tìm thấy file nào khớp Data/**/{GLOB_PATTERN}")
+        print("Hãy đặt các file đo tĩnh vào thư mục Data/ (VD: Data/Day 1/NLOS_Static_315G2.csv).")
         raise SystemExit(1)
 
     samples = []
     for idx, (key, fpath) in enumerate(files):
         display, color = style_for(key, idx)
-        cir, fp, label_val, n_rows = load_random_sample(fpath, SEED + idx)
-        samples.append((key, display, color, cir, fp, label_val))
+        cir, fp, label_val, n_rows, is_win = load_random_sample(fpath, SEED + idx)
+        samples.append((key, display, color, cir, fp, label_val, is_win))
         label_str = f"{int(label_val)}" if label_val is not None else "?"
-        print(f"  [{display:<6}] {fpath.name:<28} {n_rows:>6,} mẫu | "
-              f"LABEL={label_str} | FP_IDX={fp}")
+        fmt = f"cửa sổ {N_CIR_WIN}" if is_win else f"đủ {N_CIR_LEGACY}"
+        print(f"  [{display:<6}] {str(fpath.relative_to(DATA_DIR)):<32} {n_rows:>6,} mẫu | "
+              f"LABEL={label_str} | FP_IDX={fp} | {fmt}")
 
     missing = [k.upper() for k in DISPLAY_ORDER if k not in dict(files)]
     if missing:

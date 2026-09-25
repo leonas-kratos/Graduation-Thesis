@@ -8,8 +8,8 @@ So sánh hiệu năng giữa 4 mô hình:
   4. SPaG-Net (SPaG-Net với PCA Gate + Folded)
 
 Tất cả mô hình được huấn luyện và đánh giá trên cùng tập dữ liệu:
-  - Bộ dữ liệu ĐỘNG trong Data/: LOS_315G2, BOARD_315G2, GLASS_315G2, NLOS_315G2
-    (40.000 mẫu tổng cộng) — các file đo tĩnh (*Static*) không dùng để huấn luyện
+  - Bộ dữ liệu ĐỘNG trong Data/: LOS_315G2, BOARD_315G2, GLASS_315G2, NLOS_315G2, TABLE_315G2
+    (50.000 mẫu tổng cộng) — các file đo tĩnh (*Static*) không dùng để huấn luyện
   - Đặc trưng: cửa sổ CIR quanh First Path 50 mẫu (FP - 2 .. FP + 47), ghép thêm
     các đặc trưng kênh trong PHY_COLS khi USE_PHY=True
   - Chia tập theo SPLIT_MODE (mặc định "block"):
@@ -17,15 +17,22 @@ Tất cả mô hình được huấn luyện và đánh giá trên cùng tập d
                  trộn thứ tự bên trong từng tập
       "random" = shuffle toàn bộ rồi chia stratified (cách cũ)
   - TEST_SOURCE="static": train+val trên toàn bộ dữ liệu động, test trên gộp
-    4 file ĐO TĨNH (cross-condition) — không chia sẻ phiên đo với tập huấn luyện
+    các file ĐO TĨNH (cross-condition) — không chia sẻ phiên đo với tập huấn luyện
   - Chuẩn hoá StandardScaler fit trên tập Train; PCA của SPaG-Net chỉ fit trên
     50 cột CIR của tập Train
 
-Độ chính xác được tính cho từng nhãn (LOS, Board, Glass, Wall) của từng mô hình.
+Độ chính xác được tính cho từng nhãn (LOS, Board, Glass, Wall, Table) của từng mô hình.
+
+Tuỳ chọn --labels: chỉ học một TẬP CON các nhãn (ví dụ --labels 0,3 = LOS và
+Wall). Phép chia đã đóng băng được LỌC theo tập nhãn chứ không dựng lại, nên
+kết quả của thí nghiệm ít lớp so sánh được trực tiếp với thí nghiệm đủ lớp.
+Xem thêm --help.
 """
 
+import argparse
 import os
 import re
+import sys
 import time
 import random
 from pathlib import Path
@@ -81,18 +88,23 @@ from split_io import (
     N_CIR, FP_OFFSET_PRE, FP_OFFSET_POST, MAX_CIR_IDX,
     PHY_COLS, N_PHY, USE_PHY, N_IN, PHY_TAG,
     NUM_CLASSES, CLASS_NAMES, DATA_FILES, SKIPPED_STATIC,
+    N_SESSIONS, SESS_TAG, rel_data_path,
+    LabelSubset, parse_labels, subset_payload, remap_class_weight,
     split_path, load_split,
 )
-if TEST_SOURCE == "static":
-    MODE = f"statictest{PHY_TAG}"
-else:
-    MODE = f"{SPLIT_MODE}{PHY_TAG}"
+# SESS_TAG rỗng khi mỗi lớp chỉ có một phiên đo → bộ Day 1 giữ nguyên tên thư mục
+# cũ; bộ gộp nhiều ngày ghi ra thư mục mới, không đè lên kết quả đã có.
+# Tên còn phụ thuộc tập nhãn (``--labels``) nên được dựng trong ``main``: chạy
+# trên tập nhãn con ghi ra thư mục riêng (``sub.tag`` rỗng khi học đủ nhãn nên tên
+# cũ giữ nguyên).
+def mode_name(sub):
+    """Tên thư mục kết quả cho tập nhãn ``sub`` (một ``LabelSubset``)."""
+    if TEST_SOURCE == "static":
+        return f"statictest{PHY_TAG}{sub.tag}"
+    return f"{SPLIT_MODE}{SESS_TAG}{PHY_TAG}{sub.tag}"
 
-OUT_DIR    = RESULT_DIR / f"model_comparison_{MODE}"
-OUT_DIR.mkdir(parents=True, exist_ok=True)
-
-# Màu cho biểu đồ độ chính xác từng nhãn (theo thứ tự nhãn 0, 1, 2, 3)
-CLASS_COLORS = ["#2ca02c", "#d62728", "#9467bd", "#ff7f0e"]
+# Màu cho biểu đồ độ chính xác từng nhãn (theo thứ tự nhãn 0, 1, 2, 3, 4)
+CLASS_COLORS = ["#2ca02c", "#d62728", "#9467bd", "#ff7f0e", "#8c564b"]
 
 
 BATCH_SIZE   = 256
@@ -115,11 +127,13 @@ CLASS_WEIGHT = None
 # ══════════════════════════════════════════════════════════════════════════════
 
 # 1. MLP
-def build_mlp(input_dim=N_IN, num_classes=NUM_CLASSES):
+def build_mlp(input_dim=N_IN, num_classes=None):
+    """MLP. ``num_classes=None`` → đủ bộ nhãn của dữ liệu (xem build_spag_net)."""
+    num_classes = NUM_CLASSES if num_classes is None else num_classes
     inp = tf.keras.Input(shape=(input_dim,), name="mlp_input")
     x = inp
     reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
-    for i, u in enumerate([64, 64, 32], 1):
+    for i, u in enumerate([96, 96, 48], 1):
         x = tf.keras.layers.Dense(u, kernel_regularizer=reg, name=f"mlp_dense_{i}")(x)
         x = tf.keras.layers.BatchNormalization(name=f"mlp_bn_{i}")(x)
         x = tf.keras.layers.ReLU(name=f"mlp_relu_{i}")(x)
@@ -128,7 +142,9 @@ def build_mlp(input_dim=N_IN, num_classes=NUM_CLASSES):
     return tf.keras.Model(inp, out, name="MLP")
 
 # 2. CNN (1D-CNN)
-def build_cnn(input_dim=N_IN, num_classes=NUM_CLASSES):
+def build_cnn(input_dim=N_IN, num_classes=None):
+    """1D-CNN. ``num_classes=None`` → đủ bộ nhãn của dữ liệu."""
+    num_classes = NUM_CLASSES if num_classes is None else num_classes
     inp = tf.keras.Input(shape=(input_dim, 1), name="cnn_input")
     reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
     x = tf.keras.layers.Conv1D(filters=32, kernel_size=5, padding="same", kernel_regularizer=reg, name="conv1")(inp)
@@ -153,7 +169,9 @@ def build_cnn(input_dim=N_IN, num_classes=NUM_CLASSES):
     return tf.keras.Model(inp, out, name="CNN")
 
 # 3. LSTM
-def build_lstm(input_dim=N_IN, num_classes=NUM_CLASSES):
+def build_lstm(input_dim=N_IN, num_classes=None):
+    """LSTM. ``num_classes=None`` → đủ bộ nhãn của dữ liệu."""
+    num_classes = NUM_CLASSES if num_classes is None else num_classes
     inp = tf.keras.Input(shape=(input_dim, 1), name="lstm_input")
     reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
     x = tf.keras.layers.LSTM(64, return_sequences=True, name="lstm_1")(inp)
@@ -200,7 +218,7 @@ class PCAGate(tf.keras.layers.Layer):
         c.update({"n": self.n, "n_trainable": self.n_trainable, "l1": self.l1})
         return c
 
-def build_spag_net(p_matrix, input_dim=N_IN, num_classes=NUM_CLASSES):
+def build_spag_net(p_matrix, input_dim=N_IN, num_classes=None):
     """SPaG-Net trên đầu vào ``input_dim`` chiều (50 CIR [+ 7 vật lý]).
 
     ``p_matrix`` là (N_CIR, N_CIR). Tầng chiếu dùng **ma trận khối**
@@ -208,6 +226,7 @@ def build_spag_net(p_matrix, input_dim=N_IN, num_classes=NUM_CLASSES):
     — toán học tương đương phép cắt tensor, nhưng chỉ là một tầng Dense thường
     nên an toàn khi lượng hóa INT8.
     """
+    num_classes = NUM_CLASSES if num_classes is None else num_classes
     n_cir = p_matrix.shape[0]
     inp = tf.keras.Input(shape=(input_dim,), name="cir_raw")
 
@@ -258,17 +277,57 @@ def bar_ylim(series_list, pad=3.0):
 # ══════════════════════════════════════════════════════════════════════════════
 # MAIN
 # ══════════════════════════════════════════════════════════════════════════════
-def main():
-    file_names = " + ".join(n for _, _, n in DATA_FILES)
+def parse_args(argv=None):
+    """Đối số dòng lệnh. Không truyền ``--labels`` = học đủ bộ nhãn (như cũ)."""
+    ap = argparse.ArgumentParser(
+        description="So sánh 4 mô hình (CNN, MLP, SPaG-Net, LSTM) trên cửa sổ CIR.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""\
+Ví dụ:
+  python3 Code/compare_models.py                 # học đủ nhãn của bộ dữ liệu
+  python3 Code/compare_models.py --labels 0,3    # chỉ LOS (0) và Wall (3)
+  python3 Code/compare_models.py --labels 0,3 --dry-run   # xem trước, không huấn luyện
+
+Ghi chú về --labels: phép chia đã đóng băng trong Data/splits/ được LỌC theo tập
+nhãn chứ không dựng lại, nên cùng một mẫu nằm đúng ở tập train/val/test như ở thí
+nghiệm đủ nhãn — bảng so sánh vì thế đọc được theo chiều "thêm lớp thì mất bao
+nhiêu điểm".
+""")
+    ap.add_argument("-l", "--labels", default=None, metavar="DS",
+                    help="Danh sách nhãn muốn dự đoán, cách nhau bằng dấu phẩy "
+                         "(ví dụ 0,3,4). Bỏ trống = học đủ bộ nhãn. "
+                         "Nhãn được ánh xạ lại về 0..n-1 theo thứ tự tăng dần.")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="Nạp dữ liệu, lọc theo --labels và dựng cả 4 mô hình để kiểm "
+                         "tra kích thước đầu ra, rồi thoát — không huấn luyện, không ghi kết quả")
+    return ap.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(argv)
+    sub  = LabelSubset(parse_labels(args.labels))   # lỗi --labels thoát ra ngay tại đây
+    # Trọng số lớp viết theo NHÃN GỐC; đổi sang chỉ số lớp của tập nhãn đang học.
+    class_weight = remap_class_weight(CLASS_WEIGHT, sub)
+
+    MODE    = mode_name(sub)
+    OUT_DIR = RESULT_DIR / f"model_comparison_{MODE}"
+    if not args.dry_run:
+        OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    file_names = " + ".join(rel_data_path(p) for p, _, _ in DATA_FILES)
     feat_desc  = (f"{N_CIR} mẫu CIR + {N_PHY} đặc trưng vật lý = {N_IN} chiều"
                   if USE_PHY else f"{N_CIR} mẫu CIR (50 chiều)")
+    src = (f"{NUM_CLASSES} LỚP / {N_SESSIONS} PHIÊN ĐO" if N_SESSIONS != NUM_CLASSES
+           else f"{NUM_CLASSES} FILE")
     print("=" * 80)
     print(f"SO SÁNH 4 MÔ HÌNH: CNN, MLP, SPaG-Net, LSTM TRÊN TẬP DỮ LIỆU CIR")
     print(f"Đặc trưng: {feat_desc}")
-    print(f"{NUM_CLASSES} FILE ĐỘNG: {file_names}")
+    print(f"{src}: {file_names}")
     if USE_PHY:
         print(f"{N_PHY} đặc trưng kênh: {', '.join(PHY_COLS)}")
-    print(f"TRỌNG SỐ LỚP: {CLASS_WEIGHT if CLASS_WEIGHT else 'không dùng (đều = 1,0)'}")
+    print(f"NHÃN HỌC: {sub.n}/{NUM_CLASSES} lớp — {sub.as_text()}")
+    print(f"TRỌNG SỐ LỚP: {class_weight if class_weight else 'không dùng (đều = 1,0)'}")
+    print(f"THƯ MỤC KẾT QUẢ: {OUT_DIR}")
     print("=" * 80)
 
     # 1. Đọc phép chia ĐÃ ĐÓNG BĂNG từ Data/splits/*.npz
@@ -276,6 +335,9 @@ def main():
         print(f"(Bỏ qua {len(SKIPPED_STATIC)} file đo tĩnh: {', '.join(SKIPPED_STATIC)})")
     spath = split_path(SPLIT_MODE, TEST_SOURCE)
     payload = load_split(spath, SPLIT_MODE, TEST_SOURCE)
+    # Lọc theo tập nhãn (nếu có --labels) TRƯỚC mọi bước sau.
+    if not sub.is_full:
+        payload = subset_payload(payload, sub)
     X_tr_raw, y_tr = payload["X_tr"], payload["y_tr"]
     X_va_raw, y_va = payload["X_va"], payload["y_va"]
     X_te_raw, y_te = payload["X_te"], payload["y_te"]
@@ -287,7 +349,7 @@ def main():
     _y = [y_tr, y_va] + ([y_te] if TEST_SOURCE == "dynamic" else [])
     X_all, y_all = np.concatenate(_x, axis=0), np.concatenate(_y, axis=0)
     print(f"Tổng số mẫu động: {len(X_all):,} | {X_all.shape[1]} đặc trưng")
-    for c, cname in enumerate(CLASS_NAMES):
+    for c, cname in enumerate(sub.names):
         print(f"  Nhãn {cname}: {(y_all == c).sum():,} mẫu")
 
     # 2. Chuẩn hoá (chỉ fit trên tập Train ĐỘNG)
@@ -313,29 +375,44 @@ def main():
     models_config = [
         {
             "name": "CNN",
-            "builder": lambda: build_cnn(),
+            "builder": lambda: build_cnn(num_classes=sub.n),
             "X_tr": X_tr_3d, "X_va": X_va_3d, "X_te": X_te_3d,
             "sample_input": X_te_3d[:1]
         },
         {
             "name": "MLP",
-            "builder": lambda: build_mlp(),
+            "builder": lambda: build_mlp(num_classes=sub.n),
             "X_tr": X_tr, "X_va": X_va, "X_te": X_te,
             "sample_input": X_te[:1]
         },
         {
             "name": "SPaG",
-            "builder": lambda: build_spag_net(P_matrix),
+            "builder": lambda: build_spag_net(P_matrix, num_classes=sub.n),
             "X_tr": X_tr, "X_va": X_va, "X_te": X_te,
             "sample_input": X_te[:1]
         },
         {
             "name": "LSTM",
-            "builder": lambda: build_lstm(),
+            "builder": lambda: build_lstm(num_classes=sub.n),
             "X_tr": X_tr_3d, "X_va": X_va_3d, "X_te": X_te_3d,
             "sample_input": X_te_3d[:1]
         },
     ]
+
+    # Chạy khô: kiểm tra tập nhãn và kích thước đầu ra của cả 4 mô hình mà không
+    # phải chờ 4 lần huấn luyện. Gõ sai --labels tốn vài giây thay vì hàng chục phút.
+    if args.dry_run:
+        print(f"\n[DRY-RUN] Dừng trước khi huấn luyện — không ghi gì, "
+              f"không tạo thư mục kết quả.")
+        print(f"  Nhãn học : {sub.as_text()}  ({sub.n} lớp)")
+        print(f"  Dữ liệu  : Train {len(X_tr):,} | Val {len(X_va):,} | "
+              f"Test {len(X_te):,} mẫu × {X_tr.shape[1]} đặc trưng")
+        for cfg in models_config:
+            m = cfg["builder"]()
+            print(f"  {cfg['name']:<5}: vào {m.input_shape} → ra {m.output_shape} "
+                  f"({m.count_params():,} tham số)")
+        print(f"  Thư mục kết quả: {OUT_DIR}")
+        return
 
     results = []
     cms = {}
@@ -374,7 +451,7 @@ def main():
             batch_size=BATCH_SIZE,
             callbacks=[es],
             verbose=1,
-            class_weight=CLASS_WEIGHT
+            class_weight=class_weight
         )
         train_time = time.perf_counter() - t_start
         stopped_epoch = len(history.history["loss"])
@@ -392,7 +469,7 @@ def main():
 
         # Độ chính xác từng class
         class_accs = {}
-        for c_idx, c_name in enumerate(CLASS_NAMES):
+        for c_idx, c_name in enumerate(sub.names):
             total_c = np.sum(y_te == c_idx)
             corr_c  = cm[c_idx, c_idx]
             class_accs[c_name] = (corr_c / total_c) * 100 if total_c else 0.0
@@ -432,6 +509,8 @@ def main():
     df_res.insert(0, "Split",      "static-test" if use_static else SPLIT_MODE)
     df_res.insert(1, "Test source", "static (đo tĩnh)" if use_static else "dynamic (đo động)")
     df_res.insert(2, "N features", X_all.shape[1])
+    df_res.insert(3, "Labels", sub.as_text())
+    df_res.insert(4, "N classes", sub.n)
     csv_path = OUT_DIR / "comparison_results.csv"
     df_res.to_csv(csv_path, index=False)
 
@@ -461,17 +540,17 @@ def main():
         axes[0].text(x[i] + width/2, df_res["Macro F1 (%)"].iloc[i] + 0.3, f"{df_res['Macro F1 (%)'].iloc[i]:.2f}%", ha='center', fontsize=9)
 
     # Biểu đồ 2: Per-class Accuracy — một cột cho mỗi nhãn
-    per_class_cols = [f"{c} Acc (%)" for c in CLASS_NAMES]
-    width_c = 0.8 / NUM_CLASSES
-    offsets = (np.arange(NUM_CLASSES) - (NUM_CLASSES - 1) / 2) * width_c
-    for k, (c_name, col) in enumerate(zip(CLASS_NAMES, per_class_cols)):
+    per_class_cols = [f"{c} Acc (%)" for c in sub.names]
+    width_c = 0.8 / sub.n
+    offsets = (np.arange(sub.n) - (sub.n - 1) / 2) * width_c
+    for k, (c_name, col) in enumerate(zip(sub.names, per_class_cols)):
         axes[1].bar(x + offsets[k], df_res[col], width_c, label=c_name,
                     color=CLASS_COLORS[k % len(CLASS_COLORS)])
         for i in range(len(df_res)):
             axes[1].text(x[i] + offsets[k], df_res[col].iloc[i] + 0.3,
                          f"{df_res[col].iloc[i]:.1f}%", ha='center', fontsize=8)
     axes[1].set_ylabel("Tỉ lệ (%)", fontsize=11)
-    axes[1].set_title(f"Độ chính xác trên từng nhãn ({', '.join(CLASS_NAMES)})",
+    axes[1].set_title(f"Độ chính xác trên từng nhãn ({', '.join(sub.names)})",
                       fontsize=12, fontweight="bold")
     axes[1].set_xticks(x)
     axes[1].set_xticklabels(df_res["Model"], fontsize=11)
@@ -488,7 +567,7 @@ def main():
     fig, axes = plt.subplots(1, 4, figsize=(20, 4.5))
     for ax, (mname, cm) in zip(axes, cms.items()):
         sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", cbar=False,
-                    xticklabels=CLASS_NAMES, yticklabels=CLASS_NAMES, ax=ax,
+                    xticklabels=sub.names, yticklabels=sub.names, ax=ax,
                     annot_kws={"size": 10})
         ax.set_title(f"Confusion Matrix: {mname}", fontsize=11, fontweight="bold")
         ax.set_xlabel("Predicted")
@@ -504,4 +583,11 @@ def main():
     print(f"  - Confusion matrices: {cm_path}")
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except ValueError as e:
+        # Chủ yếu là --labels gõ sai (xem parse_labels/LabelSubset). In gọn một
+        # dòng thay vì traceback: đây là lỗi đối số, không phải lỗi lập trình.
+        print(f"\n[LỖI] {e}", file=sys.stderr)
+        sys.exit(2)
+

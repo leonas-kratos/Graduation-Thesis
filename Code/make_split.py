@@ -14,13 +14,18 @@ nó phải là tạo tác kiểm chứng được, không phải dòng mã chạ
 
 Chỉ còn HAI chế độ — chế độ chia ngẫu nhiên đã bị loại bỏ vì rò rỉ:
 
-    split_block.npz             chia khối liên tục 60/20/20, test là 20% cuối
-                                mỗi phiên động                    → 89,08%
-    split_statictest_block.npz  chia khối 90/10 trên động, test là 4 file đo
-                                TĨNH (phiên đo khác hoàn toàn)     → 88,40%
+    split_block_phy7_fpidx.npz             chia khối liên tục 60/20/20, test là
+                                           20% cuối mỗi phiên động      → 89,08%
+    split_statictest_block_phy7_fpidx.npz  chia khối 90/10 trên động, test là các
+                                           file đo TĨNH (phiên khác hoàn toàn)
+                                                                        → 88,40%
 
 Chế độ thứ hai KHÔNG rò rỉ — nó là phép thử khắt khe nhất hiện có: tập test đến
 từ một chiến dịch đo khác, không chia sẻ phiên đo nào với tập huấn luyện.
+
+Tên file còn có thẻ số phiên (``_10sessions``) khi một lớp được đo ở nhiều ngày:
+bộ Day 1 giữ nguyên tên cũ nên phép chia cũ không bị ghi đè, bộ gộp nhiều ngày sinh
+ra file mới.
 
 Đổi cấu hình trong ``split_io.py`` (``PHY_COLS``, ``SPLIT_RATIOS``, ``USE_PHY``, …)
 thì PHẢI chạy lại script này.
@@ -33,6 +38,7 @@ import numpy as np
 from split_io import (
     SPLIT_DIR, PHY_TAG, N_IN, N_CIR, N_PHY, PHY_COLS, USE_PHY,
     NUM_CLASSES, CLASS_NAMES, SPLIT_RATIOS,
+    N_SESSIONS, DATA_FILES, rel_data_path,
     build_split, split_path, save_split,
 )
 
@@ -41,7 +47,7 @@ CONFIGS = [
     ("block", "dynamic",
      "chia khối liên tục, test = 20% cuối mỗi phiên động"),
     ("block", "static",
-     "chia khối 90/10 trên động, test = 4 file đo TĨNH"),
+     "chia khối 90/10 trên động, test = các file đo TĨNH"),
 ]
 
 
@@ -54,6 +60,9 @@ def main():
     if USE_PHY:
         print(f"Đặc trưng kênh: {', '.join(PHY_COLS)}")
     print(f"{NUM_CLASSES} nhãn: {', '.join(CLASS_NAMES)}")
+    print(f"{N_SESSIONS} phiên đo động:")
+    for p, lab, _ in DATA_FILES:
+        print(f"    {lab}  {rel_data_path(p)}")
     print(f"Thư mục đích: {SPLIT_DIR}")
     print("=" * 78)
 

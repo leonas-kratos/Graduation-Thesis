@@ -1,5 +1,0 @@
-Split,Test source,N features,Model,Accuracy (%),Macro F1 (%),Weighted F1 (%),0: LOS Acc (%),1: Board Acc (%),2: Glass Acc (%),3: Wall Acc (%),Params,Latency (ms),Train Time (s),Epochs
-block,dynamic (đo động),57,CNN,89.0,89.07,89.07,91.85,86.9,94.95,82.3,66660,6.338,49.3,41
-block,dynamic (đo động),57,MLP,85.0,84.37,84.37,98.65,91.85,95.95,53.55,10724,4.226,9.6,37
-block,dynamic (đo động),57,SPaG,90.97,90.96,90.96,97.65,90.6,96.0,79.65,14023,4.788,13.7,54
-block,dynamic (đo động),57,LSTM,73.46,70.45,70.45,94.05,81.75,93.1,24.95,30500,159.68,91.7,18

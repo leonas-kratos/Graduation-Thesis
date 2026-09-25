@@ -6,6 +6,16 @@ Thu thập mẫu dữ liệu CIR từ cổng serial (/dev/ttyACM0, baud 921600).
 - Nhận đầu vào: Số lượng mẫu mong muốn và Label của tập dữ liệu.
 - Lưu toàn bộ các trường: anchor_id, range, 7 features và 50 giá trị CIR raw, kèm cột Label.
 - Hiển thị tốc độ thu thập (mẫu/giây - sps) và tiến độ thời gian thực.
+
+Cửa sổ CIR
+----------
+Firmware hiện tại chỉ in ra **cửa sổ 50 mẫu quanh First Path** (không còn cả 1016
+mẫu), nên cột ``CIR0`` trong CSV ứng với mẫu ``FP_IDX - 2`` chứ không phải mẫu
+đầu tiên của đáp ứng xung. Muốn đổi độ rộng cửa sổ thì phải sửa CẢ HAI phía:
+vòng lặp trong ``ss_init_main.c`` và ``--n-cir`` ở đây.
+
+``Code/split_io.py`` tự nhận diện cả CSV cửa sổ (format này) lẫn CSV đủ 1016 mẫu
+(format cũ), nên dữ liệu cũ và mới dùng chung được một pipeline.
 """
 
 import argparse
@@ -19,7 +29,11 @@ import serial
 
 DEFAULT_PORT = "/dev/ttyACM0"
 DEFAULT_BAUD = 921600
-DEFAULT_N_CIR = 1016
+# Số mẫu CIR mỗi dòng do firmware gửi — PHẢI khớp vòng lặp trong ss_init_main.c
+DEFAULT_N_CIR = 50
+# Số trường đứng trước chuỗi CIR: anchor_id, range, FP_IDX, FP_AMP1..3,
+# STDEV_NOISE, CIR_PWR, MAX_NOISE
+N_META_FIELDS = 9
 
 
 def get_user_inputs():
@@ -64,13 +78,15 @@ def main():
     parser.add_argument("-o", "--output", type=str, default=None, help="Đường dẫn file CSV lưu dữ liệu")
     parser.add_argument("--port", type=str, default=DEFAULT_PORT, help=f"Cổng serial (mặc định: {DEFAULT_PORT})")
     parser.add_argument("--baud", type=int, default=DEFAULT_BAUD, help=f"Baudrate (mặc định: {DEFAULT_BAUD})")
-    parser.add_argument("--n-cir", type=int, default=DEFAULT_N_CIR, help=f"Số lượng mẫu CIR (mặc định: {DEFAULT_N_CIR})")
+    parser.add_argument("--n-cir", type=int, default=DEFAULT_N_CIR,
+                        help=f"Số mẫu CIR mỗi dòng, PHẢI khớp firmware (mặc định: {DEFAULT_N_CIR})")
     parser.add_argument("--save-hex", action="store_true", help="Lưu giá trị CIR ở dạng chuỗi HEX thay vì tự động chuyển sang số thập phân")
     args = parser.parse_args()
     n_cir = args.n_cir
 
     csv_header = (
-        ["LABEL", "anchor_id", "range", "FP_IDX", "FP_AMP1", "FP_AMP2", "FP_AMP3", "STDEV_NOISE", "CIR_PWR", "MAX_NOISE"]
+        ["LABEL", "anchor_id", "range", "FP_IDX", "FP_AMP1", "FP_AMP2", "FP_AMP3",
+         "STDEV_NOISE", "CIR_PWR", "MAX_NOISE"]
         + [f"CIR{i}" for i in range(n_cir)]
     )
 
@@ -121,7 +137,12 @@ def main():
 
     print("[*] Đang bắt đầu ghi nhận dữ liệu... (Nhấn Ctrl+C để dừng sớm và lưu dữ liệu)\n")
 
-    expected_cols = 1 + 8 + n_cir
+    expected_cols = N_META_FIELDS + n_cir
+    # Đếm số trường của các dòng bị bỏ qua, để chẩn đoán khi firmware lệch cấu
+    # hình. Không có nó thì một dòng sai định dạng bị `continue` im lặng và
+    # chương trình chỉ đứng im — không phân biệt được với "chưa cắm thiết bị".
+    bad_lens = Counter()
+    warned = False
     try:
         while collected_count < total_samples:
             raw_line = ser.readline().decode("utf-8", errors="ignore").strip()
@@ -132,8 +153,16 @@ def main():
             clean_line = raw_line.rstrip("|").strip()
             parts = [p.strip() for p in clean_line.split(",") if p.strip()]
 
-            # 1 anchor_id + 8 features + N_CIR
+            # N_META_FIELDS trường đầu + n_cir mẫu CIR
             if len(parts) != expected_cols:
+                bad_lens[len(parts)] += 1
+                if not warned and sum(bad_lens.values()) >= 5:
+                    warned = True
+                    seen = ", ".join(f"{k} trường ×{v}" for k, v in bad_lens.most_common(3))
+                    print(f"\n[!] CẢNH BÁO: dòng nhận được không khớp định dạng "
+                          f"({seen}; cần đúng {expected_cols} trường).")
+                    print(f"    → kiểm tra firmware có in đúng {n_cir} mẫu CIR "
+                          f"quanh FP không, hoặc chỉnh lại --n-cir.")
                 continue
 
             anchor_id = parts[0].strip().lower()
@@ -143,8 +172,8 @@ def main():
             # Ghép cột LABEL ở vị trí đầu tiên
             if not args.save_hex:
                 try:
-                    cir_vals = [int(x, 16) for x in parts[9:]]
-                    row = [label] + parts[:9] + cir_vals
+                    cir_vals = [int(x, 16) for x in parts[N_META_FIELDS:]]
+                    row = [label] + parts[:N_META_FIELDS] + cir_vals
                 except ValueError:
                     continue
             else:

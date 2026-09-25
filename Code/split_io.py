@@ -47,7 +47,7 @@ SPLIT_DIR  = DATA_DIR / "splits"
 # Tên hiển thị theo nhãn; nhãn thật của từng file được đọc từ cột LABEL.
 # Nhãn 3 đặt tên "Wall" (vật cản tường) — tên file CSV vẫn là NLOS_*.csv, không
 # đổi tên file dữ liệu; ``STATIC_STATE_TO_LABEL`` nhận cả hai khoá.
-LABEL_NAMES = {0: "LOS", 1: "Board", 2: "Glass", 3: "Wall"}
+LABEL_NAMES = {0: "LOS", 1: "Board", 2: "Glass", 3: "Wall", 4: "Table"}
 
 # Hậu tố nhận dạng bộ dữ liệu ĐO TĨNH — không bao giờ đưa vào huấn luyện
 STATIC_PATTERN = "*Static*.csv"
@@ -63,7 +63,20 @@ SPLIT_RATIOS_STATIC_TEST = (0.9, 0.1)
 N_CIR          = 50
 FP_OFFSET_PRE  = 2     # lấy 2 mẫu trước FP
 FP_OFFSET_POST = 48    # lấy 48 mẫu từ FP trở đi → tổng = 2+48 = 50
-MAX_CIR_IDX    = 1015  # CIR0..CIR1015
+MAX_CIR_IDX    = 1015  # CIR0..CIR1015 (chỉ còn dùng cho format CŨ)
+
+# ── Hai format CSV đang cùng tồn tại ─────────────────────────────────────────
+# Firmware CŨ in ra TOÀN BỘ 1016 mẫu CIR → CSV có cột ``CIR0..CIR1015``, và cửa
+# sổ 50 mẫu quanh FP phải được CẮT RA ở bước nạp dữ liệu (``extract_fp_window``).
+# Firmware MỚI chỉ in 50 mẫu quanh First Path → CSV đã SẴN là cửa sổ, cột
+# ``CIR0..CIR{N_CIR-1}`` với ``CIR0`` = mẫu ``FP_IDX - FP_OFFSET_PRE``.
+#
+# Hai đường cho ra vector đặc trưng GIỐNG HỆT nhau (cùng độ dài, cùng gốc toạ độ
+# tương đối so với FP), vì cửa sổ được suy ra tất định từ ``FP_IDX``. Nhờ đó dữ
+# liệu thu bằng hai firmware khác nhau gộp chung một tập huấn luyện được, và các
+# kết quả đã đo với dữ liệu cũ vẫn tái lập được. ``load_cir_window`` tự nhận
+# diện format theo SỐ CỘT CIR có trong file, không cần cấu hình thủ công.
+N_CIR_LEGACY   = MAX_CIR_IDX + 1   # 1016 — số cột CIR của format cũ
 
 # ── Các đặc trưng kênh lấy thêm ngoài 50 mẫu CIR ──────────────────────────────
 # Wu et al. (IEEE IoT-J 2024, Hình 3) dùng 7 đặc trưng cho "57-dimensional mixed
@@ -112,16 +125,37 @@ else:
 # ══════════════════════════════════════════════════════════════════════════════
 # Dò file dữ liệu
 # ══════════════════════════════════════════════════════════════════════════════
+def data_csvs(pattern: str):
+    """Quét ĐỆ QUY các file CSV khớp ``pattern`` trong ``Data/``.
+
+    Dữ liệu được tổ chức theo ngày đo (``Data/Day 1/``, ``Data/Day 2/``, …) nên
+    phải quét sâu, không chỉ lớp ngoài cùng. Thư mục ``Data/splits/`` bị loại
+    tường minh — đó là nơi chứa tạo tác phép chia, không phải dữ liệu đo.
+    """
+    out = []
+    for p in sorted(DATA_DIR.rglob(pattern)):
+        if SPLIT_DIR == p.parent or SPLIT_DIR in p.parents:
+            continue
+        out.append(p)
+    return out
+
+
 def discover_data_files():
     """Dò bộ dữ liệu ĐỘNG trong Data/: mọi file CSV TRỪ các file đo tĩnh.
+
+    Mỗi FILE là MỘT PHIÊN ĐO. Một lớp có thể có NHIỀU phiên — ví dụ
+    ``Data/Day 1/LOS_315G2.csv`` và ``Data/Day 2/LOS_315G2.csv`` cùng nhãn 0 —
+    vì vậy hàm này không còn giả định "mỗi nhãn đúng một file". ``load_all_data``
+    vẫn coi mỗi file là một ``span`` riêng, nên ``blocked_split`` cho mỗi phiên tự
+    đóng góp theo tỉ lệ chia và không có rò rỉ giữa các phiên.
 
     File đo tĩnh (``*Static*.csv``) bị loại bỏ hoàn toàn khỏi quá trình huấn
     luyện — chúng chỉ dùng để tham chiếu dạng sóng và thống kê cự ly.
 
-    Trả về list[(csv_path, label_int, tên_hiển_thị)] đã sắp xếp theo nhãn.
+    Trả về list[(csv_path, label_int, tên_hiển_thị)] sắp theo (nhãn, đường dẫn) —
+    hai phiên cùng lớp đứng cạnh nhau, thứ tự tất định giữa các lần chạy.
     """
-    paths = sorted(p for p in DATA_DIR.glob("*.csv")
-                   if "static" not in p.name.lower())
+    paths = [p for p in data_csvs("*.csv") if "static" not in p.name.lower()]
     if not paths:
         raise FileNotFoundError(f"Không tìm thấy file CSV nào trong {DATA_DIR}")
 
@@ -134,26 +168,241 @@ def discover_data_files():
         lab = int(labels[0])
         entries.append((p, lab, LABEL_NAMES.get(lab, f"Nhãn {lab}")))
 
-    entries.sort(key=lambda e: e[1])
-    labs = [e[1] for e in entries]
+    entries.sort(key=lambda e: (e[1], str(e[0])))
+    labs = sorted({e[1] for e in entries})
     if labs != list(range(len(labs))):
         raise ValueError(f"Nhãn các file phải liên tục bắt đầu từ 0, đang có {labs}")
 
     return entries
 
 
-DATA_FILES     = discover_data_files()   # [(csv_path, label_int, tên_hiển_thị)]
-SKIPPED_STATIC = sorted(p.name for p in DATA_DIR.glob(STATIC_PATTERN))
+def rel_data_path(csv_path: Path) -> str:
+    """Đường dẫn tương đối trong ``Data/`` — 'Day 1/LOS_315G2.csv'.
 
-NUM_CLASSES = len(DATA_FILES)
-CLASS_NAMES = [f"{lab}: {name}" for _, lab, name in DATA_FILES]
+    Dùng ở mọi chỗ hiển thị/lưu tên file: hai phiên đo ở hai ngày có thể TRÙNG tên
+    file, nên chỉ ``.name`` là không phân biệt được chúng.
+    """
+    try:
+        return str(csv_path.relative_to(DATA_DIR))
+    except ValueError:          # file nằm ngoài Data/ (hiếm, khi test thủ công)
+        return str(csv_path)
+
+
+DATA_FILES     = discover_data_files()   # [(csv_path, label_int, tên_hiển_thị)]
+SKIPPED_STATIC = sorted(rel_data_path(p) for p in data_csvs(STATIC_PATTERN))
+
+# Số LỚP (nhãn phân biệt) ≠ số PHIÊN ĐO (số file) khi một lớp được đo nhiều lần.
+NUM_CLASSES = len({lab for _, lab, _ in DATA_FILES})
+N_SESSIONS  = len(DATA_FILES)
+CLASS_NAMES = [f"{lab}: {LABEL_NAMES.get(lab, f'Nhãn {lab}')}"
+               for lab in range(NUM_CLASSES)]
+
+# Thẻ số phiên, chỉ xuất hiện khi một lớp có nhiều hơn một phiên đo. Nhờ vậy tên
+# thư mục kết quả của bộ dữ liệu MỘT phiên mỗi lớp (Day 1) giữ nguyên như cũ, và
+# bộ dữ liệu gộp nhiều ngày ghi ra thư mục mới thay vì đè lên kết quả đã có.
+SESS_TAG = "" if N_SESSIONS == NUM_CLASSES else f"_{N_SESSIONS}sessions"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Chọn tập nhãn để huấn luyện (tuỳ chọn --labels)
+# ══════════════════════════════════════════════════════════════════════════════
+def parse_labels(spec):
+    """``'0,3,4'`` (hoặc ``'0 3 4'``, hoặc list) → ``(0, 3, 4)``.
+
+    ``None`` / chuỗi rỗng → ``None``, nghĩa là học đủ bộ nhãn của dữ liệu. Ném lỗi
+    ngay tại đây nếu chuỗi không phải danh sách số nguyên, để thông báo lỗi nói về
+    ĐỐI SỐ người dùng gõ chứ không phải về chỉ số mảng ở sâu bên trong.
+    """
+    if spec is None:
+        return None
+    if isinstance(spec, (list, tuple, set)):
+        return tuple(int(x) for x in spec)
+    parts = [p for p in re.split(r"[,\s]+", str(spec).strip()) if p]
+    if not parts:
+        return None
+    try:
+        return tuple(int(p) for p in parts)
+    except ValueError:
+        raise ValueError(
+            f"--labels phải là danh sách số nguyên cách nhau bằng dấu phẩy "
+            f"(ví dụ: 0,3,4) — nhận được {spec!r}")
+
+
+class LabelSubset:
+    """Tập nhãn đang huấn luyện, kèm phép ánh xạ nhãn gốc → chỉ số lớp 0..n-1.
+
+    Bộ dữ liệu có ``NUM_CLASSES`` nhãn, nhưng một thí nghiệm có thể chỉ học một
+    phần trong đó (``--labels 0,3`` = LOS và Wall). Nhãn gốc được GIỮ NGUYÊN trong
+    ``labels`` và chỉ đổi chỉ số khi đưa vào mô hình, nên mọi thứ in ra vẫn truy
+    nguyên được về nhãn trong CSV.
+
+    Thứ tự luôn sắp tăng theo nhãn gốc, bất kể người dùng gõ thứ tự nào: nhãn là
+    thuộc tính của bộ dữ liệu (0 = LOS … 4 = Table), không phải của lần chạy, nên
+    ``--labels 3,0`` và ``--labels 0,3`` phải cho ra đúng cùng một kết quả.
+    """
+
+    def __init__(self, labels=None):
+        if labels is None:
+            labels = tuple(range(NUM_CLASSES))
+        else:
+            labels = tuple(int(x) for x in labels)
+
+        if not labels:
+            raise ValueError("Tập nhãn rỗng — cần ít nhất một nhãn để huấn luyện")
+        if len(set(labels)) != len(labels):
+            dup = sorted({x for x in labels if list(labels).count(x) > 1})
+            raise ValueError(f"Nhãn bị lặp trong --labels: {dup}")
+        outside = sorted({x for x in labels if not 0 <= x < NUM_CLASSES})
+        if outside:
+            raise ValueError(
+                f"Nhãn {outside} nằm ngoài bộ dữ liệu — bộ này chỉ có nhãn "
+                f"0..{NUM_CLASSES - 1} ({', '.join(CLASS_NAMES)})")
+
+        self.labels = tuple(sorted(labels))
+        self._pos   = {lab: i for i, lab in enumerate(self.labels)}
+        # Tên hiển thị theo chỉ số MỚI, cùng định dạng với CLASS_NAMES ("0: LOS")
+        self.names  = [f"{new}: {LABEL_NAMES.get(lab, f'Nhãn {lab}')}"
+                       for new, lab in enumerate(self.labels)]
+
+    @property
+    def n(self):
+        """Số lớp mô hình phải dự đoán (đầu ra softmax có ``n`` chiều)."""
+        return len(self.labels)
+
+    @property
+    def is_full(self):
+        """True khi học đủ bộ nhãn — lúc đó kết quả trùng với lần chạy không có --labels."""
+        return self.n == NUM_CLASSES
+
+    @property
+    def tag(self):
+        """Thẻ nhãn để ghép vào tên thư mục kết quả; RỖNG khi học đủ bộ nhãn.
+
+        Nhờ rỗng ở trường hợp đủ nhãn mà tên thư mục cũ giữ nguyên, còn thí nghiệm
+        trên tập nhãn con không ghi đè lên kết quả 5 lớp.
+        """
+        if self.is_full:
+            return ""
+        return "_lab" + "-".join(str(lab) for lab in self.labels)
+
+    def as_text(self):
+        """'0=LOS, 3=Wall' — để in ra và lưu vào summary.csv."""
+        return ", ".join(f"{lab}={LABEL_NAMES.get(lab, f'Nhãn {lab}')}"
+                         for lab in self.labels)
+
+    def remap(self, y):
+        """Nhãn gốc → chỉ số lớp 0..n-1. Nhãn ngoài tập nhận -1 (để còn LỌC được).
+
+        Trả -1 thay vì ném lỗi là chủ ý: ``subset_payload`` dùng chính nó để lọc,
+        và nhãn ngoài tập là chuyện bình thường (mọi mẫu của các lớp không học).
+        """
+        y = np.asarray(y)
+        out = np.full(y.shape, -1, dtype=np.int64)
+        for lab, new in self._pos.items():
+            out[y == lab] = new
+        return out
+
+
+def subset_payload(payload, sub, verbose=True):
+    """Lọc phép chia ĐÃ ĐÓNG BĂNG theo tập nhãn ``sub`` và ánh xạ nhãn về 0..n-1.
+
+    LỌC chứ KHÔNG dựng lại phép chia. Ba lý do:
+    (1) phép chia là tạo tác đã đóng băng — dựng lại cho một tập nhãn khác sẽ xáo
+        cả những mẫu dùng chung, làm mất tính so sánh được giữa các thí nghiệm;
+    (2) nhờ chỉ lọc, mọi mẫu của thí nghiệm n lớp đều là mẫu CỦA thí nghiệm đủ lớp
+        và nằm đúng ở tập (train/val/test) như trước, nên bảng kết quả đọc được
+        theo chiều "thêm lớp thì mất bao nhiêu điểm";
+    (3) không có mẫu nào đổi tập, nên không thể phát sinh rò rỉ mới.
+
+    ``idx_*`` được lọc theo cùng điều kiện nhưng GIỮ NGUYÊN giá trị: chúng vẫn là
+    chỉ số dòng trong bộ dữ liệu đầy đủ, nên đối chiếu được với lần chạy đủ nhãn.
+    """
+    out = dict(payload)
+    dropped = {}
+
+    for split in ("tr", "va", "te"):
+        y_old = np.asarray(payload[f"y_{split}"])
+        keep  = np.isin(y_old, list(sub.labels))
+        out[f"X_{split}"] = payload[f"X_{split}"][keep]
+        out[f"y_{split}"] = sub.remap(y_old[keep])
+        idx = payload.get(f"idx_{split}")
+        if idx is not None:
+            if len(idx) == len(y_old):
+                out[f"idx_{split}"] = idx[keep]
+            elif len(idx) != 0:
+                # Chỉ có hai trạng thái hợp lệ: idx cùng độ dài với y (tập động),
+                # hoặc RỖNG (chế độ test tĩnh — tập test toàn mẫu đo tĩnh nên không
+                # có dòng nào của bộ động). Rỗng thì không có gì để lọc: giữ nguyên.
+                # Độ dài nào khác là bất thường, phải dừng chứ không đoán.
+                raise ValueError(
+                    f"idx_{split} có {len(idx)} phần tử nhưng y_{split} có "
+                    f"{len(y_old)} — không rõ phải lọc thế nào")
+        for lab in range(NUM_CLASSES):
+            if lab not in sub._pos:
+                dropped[lab] = dropped.get(lab, 0) + int((y_old == lab).sum())
+
+    # Thiếu mẫu train của một nhãn được yêu cầu là lỗi cấu hình, không phải cảnh
+    # báo: mô hình sẽ không bao giờ học được lớp đó mà vẫn báo "đã huấn luyện xong".
+    missing = [lab for lab in sub.labels if not (out["y_tr"] == sub._pos[lab]).any()]
+    if missing:
+        raise ValueError(f"Không có mẫu TRAIN nào cho nhãn {missing} — kiểm tra lại --labels")
+
+    if verbose:
+        print(f"\n  Tập nhãn học: {sub.as_text()}  ({sub.n}/{NUM_CLASSES} lớp)")
+        for split, label in (("tr", "Train"), ("va", "Val"), ("te", "Test")):
+            y_s = out[f"y_{split}"]
+            per = " | ".join(f"{name.split(':')[1].strip()} {(y_s == c).sum():,}"
+                             for c, name in enumerate(sub.names))
+            print(f"    {label:<5} {len(y_s):>7,} mẫu: {per}")
+        if dropped:
+            print("    Đã bỏ: " + ", ".join(
+                f"{LABEL_NAMES.get(lab, f'Nhãn {lab}')} ({n:,} mẫu)"
+                for lab, n in sorted(dropped.items())))
+
+    if sub.n == 1:
+        print("  [!] Chỉ học 1 lớp — mô hình luôn đoán đúng 100%, "
+              "mọi chỉ số đều vô nghĩa. Dùng từ 2 nhãn trở lên.")
+
+    return out
+
+
+def remap_class_weight(class_weight, sub):
+    """``{nhãn gốc: trọng số}`` → ``{chỉ số lớp mới: trọng số}`` cho tập nhãn ``sub``.
+
+    Không có bước này thì một dict viết cho bộ 5 nhãn (ví dụ ``{3: 1.5}``) đưa vào
+    mô hình 2 lớp sẽ trỏ sai lớp — hoặc trỏ vào lớp không tồn tại và Keras báo lỗi
+    khó hiểu. Khoá không thuộc tập nhãn đang học bị BỎ và in ra để còn biết.
+    """
+    if not class_weight:
+        return class_weight
+    new = {}
+    dropped = []
+    for lab, w in class_weight.items():
+        if int(lab) in sub._pos:
+            new[sub._pos[int(lab)]] = w
+        else:
+            dropped.append(lab)
+    if dropped:
+        print(f"  [!] Bỏ trọng số lớp của nhãn {sorted(dropped)} "
+              f"(không nằm trong tập nhãn đang học)")
+    return new
 
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Trích xuất đặc trưng
 # ══════════════════════════════════════════════════════════════════════════════
+def cir_column_count(df: pd.DataFrame) -> int:
+    """Số cột CIR liên tục có trong df (``CIR0``, ``CIR1``, … cho tới khi đứt)."""
+    n = 0
+    while f"CIR{n}" in df.columns:
+        n += 1
+    return n
+
+
 def extract_fp_window(df: pd.DataFrame) -> np.ndarray:
     """
+    Cắt cửa sổ 50 mẫu quanh FP từ CSV format CŨ (đủ 1016 cột CIR).
+
     Với mỗi dòng trong df:
       - Đọc FP_IDX (index first-path trong mảng CIR)
       - Lấy cửa sổ CIR[fp-2 .. fp+47] (50 mẫu)
@@ -181,22 +430,52 @@ def extract_fp_window(df: pd.DataFrame) -> np.ndarray:
     return X
 
 
+def load_cir_window(df: pd.DataFrame, source: str = "") -> np.ndarray:
+    """Trả về ma trận cửa sổ CIR (N, N_CIR) từ df, TỰ NHẬN DIỆN format.
+
+    - CSV đã là cửa sổ (``CIR0..CIR{N_CIR-1}``, firmware mới) → dùng trực tiếp.
+    - CSV chứa đủ 1016 mẫu (firmware cũ) → cắt cửa sổ theo ``FP_IDX``.
+
+    Hai đường cho ra cùng một vector đặc trưng, nên trộn lẫn hai nguồn dữ liệu
+    trong một tập huấn luyện là hợp lệ. Số cột CIR lạ (không khớp cả hai) bị coi
+    là lỗi thay vì đoán — đoán sai ở đây sẽ âm thầm lệch toàn bộ kết quả.
+    """
+    n_cols = cir_column_count(df)
+
+    if n_cols == N_CIR:
+        # Format MỚI: cột CIR0 ứng với mẫu FP_IDX - FP_OFFSET_PRE.
+        return df[[f"CIR{i}" for i in range(N_CIR)]].to_numpy(dtype=np.float32)
+
+    if n_cols == N_CIR_LEGACY:
+        if "FP_IDX" not in df.columns:
+            raise KeyError(f"Format cũ cần cột FP_IDX để cắt cửa sổ{_src(source)}")
+        return extract_fp_window(df)
+
+    raise ValueError(
+        f"Số cột CIR không nhận dạng được{_src(source)}: có {n_cols} cột, "
+        f"trong khi format cũ cần {N_CIR_LEGACY} và format mới cần {N_CIR}. "
+        f"File có thể bị thu thiếu (firmware in dở) hoặc sai cấu hình."
+    )
+
+
+def _src(source: str) -> str:
+    """Hậu tố ' trong <tên file>' cho thông báo lỗi, rỗng nếu không có tên."""
+    return f" trong {source}" if source else ""
+
+
 def load_file(csv_path: Path, label_int: int, display_name: str):
     """
-    Đọc file CSV, trích xuất cửa sổ CIR 50 mẫu quanh FP_IDX,
+    Đọc file CSV, lấy cửa sổ CIR 50 mẫu quanh FP_IDX (tự nhận diện format cũ/mới),
     trả về (X, y) với y = label_int cho toàn bộ file
     (ưu tiên dùng cột LABEL nếu có, ngược lại gán label_int).
     """
     print(f"  Đang đọc {csv_path.name} ...")
     df = pd.read_csv(csv_path)
 
-    # Kiểm tra cột bắt buộc
-    if "FP_IDX" not in df.columns:
-        raise KeyError(f"Thiếu cột FP_IDX trong {csv_path.name}")
-    if not all(f"CIR{i}" in df.columns for i in range(MAX_CIR_IDX + 1)):
-        raise KeyError(f"Thiếu các cột CIR0..CIR{MAX_CIR_IDX} trong {csv_path.name}")
-
-    X = extract_fp_window(df)
+    n_cols = cir_column_count(df)
+    # Ném lỗi kèm thông báo chi tiết nếu số cột CIR không khớp format nào
+    X = load_cir_window(df, source=csv_path.name)
+    fmt = "cửa sổ sẵn" if n_cols == N_CIR else f"{N_CIR_LEGACY} mẫu đầy đủ"
 
     # Ghép thêm các đặc trưng kênh trong PHY_COLS → (N, N_IN)
     if USE_PHY:
@@ -217,21 +496,23 @@ def load_file(csv_path: Path, label_int: int, display_name: str):
         y = df[label_col].values.astype(np.int64)
         # Nếu nhãn trong file không khớp với label_int ta mong đợi, cảnh báo
         unique_labels = np.unique(y)
-        print(f"    → {len(X):,} mẫu × {X.shape[1]} đặc trưng | "
+        print(f"    → {len(X):,} mẫu × {X.shape[1]} đặc trưng | CIR: {fmt} | "
               f"Nhãn từ cột '{label_col}': {unique_labels.tolist()}")
     else:
         y = np.full(len(X), label_int, dtype=np.int64)
-        print(f"    → {len(X):,} mẫu × {X.shape[1]} đặc trưng | "
+        print(f"    → {len(X):,} mẫu × {X.shape[1]} đặc trưng | CIR: {fmt} | "
               f"Không có cột nhãn, gán label = {label_int} ({display_name})")
 
     return X, y
 
 
 def load_all_data():
-    """Nạp & gộp toàn bộ 4 file ĐỘNG thành mảng (N, N_IN), (N,) và ``spans``.
+    """Nạp & gộp toàn bộ file ĐỘNG thành mảng (N, N_IN), (N,) và ``spans``.
 
     ``spans`` là danh sách (offset, số_dòng) của từng phiên đo trong mảng gộp —
-    nhờ đó mỗi phiên tự đóng góp theo tỉ lệ chia và các nhãn vẫn cân bằng.
+    nhờ đó mỗi phiên tự đóng góp theo tỉ lệ chia và các nhãn vẫn cân bằng. Một lớp
+    đo ở nhiều ngày cho nhiều span, và vì mỗi span bị cắt LIÊN TỤC nên các mẫu của
+    cùng một ngày không bao giờ nằm ở hai phía train/test.
     """
     Xs, ys, spans, offset = [], [], [], 0
     for fpath, label_int, display in DATA_FILES:
@@ -256,7 +537,7 @@ def load_all_data():
 # Nhãn suy từ TÊN FILE — nguồn chân lý là kịch bản đo, không phải cột LABEL.
 # Nhận cả "nlos" (tên file hiện tại) lẫn "wall" (tên hiển thị mới) → cùng nhãn 3,
 # nhờ vậy đổi tên file dữ liệu sau này cũng không làm hỏng việc suy nhãn.
-STATIC_STATE_TO_LABEL = {"los": 0, "board": 1, "glass": 2, "nlos": 3, "wall": 3}
+STATIC_STATE_TO_LABEL = {"los": 0, "board": 1, "glass": 2, "nlos": 3, "wall": 3, "table": 4}
 
 
 def static_state_key(csv_path: Path) -> str:
@@ -276,10 +557,10 @@ def load_static_test():
     Trả về (X, y) đã XÁO TRỘN thứ tự, dùng chung đường trích xuất đặc trưng với
     tập huấn luyện (``load_file``) nên không có khác biệt tiền xử lý.
     """
-    paths = sorted(p for p in DATA_DIR.glob(STATIC_PATTERN))
+    paths = data_csvs(STATIC_PATTERN)
     if not paths:
         raise FileNotFoundError(
-            f"Không tìm thấy file đo tĩnh nào khớp Data/{STATIC_PATTERN}")
+            f"Không tìm thấy file đo tĩnh nào khớp Data/**/{STATIC_PATTERN}")
 
     Xs, ys, rows = [], [], []
     for p in paths:
@@ -395,11 +676,17 @@ def split_path(split_mode, test_source, phy_tag=None):
     Tên file ghi cả ``SPLIT_MODE`` ngay cả ở chế độ test tĩnh, vì chế độ tĩnh vẫn
     chia train/val theo ``block`` HOẶC ``random`` — hai cấu hình đó cho ra hai tập
     train khác nhau, không được phép ghi đè lên nhau.
+
+    ``SESS_TAG`` chỉ khác rỗng khi một lớp có nhiều phiên đo, nên bộ Day 1 (một
+    phiên mỗi lớp) vẫn giữ nguyên file phép chia cũ trên đĩa và trong git thay vì
+    bị ghi đè. Lưu ý: npz cũ KHÔNG nạp lại được khi ``Data/`` đã có thêm ngày đo —
+    ``_check_meta`` so cả danh sách file nên nó dừng ngay; muốn tái lập kết quả cũ
+    thì phải đưa ``Data/`` về đúng bộ file lúc đóng băng.
     """
     tag = PHY_TAG if phy_tag is None else phy_tag
     if test_source == "static":
-        return SPLIT_DIR / f"split_statictest_{split_mode}{tag}.npz"
-    return SPLIT_DIR / f"split_{split_mode}{tag}.npz"
+        return SPLIT_DIR / f"split_statictest_{split_mode}{SESS_TAG}{tag}.npz"
+    return SPLIT_DIR / f"split_{split_mode}{SESS_TAG}{tag}.npz"
 
 
 def build_split(split_mode=None, test_source="dynamic", verbose=True):
@@ -412,13 +699,19 @@ def build_split(split_mode=None, test_source="dynamic", verbose=True):
     ratios = SPLIT_RATIOS_STATIC_TEST if test_source == "static" else SPLIT_RATIOS
 
     if verbose:
-        print(f"\n  Nạp {NUM_CLASSES} file động ...")
+        print(f"\n  Nạp {N_SESSIONS} phiên đo động ({NUM_CLASSES} lớp) ...")
     X_all, y_all, spans = load_all_data()
 
     if verbose:
         print(f"  Đã gộp: {len(X_all):,} mẫu × {X_all.shape[1]} đặc trưng")
         for c, cname in enumerate(CLASS_NAMES):
             print(f"    Nhãn {cname}: {(y_all == c).sum():,} mẫu")
+        # Khi một lớp gồm nhiều phiên đo, liệt kê từng phiên: số mẫu mỗi ngày là
+        # thứ cần đối chiếu được khi viết luận văn, và nó cũng cho thấy ngay mỗi
+        # phiên là một span riêng (đơn vị độc lập của phép chia khối).
+        if N_SESSIONS != NUM_CLASSES:
+            for (p, lab, _), (_, n) in zip(DATA_FILES, spans):
+                print(f"      • {rel_data_path(p)}: {n:,} mẫu (nhãn {lab})")
         print(f"\n  Chia tập {('/'.join(f'{r*100:.0f}' for r in ratios))} "
               f"| chế độ '{split_mode}' | test nguồn '{test_source}'")
 
@@ -450,7 +743,7 @@ def build_split(split_mode=None, test_source="dynamic", verbose=True):
         "idx_va": idx_va.astype(np.int32),
         "idx_te": idx_te.astype(np.int32),
         "spans": np.array(spans, dtype=np.int32),
-        "files": np.array([p.name for p, _, _ in DATA_FILES]),
+        "files": np.array([rel_data_path(p) for p, _, _ in DATA_FILES]),
         "meta": _make_meta(split_mode, test_source, ratios, y_all),
     }
 
@@ -463,7 +756,8 @@ def _make_meta(split_mode, test_source, ratios, y_all):
         "SPLIT_MODE": split_mode, "TEST_SOURCE": test_source,
         "ratios": list(ratios), "SEED": SEED,
         "NUM_CLASSES": NUM_CLASSES, "CLASS_NAMES": list(CLASS_NAMES),
-        "files": [p.name for p, _, _ in DATA_FILES],
+        "files": [rel_data_path(p) for p, _, _ in DATA_FILES],
+        "n_sessions": N_SESSIONS,
         "n_total": int(len(y_all)),
         "sha1_y_all": hashlib.sha1(np.ascontiguousarray(y_all).tobytes()).hexdigest(),
     }
@@ -488,10 +782,10 @@ def save_split(path, payload):
 def load_split(path, split_mode=None, test_source="dynamic", verbose=True):
     """Đọc phép chia đã đóng băng và KIỂM TRA nó khớp cấu hình hiện tại.
 
-    Lệch ``N_IN`` / ``PHY_COLS`` / ``SPLIT_MODE`` / ``TEST_SOURCE`` / ``ratios``
-    thì dừng ngay kèm lệnh cần chạy lại, thay vì âm thầm huấn luyện trên một phép
-    chia cũ. Không có cơ chế tự tính lại — tự tính lại trong im lặng sẽ phá bỏ
-    chính tính chất "đóng băng" mà file npz mang lại.
+    Lệch ``N_IN`` / ``PHY_COLS`` / ``SPLIT_MODE`` / ``TEST_SOURCE`` / ``ratios`` /
+    danh sách file thì dừng ngay kèm lệnh cần chạy lại, thay vì âm thầm huấn luyện
+    trên một phép chia cũ. Không có cơ chế tự tính lại — tự tính lại trong im lặng
+    sẽ phá bỏ chính tính chất "đóng băng" mà file npz mang lại.
     """
     path = Path(path)
     if not path.exists():
@@ -523,6 +817,11 @@ def _check_meta(meta, path, split_mode, test_source):
         "USE_PHY": USE_PHY,
         "ratios": list(SPLIT_RATIOS_STATIC_TEST if test_source == "static"
                        else SPLIT_RATIOS),
+        # Danh sách file lúc đóng băng: bắt được cả trường hợp npz cũ dựng từ bộ
+        # dữ liệu ít hơn (thêm ngày đo mới mà quên chạy lại make_split.py). Thiếu
+        # mục này thì npz cũ vẫn qua được vòng kiểm tra và mô hình âm thầm huấn
+        # luyện trên dữ liệu cũ.
+        "files": [rel_data_path(p) for p, _, _ in DATA_FILES],
     }
     if split_mode is not None:
         expected["SPLIT_MODE"] = split_mode
