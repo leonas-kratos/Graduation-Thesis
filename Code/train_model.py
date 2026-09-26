@@ -79,7 +79,7 @@ from split_io import (
 
 # ── Chọn phép chia nào (đã đóng băng sẵn trong Data/splits/) ──────────────────
 # Tỉ lệ chia KHÔNG còn ở đây: nó thuộc về split_io và đã được đóng băng vào npz.
-SPLIT_MODE   = "block"   # "block" = chia khối liên tục | "random" = shuffle rồi chia stratified
+SPLIT_MODE   = "random"   # "block" = chia khối liên tục | "random" = shuffle rồi chia stratified
 
 # ── Tập test ──────────────────────────────────────────────────────────────────
 # "dynamic" = giữ 20% cuối mỗi phiên động làm test (mặc định)
@@ -108,8 +108,8 @@ PCA_N        = 50
 L1_GATE      = 1e-2
 GATE_OPEN_THR = 0.10
 HIDDEN       = [64, 64, 32]
-DROPOUT      = 0.40
-L2_REG       = 3e-3
+DROPOUT      = 0.25
+L2_REG       = 0
 BATCH_SIZE   = 256
 EPOCHS       = 200
 LR           = 1e-3

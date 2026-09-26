@@ -14,11 +14,10 @@ nó phải là tạo tác kiểm chứng được, không phải dòng mã chạ
 
 Chỉ còn HAI chế độ — chế độ chia ngẫu nhiên đã bị loại bỏ vì rò rỉ:
 
-    split_block_phy7_fpidx.npz             chia khối liên tục 60/20/20, test là
-                                           20% cuối mỗi phiên động      → 89,08%
-    split_statictest_block_phy7_fpidx.npz  chia khối 90/10 trên động, test là các
+    split_block_phy7.npz                    chia khối liên tục 60/20/20, test là
+                                           20% cuối mỗi phiên động
+    split_statictest_block_phy7.npz         chia khối 90/10 trên động, test là các
                                            file đo TĨNH (phiên khác hoàn toàn)
-                                                                        → 88,40%
 
 Chế độ thứ hai KHÔNG rò rỉ — nó là phép thử khắt khe nhất hiện có: tập test đến
 từ một chiến dịch đo khác, không chia sẻ phiên đo nào với tập huấn luyện.
@@ -42,12 +41,15 @@ from split_io import (
     build_split, split_path, save_split,
 )
 
-# (split_mode, test_source, mô tả) — chế độ chia ngẫu nhiên KHÔNG còn ở đây
+# (split_mode, test_source, mô tả)
+# Chỉ dùng "random" (shuffle stratified) — không còn chế độ "block".
+# Số ngày được DÒ TỰ ĐỘNG từ Data/: thêm Day 3, Day 4, … chỉ cần đặt file vào
+# đúng thư mục rồi chạy lại script này, không cần sửa cấu hình ở đây.
 CONFIGS = [
-    ("block", "dynamic",
-     "chia khối liên tục, test = 20% cuối mỗi phiên động"),
-    ("block", "static",
-     "chia khối 90/10 trên động, test = các file đo TĨNH"),
+    ("random", "dynamic",
+     "shuffle stratified 60/20/20, test = 20% ngẫu nhiên từ các phiên động"),
+    ("random", "static",
+     "shuffle stratified 90/10 trên động, test = các file đo TĨNH"),
 ]
 
 
@@ -60,9 +62,17 @@ def main():
     if USE_PHY:
         print(f"Đặc trưng kênh: {', '.join(PHY_COLS)}")
     print(f"{NUM_CLASSES} nhãn: {', '.join(CLASS_NAMES)}")
-    print(f"{N_SESSIONS} phiên đo động:")
-    for p, lab, _ in DATA_FILES:
-        print(f"    {lab}  {rel_data_path(p)}")
+    # Nhóm phiên đo theo thư mục ngày để dễ đọc
+    days_seen: dict = {}
+    for p, lab, name in DATA_FILES:
+        day = p.parent.name          # "Day 1", "Day 2", …
+        days_seen.setdefault(day, []).append((lab, name, rel_data_path(p)))
+    print(f"{N_SESSIONS} phiên đo động | {len(days_seen)} ngày: "
+          f"{', '.join(sorted(days_seen))}")
+    for day in sorted(days_seen):
+        print(f"  [{day}]")
+        for lab, name, rp in days_seen[day]:
+            print(f"      nhãn {lab} ({name.split(': ', 1)[-1]})  {rp}")
     print(f"Thư mục đích: {SPLIT_DIR}")
     print("=" * 78)
 

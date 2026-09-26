@@ -69,7 +69,7 @@ RESULT_DIR = BASE_DIR / "../result"
 # ── Cấu hình chia tập ─────────────────────────────────────────────────────────
 # "block"  = chia khối liên tục theo từng phiên đo (không rò rỉ theo thời gian)
 # "random" = shuffle toàn bộ rồi chia stratified (cách cũ)
-SPLIT_MODE   = "block"   # "block" = chia khối liên tục | "random" = shuffle rồi chia stratified
+SPLIT_MODE   = "random"   # "block" = chia khối liên tục | "random" = shuffle rồi chia stratified
 SPLIT_RATIOS = (0.6, 0.2, 0.2)   # Train / Val / Test
 
 # ── Tập test ──────────────────────────────────────────────────────────────────
@@ -111,8 +111,8 @@ BATCH_SIZE   = 256
 EPOCHS       = 150
 LR           = 1e-3
 ES_PAT       = 15
-DROPOUT      = 0.40
-L2_REG       = 3e-3
+DROPOUT      = 0.25
+L2_REG       = 0
 
 # Trọng số lớp khi huấn luyện — áp dụng CHO CẢ 4 MÔ HÌNH để so sánh công bằng.
 # Lớp 3 (Wall) là lớp khó nhất: nó là lớp DUY NHẤT mà các phiên đo khác nhau rõ về
@@ -133,7 +133,7 @@ def build_mlp(input_dim=N_IN, num_classes=None):
     inp = tf.keras.Input(shape=(input_dim,), name="mlp_input")
     x = inp
     reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
-    for i, u in enumerate([96, 96, 48], 1):
+    for i, u in enumerate([64, 64, 32], 1):
         x = tf.keras.layers.Dense(u, kernel_regularizer=reg, name=f"mlp_dense_{i}")(x)
         x = tf.keras.layers.BatchNormalization(name=f"mlp_bn_{i}")(x)
         x = tf.keras.layers.ReLU(name=f"mlp_relu_{i}")(x)

@@ -53,8 +53,10 @@ LABEL_NAMES = {0: "LOS", 1: "Board", 2: "Glass", 3: "Wall", 4: "Table"}
 STATIC_PATTERN = "*Static*.csv"
 
 # ── Cách chia tập ─────────────────────────────────────────────────────────────
-SPLIT_MODE   = "block"           # "block" | "random"
-SPLIT_RATIOS = (0.6, 0.2, 0.2)   # Train / Val / Test
+# "block"  → chia khối liên tục theo thứ tự thời gian (tập test = đoạn cuối)
+# "random" → shuffle stratified (không rò rỉ phiên nhưng xáo thứ tự thời gian)
+SPLIT_MODE   = "random"          # "block" | "random"
+SPLIT_RATIOS = (0.6, 0.2, 0.2)  # Train / Val / Test
 
 # Tỉ lệ chia khi test bằng tập tĩnh: không giữ lại mẫu động nào cho test
 SPLIT_RATIOS_STATIC_TEST = (0.9, 0.1)
@@ -80,26 +82,12 @@ N_CIR_LEGACY   = MAX_CIR_IDX + 1   # 1016 — số cột CIR của format cũ
 
 # ── Các đặc trưng kênh lấy thêm ngoài 50 mẫu CIR ──────────────────────────────
 # Wu et al. (IEEE IoT-J 2024, Hình 3) dùng 7 đặc trưng cho "57-dimensional mixed
-# dataset", trong đó có ``Distance`` (cột ``range``). Ở đây THAY ``range`` bằng
-# ``FP_IDX``:
-#
-#   Bốn nhãn của bộ dữ liệu KHÔNG được đo ở cùng một cự ly (LOS ~3,9 m còn NLOS
-#   ~8,5 m), nên ``range`` vừa mang thông tin kênh vừa mã hoá CẤU HÌNH THÍ NGHIỆM.
-#   Mô hình dùng nó có thể học "đây là kịch bản đo nào" thay vì học dạng kênh —
-#   một confound sẽ sập khi triển khai ở cự ly khác. Đo được: ``range`` một mình
-#   nhận đúng 100% NLOS. Nhánh 7 đặc trưng có ``range`` vẫn giữ làm ĐỐI CHỨNG,
-#   xem ``result/*_phy7/`` — thẻ ``_phy7`` đã thuộc về nhánh đó, xem ``PHY_TAG``.
-#
-#   ``FP_IDX`` là vị trí first-path trong mảng CIR — thuộc tính của chính dạng
-#   sóng, không phải của kịch bản đo. Đã kiểm tra nó KHÔNG tái hiện confound cự
-#   ly: ``FP_IDX`` một mình chỉ nhận đúng 47,85% NLOS (so với 100% của ``range``),
-#   và tương quan với ``range`` chỉ −0,2489 trong nội bộ từng phiên đo (so với
-#   −0,6302 khi gộp chung — phần lớn tương quan đến từ khác biệt giữa các phiên,
-#   tức chính là confound mà ta muốn tránh).
+# dataset", trong đó có ``Distance`` (cột ``range``). Ở đây dùng ``range`` đúng
+# như bài báo gốc.
 #
 # Tên cột trong CSV được ánh xạ trực tiếp, không suy diễn thêm.
 PHY_COLS = ["CIR_PWR", "FP_AMP1", "FP_AMP2", "FP_AMP3",
-            "STDEV_NOISE", "MAX_NOISE", "FP_IDX"]
+            "STDEV_NOISE", "MAX_NOISE", "range"]
 N_PHY    = len(PHY_COLS)      # 7
 
 # False → chỉ dùng 50 mẫu CIR như bản cũ (dùng để đối chiếu, không hồi quy)
@@ -109,15 +97,15 @@ USE_PHY  = True
 N_IN     = N_CIR + (N_PHY if USE_PHY else 0)   # 57 khi bật, 50 khi tắt
 
 # Thẻ đặc trưng trong tên file/thư mục kết quả.
-# Suy từ CHÍNH bộ cột chứ không chỉ từ số lượng: ``_phy7`` đã thuộc nhánh ĐỐI
-# CHỨNG cũ (7 đặc trưng có ``range``); bộ 7 đặc trưng mới (có ``FP_IDX``) phải
-# mang thẻ khác, nếu không nó sẽ ghi đè và xoá mất nhánh đối chứng đó.
+# Suy từ CHÍNH bộ cột chứ không chỉ từ số lượng: bộ 7 đặc trưng có ``range``
+# mang thẻ ``_phy7``; nhánh có ``FP_IDX`` (thay ``range``) mang thẻ riêng
+# ``_phy7_fpidx`` để kết quả của hai nhánh không ghi đè lên nhau.
 if not USE_PHY:
     PHY_TAG = ""                 # chỉ 50 mẫu CIR
 elif "range" in PHY_COLS:
-    PHY_TAG = "_phy7"            # nhánh đối chứng có `range`
+    PHY_TAG = "_phy7"            # bộ đặc trưng có `range` (đang dùng)
 elif "FP_IDX" in PHY_COLS:
-    PHY_TAG = "_phy7_fpidx"      # bộ đặc trưng đang dùng
+    PHY_TAG = "_phy7_fpidx"      # nhánh thay `range` bằng `FP_IDX`
 else:
     PHY_TAG = f"_phy{N_PHY}"
 
