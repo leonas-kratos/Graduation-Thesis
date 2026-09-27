@@ -84,20 +84,12 @@ class RobotReader(threading.Thread):
         with self.lock:
             return self.is_done
 
-    def send_start(self, dist_straight_mm=None, dist_after_turn_mm=None, kp=None):
+    def send_start(self, kp=None):
         if not self.ser or not self.connected:
             return False
         try:
             if kp is not None:
                 self.ser.write(f"CMD,KP,{kp}\n".encode("utf-8"))
-                self.ser.flush()
-                time.sleep(0.1)
-            if dist_straight_mm is not None:
-                if dist_after_turn_mm is not None:
-                    cmd_dist = f"CMD,DIST,{dist_straight_mm},{dist_after_turn_mm}\n"
-                else:
-                    cmd_dist = f"CMD,DIST,{dist_straight_mm}\n"
-                self.ser.write(cmd_dist.encode("utf-8"))
                 self.ser.flush()
                 time.sleep(0.1)
             self.ser.write(b"CMD,START\n")
@@ -114,7 +106,30 @@ class RobotReader(threading.Thread):
             self.ser.write(b"CMD,STOP\n")
             self.ser.flush()
             return True
-        except Exception:
+        except Exception as e:
+            self.last_error = str(e)
+            return False
+
+    def send_resume(self):
+        if not self.ser or not self.connected:
+            return False
+        try:
+            self.ser.write(b"CMD,RESUME\n")
+            self.ser.flush()
+            return True
+        except Exception as e:
+            self.last_error = str(e)
+            return False
+
+    def send_turn(self):
+        if not self.ser or not self.connected:
+            return False
+        try:
+            self.ser.write(b"CMD,TURN\n")
+            self.ser.flush()
+            return True
+        except Exception as e:
+            self.last_error = str(e)
             return False
 
     def send_trim(self, trim_l, trim_r):
@@ -243,12 +258,15 @@ class CirReader(threading.Thread):
 #   o: Tăng bánh phải | l: Giảm bánh phải
 # ---------------------------------------------------------------------------
 class KeyboardListener(threading.Thread):
-    """Lắng nghe phím bấm trực tiếp từ terminal (non-blocking) để bù vận tốc bánh xe (trim):
-    - 'u' / 'U': TĂNG vận tốc bánh TRÁI (+step PWM)
-    - 'j' / 'J': GIẢM vận tốc bánh TRÁI (-step PWM)
-    - 'o' / 'O': TĂNG vận tốc bánh PHẢI (+step PWM)
-    - 'l' / 'L': GIẢM vận tốc bánh PHẢI (-step PWM)
-    - 'k' / 'K' / Space: Cân bằng lại (Reset TRIM về 0)
+    """Lắng nghe phím bấm trực tiếp từ terminal (non-blocking):
+    - ' ' (Space): DỪNG XE / TIẾP TỤC CHẠY
+    - 'b' / 'B'  : QUAY TRÁI 90°
+    - 's' / 'S'  : DỪNG HOÀN TOÀN THU MẪU & LƯU CSV
+    - 'u' / 'U'  : TĂNG vận tốc bánh TRÁI (+step PWM)
+    - 'j' / 'J'  : GIẢM vận tốc bánh TRÁI (-step PWM)
+    - 'o' / 'O'  : TĂNG vận tốc bánh PHẢI (+step PWM)
+    - 'l' / 'L'  : GIẢM vận tốc bánh PHẢI (-step PWM)
+    - 'k' / 'K'  : Cân bằng lại (Reset TRIM về 0)
     """
 
     def __init__(self, robot_reader, stop_event, step=3):
@@ -258,10 +276,15 @@ class KeyboardListener(threading.Thread):
         self.step = step
         self.trim_l = 0
         self.trim_r = 0
+        self.is_running = True
         self.lock = threading.Lock()
         self.last_action = ""
         self.is_tty = sys.stdin.isatty()
         self._old_settings = None
+
+    def get_status(self):
+        with self.lock:
+            return self.trim_l, self.trim_r, self.is_running, self.last_action
 
     def get_trim(self):
         with self.lock:
@@ -324,61 +347,88 @@ class KeyboardListener(threading.Thread):
                     break
 
                 # Lọc các phím điều khiển hợp lệ và lấy lệnh MỚI NHẤT được bấm
-                valid_keys = [c for c in chars if c in ("u", "U", "o", "O", "j", "J", "l", "L", "k", "K", " ")]
+                valid_keys = [c for c in chars if c in ("u", "U", "o", "O", "j", "J", "l", "L", "k", "K", " ", "b", "B", "s", "S")]
                 if not valid_keys:
                     continue
                 ch = valid_keys[-1]
 
-                updated = False
+                updated_trim = False
+                send_cmd = None
                 with self.lock:
-                    if ch in ("u", "U"):
-                        # Muốn chạy u (tăng bánh trái) ngay lập tức:
-                        # Hủy ngay lập tức toàn bộ trim bánh phải (o / l), áp dụng cho bánh trái luôn
+                    if ch in ("s", "S"):
+                        # Dừng hoàn toàn thu mẫu
+                        self.last_action = "DỪNG HOÀN TOÀN THU MẪU (s/S)"
+                        self.is_running = False
+                        if self.robot_reader is not None:
+                            self.robot_reader.send_stop()
+                        self.stop_event.set()
+                        break
+
+                    elif ch == " ":
+                        # Ấn Space để dừng / tiếp tục chạy
+                        if self.is_running:
+                            self.is_running = False
+                            self.last_action = "DỪNG XE (Space)"
+                            send_cmd = "STOP"
+                        else:
+                            self.is_running = True
+                            self.last_action = "CHẠY TIẾP (Space)"
+                            send_cmd = "RESUME"
+
+                    elif ch in ("b", "B"):
+                        # Ấn b/B để quay trái 90 độ
+                        self.is_running = True
+                        self.last_action = "QUAY TRÁI 90° (b)"
+                        send_cmd = "TURN"
+
+                    elif ch in ("u", "U"):
                         self.trim_r = 0
                         if self.trim_l < 0:
                             self.trim_l = self.step
                         else:
                             self.trim_l += self.step
                         self.last_action = f"Tăng bánh TRÁI (+{self.trim_l} PWM)"
-                        updated = True
+                        updated_trim = True
 
                     elif ch in ("o", "O"):
-                        # Muốn chạy o (tăng bánh phải) ngay lập tức:
-                        # Hủy ngay lập tức toàn bộ trim bánh trái (u / j), áp dụng cho bánh phải luôn
                         self.trim_l = 0
                         if self.trim_r < 0:
                             self.trim_r = self.step
                         else:
                             self.trim_r += self.step
                         self.last_action = f"Tăng bánh PHẢI (+{self.trim_r} PWM)"
-                        updated = True
+                        updated_trim = True
 
                     elif ch in ("j", "J"):
-                        # Giảm bánh trái: hủy trim bánh phải, trừ bánh trái
                         self.trim_r = 0
                         self.trim_l -= self.step
                         self.last_action = f"Giảm bánh TRÁI ({self.trim_l:+d} PWM)"
-                        updated = True
+                        updated_trim = True
 
                     elif ch in ("l", "L"):
-                        # Giảm bánh phải: hủy trim bánh trái, trừ bánh phải
                         self.trim_l = 0
                         self.trim_r -= self.step
                         self.last_action = f"Giảm bánh PHẢI ({self.trim_r:+d} PWM)"
-                        updated = True
+                        updated_trim = True
 
-                    elif ch in ("k", "K", " "):
-                        # Cân bằng lại
+                    elif ch in ("k", "K"):
                         self.trim_l = 0
                         self.trim_r = 0
                         self.last_action = "Reset TRIM về 0"
-                        updated = True
+                        updated_trim = True
 
                     tl = self.trim_l
                     tr = self.trim_r
 
-                if updated and self.robot_reader is not None:
-                    self.robot_reader.send_trim(tl, tr)
+                if self.robot_reader is not None:
+                    if send_cmd == "STOP":
+                        self.robot_reader.send_stop()
+                    elif send_cmd == "RESUME":
+                        self.robot_reader.send_resume()
+                    elif send_cmd == "TURN":
+                        self.robot_reader.send_turn()
+                    elif updated_trim:
+                        self.robot_reader.send_trim(tl, tr)
 
         except Exception:
             pass
@@ -491,61 +541,31 @@ def auto_detect_ports(user_cir_port=None, user_robot_port=None):
     return detected_cir, detected_robot
 
 
-def get_user_inputs(default_dist1=1000.0, default_dist2=600.0):
-    print("=" * 60)
-    print("   CHƯƠNG TRÌNH THU THẬP DỮ LIỆU CIR + QUỸ ĐẠO ROBOT")
-    print("        (LỘ TRÌNH HÌNH CHỮ NHẬT - RẼ TRÁI)")
-    print("=" * 60)
+def get_user_inputs():
+    print("=" * 65)
+    print("        CHƯƠNG TRÌNH THU THẬP DỮ LIỆU CIR + QUỸ ĐẠO ROBOT")
+    print("   [Space]: Dừng/Chạy tiếp | [b]: Quay trái | [s]: Dừng thu mẫu")
+    print("=" * 65)
 
-    while True:
-        dist1_str = input(f">> Nhập quãng đường đi thẳng ban đầu (cạnh 1 & 3) mm (Enter để mặc định {default_dist1:.0f} mm): ").strip()
-        if not dist1_str:
-            target_dist1 = default_dist1
-            break
-        try:
-            target_dist1 = float(dist1_str)
-            if target_dist1 > 0:
-                break
-            print("[!] Quãng đường phải lớn hơn 0.")
-        except ValueError:
-            print("[!] Vui lòng nhập số mm hợp lệ.")
-
-    while True:
-        dist2_str = input(f">> Nhập quãng đường sau khi quay (cạnh 2 & 4) mm (Enter để mặc định {default_dist2:.0f} mm): ").strip()
-        if not dist2_str:
-            target_dist2 = default_dist2
-            break
-        try:
-            target_dist2 = float(dist2_str)
-            if target_dist2 > 0:
-                break
-            print("[!] Quãng đường phải lớn hơn 0.")
-        except ValueError:
-            print("[!] Vui lòng nhập số mm hợp lệ.")
-
-    default_filename = f"cir_rect_{int(target_dist1)}x{int(target_dist2)}mm_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+    default_filename = f"cir_trajec_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
     out_input = input(f">> Nhập tên file lưu (Enter để mặc định: Data/{default_filename}): ").strip()
     if not out_input:
         output_path = Path("Data") / default_filename
     else:
         output_path = Path(out_input)
 
-    return target_dist1, target_dist2, str(output_path)
+    return str(output_path)
 
 
 def main():
     parser = argparse.ArgumentParser(
         description="Thu thập đồng thời dữ liệu CIR và dữ liệu robot (V, deg) từ 2 cổng serial, lưu chung 1 CSV."
     )
-    parser.add_argument("--dist", "--dist1", dest="dist1", type=float, default=None,
-                        help="Quãng đường đi thẳng ban đầu (cạnh 1 & 3 - mm, mặc định: 1000 mm)")
-    parser.add_argument("--dist2", "--dist-turn", dest="dist2", type=float, default=None,
-                        help="Quãng đường sau khi quay (cạnh 2 & 4 - mm, mặc định: 600 mm)")
     parser.add_argument("--kp", type=float, default=None,
                         help="Hệ số KP_HEADING gửi tới xe (khuyên dùng 3.5 - 4.5, mặc định 3.8)")
     parser.add_argument("-o", "--output", type=str, default=None, help="Đường dẫn file CSV lưu dữ liệu")
     parser.add_argument("-n", "--samples", type=int, default=None,
-                        help="Giới hạn số lượng mẫu CIR tối đa (tùy chọn, mặc định: tự dừng khi xe dừng)")
+                        help="Giới hạn số lượng mẫu CIR tối đa (tùy chọn, mặc định: dừng khi bấm s/S)")
 
     parser.add_argument("--cir-port", type=str, default=None,
                         help="Cổng serial CIR (mặc định: tự động nhận diện)")
@@ -576,16 +596,10 @@ def main():
         + [f"CIR{i}" for i in range(n_cir)]
     )
 
-    if args.dist1 is None:
-        target_dist1, target_dist2, output_file = get_user_inputs(default_dist1=1000.0, default_dist2=600.0)
+    if args.output:
+        output_file = args.output
     else:
-        target_dist1 = args.dist1
-        target_dist2 = args.dist2 if args.dist2 is not None else 600.0
-        if args.output:
-            output_file = args.output
-        else:
-            default_filename = f"cir_rect_{int(target_dist1)}x{int(target_dist2)}mm_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
-            output_file = str(Path("Data") / default_filename)
+        output_file = get_user_inputs()
 
     total_samples = args.samples if args.samples is not None else 99999999
 
@@ -606,13 +620,16 @@ def main():
     else:
         print("[*] Cổng Robot/IMU : (bỏ qua, --no-robot)")
     print(f"[*] Số mẫu CIR/dòng: {n_cir}")
-    print(f"[*] Lộ trình       : Hình chữ nhật (4 cạnh, quay trái 90°)")
-    print(f"[*] Quãng đi thẳng : {target_dist1} mm (cạnh 1 & 3)")
-    print(f"[*] Quãng sau quay : {target_dist2} mm (cạnh 2 & 4)")
+    print(f"[*] Chế độ điều khiển:")
+    print(f"    • [Space]   : DỪNG XE / TIẾP TỤC CHẠY (Tạm dừng)")
+    print(f"    • [b] / [B] : QUAY TRÁI 90°")
+    print(f"    • [s] / [S] : DỪNG HOÀN TOÀN THU MẪU & LƯU FILE CSV")
+    print(f"    • [u/j, o/l]: Bù vận tốc bánh trái / phải (TRIM)")
+    print(f"    • [k]       : Reset TRIM về 0")
     if total_samples < 900000:
         print(f"[*] Giới hạn mẫu   : {total_samples:,} mẫu")
     else:
-        print(f"[*] Chế độ dừng    : Tự động dừng khi xe hoàn thành lộ trình ($ROBOT,DONE)")
+        print(f"[*] Chế độ dừng    : Bấm phím [s] hoặc [S] để dừng hoàn toàn")
     print(f"[*] File xuất      : {out_path.resolve()}")
     print("-" * 60 + "\n")
 
@@ -648,12 +665,11 @@ def main():
     if robot_reader is not None:
         print("[*] Đang gửi lệnh CMD,START tới robot để bắt đầu di chuyển...")
         time.sleep(0.2)
-        robot_reader.send_start(dist_straight_mm=target_dist1, dist_after_turn_mm=target_dist2, kp=args.kp)
-        msg_parts = [f"Thẳng = {target_dist1} mm", f"Sau quay = {target_dist2} mm"]
+        robot_reader.send_start(kp=args.kp)
         if args.kp is not None:
-            msg_parts.append(f"KP = {args.kp}")
-        config_str = f" ({', '.join(msg_parts)})"
-        print(f"[+] Đã kích hoạt xe chạy hình chữ nhật thành công{config_str}!")
+            print(f"[+] Đã kích hoạt xe chạy thẳng thành công (KP = {args.kp})!")
+        else:
+            print(f"[+] Đã kích hoạt xe chạy thẳng thành công!")
 
     kb_listener = None
     if robot_reader is not None:
@@ -661,11 +677,14 @@ def main():
         robot_reader.kb_listener = kb_listener
         kb_listener.start()
         print("\n" + "=" * 68)
-        print("  ĐIỀU KHIỂN BÙ VẬN TỐC 2 BÁNH TRỰC TIẾP (TRIM BẰNG BÀN PHÍM):")
-        print(f"  • BÁNH TRÁI : Phím [u] = TĂNG (+{args.trim_step})  |  Phím [j] = GIẢM (-{args.trim_step})")
-        print(f"  • BÁNH PHẢI : Phím [o] = TĂNG (+{args.trim_step})  |  Phím [l] = GIẢM (-{args.trim_step})")
-        print("  • Phím [k] hoặc [Space] : CÂN BẰNG LẠI (Reset TRIM về 0)")
-        print("  • Phím [Ctrl+C] : Dừng xe khẩn cấp và lưu file CSV")
+        print("  HƯỚNG DẪN ĐIỀU KHIỂN BÀN PHÍM:")
+        print("  • Phím [Space]     : DỪNG XE / TIẾP TỤC CHẠY (Tạm dừng)")
+        print("  • Phím [b] hoặc [B]: QUAY TRÁI 90°")
+        print("  • Phím [s] hoặc [S]: DỪNG HOÀN TOÀN THU MẪU & LƯU FILE CSV")
+        print(f"  • BÁNH TRÁI        : Phím [u] = TĂNG (+{args.trim_step})  |  Phím [j] = GIẢM (-{args.trim_step})")
+        print(f"  • BÁNH PHẢI        : Phím [o] = TĂNG (+{args.trim_step})  |  Phím [l] = GIẢM (-{args.trim_step})")
+        print("  • Phím [k]         : CÂN BẰNG LẠI (Reset TRIM về 0)")
+        print("  • Phím [Ctrl+C]    : Dừng khẩn cấp và lưu file CSV")
         print("=" * 68)
 
     collected_count = 0
@@ -680,10 +699,14 @@ def main():
     warned = False
     stale_robot_warned = False
 
-    print("\n[*] Đang ghi nhận dữ liệu... (Nhấn Ctrl+C để dừng sớm và lưu dữ liệu)\n")
+    print("\n[*] Đang ghi nhận dữ liệu... (Nhấn [s] để kết thúc thu mẫu hoặc [Space] để dừng xe)\n")
 
     try:
         while collected_count < total_samples:
+            if stop_event.is_set():
+                print("\n\n[+] Người dùng đã yêu cầu dừng hoàn toàn thu mẫu!")
+                break
+
             # Kiểm tra xem robot đã báo hoàn thành lộ trình chưa
             if robot_reader is not None and robot_reader.check_done():
                 print("\n\n[+] TÍN HIỆU TỪ XE: Robot đã hoàn thành lộ trình và dừng lại ($ROBOT,DONE)!")
@@ -693,6 +716,8 @@ def main():
             try:
                 recv_ts, raw_line = cir_queue.get(timeout=0.1)
             except Empty:
+                if stop_event.is_set():
+                    break
                 continue
 
             clean_line = raw_line.rstrip("|").strip()
@@ -759,8 +784,10 @@ def main():
                 robot_stat = f" | V={robot_v:.2f} deg={robot_deg:.2f}" if robot_v is not None else " | V=-- deg=--"
 
                 trim_stat = ""
+                car_stat = ""
                 if kb_listener is not None:
-                    trim_l, trim_r, _ = kb_listener.get_trim()
+                    trim_l, trim_r, is_running, _ = kb_listener.get_status()
+                    car_stat = " | Xe: [CHẠY]" if is_running else " | Xe: [DỪNG]"
                     if trim_l != 0 or trim_r != 0:
                         trim_stat = f" | TRIM:[L={trim_l:+d}, R={trim_r:+d}]"
                     else:
@@ -777,14 +804,14 @@ def main():
                         f"\r[{bar}] {collected_count}/{total_samples} ({progress:5.1f}%) "
                         f"| Tốc độ: {speed_sps:5.1f} mẫu/s "
                         f"| Đã chạy: {elapsed:4.1f}s | ETA: {eta:4.1f}s "
-                        f"{robot_stat}{trim_stat} | [{anchors_stat}]"
+                        f"{car_stat}{robot_stat}{trim_stat} | [{anchors_stat}]"
                     )
                 else:
                     sys.stdout.write(
                         f"\r[ĐANG THU] Đã thu: {collected_count:,} mẫu "
                         f"| Tốc độ: {speed_sps:5.1f} mẫu/s "
                         f"| Đã chạy: {elapsed:4.1f}s "
-                        f"{robot_stat}{trim_stat} | [{anchors_stat}]"
+                        f"{car_stat}{robot_stat}{trim_stat} | [{anchors_stat}]"
                     )
                 sys.stdout.flush()
 
@@ -795,6 +822,8 @@ def main():
             robot_reader.send_stop()
     finally:
         stop_event.set()
+        if robot_reader is not None:
+            robot_reader.send_stop()
         if kb_listener is not None:
             kb_listener.cleanup()
         f.flush()

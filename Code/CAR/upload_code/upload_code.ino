@@ -44,35 +44,20 @@ enum RobotMode { MODE_RUN, MODE_STOP };
 volatile RobotMode robotMode = MODE_STOP;
 
 // ============================================================
-//  CẤU HÌNH LỘ TRÌNH HÌNH CHỮ NHẬT (QUAY TRÁI)
+//  CẤU HÌNH ĐIỀU HƯỚNG XE (ĐI THẲNG, QUAY TRÁI, DỪNG)
 // ============================================================
-// 1. Quãng đường đi thẳng ban đầu (cạnh 1 & cạnh 3 - mm)
-float TARGET_DIST_STRAIGHT_MM = 1000.0f;  // <--- SỬA QUÃNG ĐI THẲNG TẠI ĐÂY (VD: 1000.0f...)
-
-// 2. Quãng đường sau khi quay (cạnh 2 & cạnh 4 - mm)
-float TARGET_DIST_AFTER_TURN_MM = 600.0f; // <--- SỬA QUÃNG SAU KHI QUAY TẠI ĐÂY (VD: 600.0f...)
-
-// Biến theo dõi cạnh hiện tại trong hình chữ nhật (0: cạnh 1, 1: cạnh 2, 2: cạnh 3, 3: cạnh 4)
-volatile uint8_t rectSide = 0;
-
 // Góc quay trái mỗi lần (độ)
 const float TARGET_TURN_DEG = 90.0f; // Quay trái 90 độ
-
-// Chế độ lặp trong loop():
-// true  : lặp lại liên tục (chạy hết hình chữ nhật -> lặp lại hình chữ nhật tiếp theo)
-// false : chạy đúng 1 chu trình hình chữ nhật (4 cạnh, 4 lần quay trái) rồi dừng hẳn và báo $ROBOT,DONE
-const bool ENABLE_CONTINUOUS_LOOP = false;
 
 // Thời gian tạm dừng giữa các chuyển động (ms) để triệt tiêu quán tính
 const unsigned long PAUSE_BETWEEN_STATES_MS = 400;
 
 // Các trạng thái điều hướng trong loop
 enum NavState {
-    NAV_DRIVE_STRAIGHT,        // Đi thẳng đủ quãng đường cạnh hiện tại
-    NAV_PAUSE_AFTER_STRAIGHT,  // Dừng ổn định sau khi đi thẳng
+    NAV_DRIVE_STRAIGHT,        // Đi thẳng giữ hướng (bù góc + bù lệch encoder)
+    NAV_PAUSE_AFTER_STRAIGHT,  // Dừng ổn định trước khi quay
     NAV_TURN_LEFT,             // Quay trái 90 độ
-    NAV_PAUSE_AFTER_TURN,      // Dừng ổn định sau khi quay
-    NAV_DONE                   // Hoàn thành (khi không lặp)
+    NAV_PAUSE_AFTER_TURN       // Dừng ổn định sau khi quay
 };
 volatile NavState navState = NAV_DRIVE_STRAIGHT;
 float targetHeading = 0.0f;    // Hướng mục tiêu hiện tại (độ)
@@ -366,18 +351,13 @@ void processPiCommand(const char* cmd) {
         lastControlMs   = millis();
         straightStartMs = millis();
 
-        // 6. Chuyển trạng thái chạy hình chữ nhật (bắt đầu từ cạnh 0)
-        rectSide = 0;
+        // 6. Chuyển trạng thái đi thẳng
         trimPwmL = 0;
         trimPwmR = 0;
         encDiffOffset = 0.0f;
         navState  = NAV_DRIVE_STRAIGHT;
         robotMode = MODE_RUN;
-        Serial.print(">>> CMD,START: Chay HINH CHU NHAT (Thang=");
-        Serial.print(TARGET_DIST_STRAIGHT_MM, 0);
-        Serial.print("mm, Sau quay=");
-        Serial.print(TARGET_DIST_AFTER_TURN_MM, 0);
-        Serial.println("mm, re trai 90 do)!");
+        Serial.println(">>> CMD,START: Bat dau di thang!");
         return;
     }
 
@@ -388,6 +368,42 @@ void processPiCommand(const char* cmd) {
         trimPwmR = 0;
         encDiffOffset = 0.0f;
         Serial.println(">>> CMD,STOP: Dung xe!");
+        return;
+    }
+
+    if (strcmp(name, "RESUME") == 0 || strcmp(name, "RUN") == 0) {
+        if (robotMode == MODE_STOP) {
+            noInterrupts();
+            startEncL = encLeft;
+            startEncR = encRight;
+            prevEncL  = encLeft;
+            prevEncR  = encRight;
+            interrupts();
+            encDiffOffset = 0.0f;
+            trimPwmL = 0;
+            trimPwmR = 0;
+            straightStartMs = millis();
+            lastControlMs   = millis();
+            navState  = NAV_DRIVE_STRAIGHT;
+            robotMode = MODE_RUN;
+            Serial.println(">>> CMD,RESUME: Tiep tuc di thang!");
+        }
+        return;
+    }
+
+    if (strcmp(name, "TURN") == 0 || strcmp(name, "TURN_LEFT") == 0) {
+        if (navState == NAV_DRIVE_STRAIGHT) {
+            setWheelPWM(0, 0);
+            trimPwmL = 0;
+            trimPwmR = 0;
+            encDiffOffset = 0.0f;
+            pauseStartMs = millis();
+            navState = NAV_PAUSE_AFTER_STRAIGHT;
+            robotMode = MODE_RUN;
+            Serial.println(">>> CMD,TURN: Chuan bi quay trai 90 do...");
+        } else {
+            Serial.println(">>> CMD,TURN: Dang quay hoac tam dung, bo qua.");
+        }
         return;
     }
 
@@ -406,7 +422,7 @@ void processPiCommand(const char* cmd) {
             float dL = ((cL - startEncL) / leftPPR) * wheelCirc;
             float dR = ((cR - startEncR) / rightPPR) * wheelCirc;
             encDiffOffset = dL - dR;
-            // Giữ nguyên targetHeading chuẩn của cạnh hình chữ nhật (0, -90, -180, 90) để không làm méo quỹ đạo và phản hồi lái tức thì
+            // Giữ nguyên targetHeading chuẩn để không làm méo quỹ đạo và phản hồi lái tức thì
             Serial.print(">>> TRIM cap nhat: L=");
             Serial.print(trimPwmL);
             Serial.print(", R=");
@@ -417,21 +433,8 @@ void processPiCommand(const char* cmd) {
         return;
     }
 
-    // CMD,DIST,<dist_straight>,<dist_after_turn> -> đổi quãng đi thẳng và quãng sau khi quay
+    // CMD,DIST -> bỏ qua (không dùng quãng đường nữa)
     if (strcmp(name, "DIST") == 0) {
-        char* sDist1 = strtok(NULL, ",");
-        char* sDist2 = strtok(NULL, ",");
-        if (sDist1) {
-            TARGET_DIST_STRAIGHT_MM = atof(sDist1);
-            if (sDist2) {
-                TARGET_DIST_AFTER_TURN_MM = atof(sDist2);
-            }
-            Serial.print(">>> Cap nhat: Thang=");
-            Serial.print(TARGET_DIST_STRAIGHT_MM, 0);
-            Serial.print(" mm | Sau quay=");
-            Serial.print(TARGET_DIST_AFTER_TURN_MM, 0);
-            Serial.println(" mm");
-        }
         return;
     }
 
@@ -514,7 +517,7 @@ void setup() {
     pinMode(LED_PIN, OUTPUT);
     digitalWrite(LED_PIN, LOW);
 
-    Serial.println("\n=== STM32 Robot – Lo trinh Hinh Chu Nhat (Quay trai 90 do) ===");
+    Serial.println("\n=== STM32 Robot – Thang / Quay trai (b) / Dung (Space) ===");
 
     pinMode(ENC_L_A, INPUT_PULLUP); pinMode(ENC_L_B, INPUT_PULLUP);
     pinMode(ENC_R_A, INPUT_PULLUP); pinMode(ENC_R_B, INPUT_PULLUP);
@@ -543,14 +546,9 @@ void setup() {
     interrupts();
     kfHeading.init(0.0f);
     targetHeading = 0.0f;
-    rectSide = 0;
     navState = NAV_DRIVE_STRAIGHT;
     robotMode = MODE_STOP; // Chờ lệnh CMD,START từ Python
-    Serial.print(">>> STM32 san sang! Hinh chu nhat: Thang=");
-    Serial.print(TARGET_DIST_STRAIGHT_MM, 0);
-    Serial.print("mm, Sau quay=");
-    Serial.print(TARGET_DIST_AFTER_TURN_MM, 0);
-    Serial.println("mm, re trai 90 do.");
+    Serial.println(">>> STM32 san sang! Cho lenh CMD,START tu Python.");
 }
 
 // ============================================================
@@ -626,13 +624,7 @@ void loop() {
                 // Quãng đường tích luỹ của từng bánh từ lúc bắt đầu đoạn thẳng (mm)
                 float totalDistL = ((cL - startEncL) / leftPPR) * wheelCirc;
                 float totalDistR = ((cR - startEncR) / rightPPR) * wheelCirc;
-                float currentDist = (totalDistL + totalDistR) / 2.0f;
                 float distDiff   = (totalDistL - totalDistR) - encDiffOffset;
-
-                // Xác định quãng đường mục tiêu cho cạnh hiện tại:
-                // rectSide = 0, 2 (cạnh 1 & 3): TARGET_DIST_STRAIGHT_MM
-                // rectSide = 1, 3 (cạnh 2 & 4): TARGET_DIST_AFTER_TURN_MM
-                float currentTargetDist = (rectSide % 2 == 0) ? TARGET_DIST_STRAIGHT_MM : TARGET_DIST_AFTER_TURN_MM;
 
                 // Tính toán PWM tăng tốc từ từ (Soft-Start tránh giật và trượt bánh)
                 unsigned long driveElapsedMs = nowMs - straightStartMs;
@@ -642,35 +634,20 @@ void loop() {
                     currentBasePwm = START_PWM_MIN + progress * ((float)BASE_PWM - START_PWM_MIN);
                 }
 
-                // Kiểm tra xem đã đi đủ quãng đường cạnh hiện tại chưa
-                if (currentDist >= currentTargetDist) {
-                    setWheelPWM(0, 0);
-                    trimPwmL = 0;
-                    trimPwmR = 0;
-                    encDiffOffset = 0.0f;
-                    navState = NAV_PAUSE_AFTER_STRAIGHT;
-                    pauseStartMs = nowMs;
-                    Serial.print(">>> [NAV] Canh ");
-                    Serial.print(rectSide + 1);
-                    Serial.print("/4: Da di du ");
-                    Serial.print(currentDist, 1);
-                    Serial.println(" mm. Dung on dinh...");
-                } else {
-                    // 1. Sai số góc hướng so với targetHeading hiện tại
-                    float headingErr = wrap180(targetHeading - filteredHeading);
+                // 1. Sai số góc hướng so với targetHeading hiện tại
+                float headingErr = wrap180(targetHeading - filteredHeading);
 
-                    // 2. Bù lái kết hợp góc (Kalman) + lệch quãng đường 2 bánh (Encoder)
-                    float steering = (KP_HEADING * headingErr * GYRO_Z_SIGN) - (K_ENC_DIFF * distDiff);
+                // 2. Bù lái kết hợp góc (Kalman) + lệch quãng đường 2 bánh (Encoder)
+                float steering = (KP_HEADING * headingErr * GYRO_Z_SIGN) - (K_ENC_DIFF * distDiff);
 
-                    // Giới hạn steering theo PWM hiện tại để tránh 1 bánh bị hãm quá mức lúc khởi động mềm
-                    float maxSteer = currentBasePwm * 0.45f;
-                    if (maxSteer < 6.0f) maxSteer = 6.0f;
-                    steering = constrain(steering, -maxSteer, maxSteer);
+                // Giới hạn steering theo PWM hiện tại để tránh 1 bánh bị hãm quá mức lúc khởi động mềm
+                float maxSteer = currentBasePwm * 0.45f;
+                if (maxSteer < 6.0f) maxSteer = 6.0f;
+                steering = constrain(steering, -maxSteer, maxSteer);
 
-                    int pwmL = constrain((int)(currentBasePwm + steering + trimPwmL), 0, 255);
-                    int pwmR = constrain((int)(currentBasePwm - steering + trimPwmR), 0, 255);
-                    setWheelPWM(pwmL, pwmR);
-                }
+                int pwmL = constrain((int)(currentBasePwm + steering + trimPwmL), 0, 255);
+                int pwmR = constrain((int)(currentBasePwm - steering + trimPwmR), 0, 255);
+                setWheelPWM(pwmL, pwmR);
                 break;
             }
 
@@ -680,9 +657,7 @@ void loop() {
                     // Cập nhật target heading: quay trái 90 độ (trừ đi TARGET_TURN_DEG)
                     targetHeading = wrap180(targetHeading - TARGET_TURN_DEG);
                     navState = NAV_TURN_LEFT;
-                    Serial.print(">>> [NAV] Quay trai goc ");
-                    Serial.print(rectSide + 1);
-                    Serial.print("/4 (90 deg). Huong muc tieu: ");
+                    Serial.print(">>> [NAV] Quay trai 90 do. Huong muc tieu: ");
                     Serial.print(targetHeading, 1);
                     Serial.println(" deg");
                 }
@@ -696,9 +671,7 @@ void loop() {
                     setWheelPWM(0, 0);
                     navState = NAV_PAUSE_AFTER_TURN;
                     pauseStartMs = nowMs;
-                    Serial.print(">>> [NAV] Quay xong goc ");
-                    Serial.print(rectSide + 1);
-                    Serial.print("/4! Goc: ");
+                    Serial.print(">>> [NAV] Quay xong! Goc hien tai: ");
                     Serial.print(filteredHeading, 1);
                     Serial.println(" deg");
                 } else {
@@ -720,60 +693,22 @@ void loop() {
             case NAV_PAUSE_AFTER_TURN: {
                 setWheelPWM(0, 0);
                 if (nowMs - pauseStartMs >= PAUSE_BETWEEN_STATES_MS) {
-                    rectSide++;
-                    if (rectSide < 4) {
-                        // Reset mốc encoder cho cạnh tiếp theo trong hình chữ nhật
-                        noInterrupts();
-                        startEncL = encLeft;
-                        startEncR = encRight;
-                        interrupts();
-                        encDiffOffset = 0.0f;
-                        trimPwmL = 0;
-                        trimPwmR = 0;
-                        straightStartMs = millis();
-                        navState = NAV_DRIVE_STRAIGHT;
-                        float nextDist = (rectSide % 2 == 0) ? TARGET_DIST_STRAIGHT_MM : TARGET_DIST_AFTER_TURN_MM;
-                        Serial.print(">>> [NAV] Canh ");
-                        Serial.print(rectSide + 1);
-                        Serial.print("/4: Di tiep ");
-                        Serial.print(nextDist, 0);
-                        Serial.print(" mm, huong ");
-                        Serial.print(targetHeading, 1);
-                        Serial.println(" deg");
-                    } else {
-                        // Đã đi trọn vẹn 4 cạnh và 4 góc quay của hình chữ nhật
-                        if (ENABLE_CONTINUOUS_LOOP) {
-                            rectSide = 0;
-                            noInterrupts();
-                            startEncL = encLeft;
-                            startEncR = encRight;
-                            interrupts();
-                            encDiffOffset = 0.0f;
-                            trimPwmL = 0;
-                            trimPwmR = 0;
-                            straightStartMs = millis();
-                            navState = NAV_DRIVE_STRAIGHT;
-                            Serial.println(">>> [NAV] Hoan thanh 1 hinh chu nhat! Lap lai vong tiep theo...");
-                        } else {
-                            navState = NAV_DONE;
-                            robotMode = MODE_STOP;
-                            Serial.println(">>> [NAV] Hoan thanh tron ven hinh chu nhat (4 canh). Dung xe!");
-                            for (int i = 0; i < 3; i++) {
-                                Serial.println("$ROBOT,DONE");
-                                delay(10);
-                            }
-                        }
-                    }
-                }
-                break;
-            }
-
-            case NAV_DONE: {
-                setWheelPWM(0, 0);
-                static unsigned long lastDoneMs = 0;
-                if (nowMs - lastDoneMs >= 500) {
-                    lastDoneMs = nowMs;
-                    Serial.println("$ROBOT,DONE");
+                    // Reset mốc encoder cho đoạn thẳng tiếp theo
+                    noInterrupts();
+                    startEncL = encLeft;
+                    startEncR = encRight;
+                    prevEncL  = encLeft;
+                    prevEncR  = encRight;
+                    interrupts();
+                    encDiffOffset = 0.0f;
+                    trimPwmL = 0;
+                    trimPwmR = 0;
+                    straightStartMs = millis();
+                    lastControlMs   = millis();
+                    navState = NAV_DRIVE_STRAIGHT;
+                    Serial.print(">>> [NAV] Di tiep thang, huong ");
+                    Serial.print(targetHeading, 1);
+                    Serial.println(" deg");
                 }
                 break;
             }
