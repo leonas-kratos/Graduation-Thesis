@@ -34,13 +34,7 @@ import torch.optim as optim
 from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 
-sys.path.append("Code")
-from exp_spag_ekf_correction import (
-    parse_setup_file, load_cycles_with_features, build_straight_training_data,
-    evaluate_trajectory_metrics, run_fusion_ekf, run_lse_tracking,
-    train_spag_regressor, N_CIR, SEED
-)
-
+SEED = 456
 torch.manual_seed(SEED)
 np.random.seed(SEED)
 
@@ -411,6 +405,10 @@ def run_kalmannet_trajectory(
 # ─────────────────────────────────────────────────────────────────────────────
 
 def main():
+    from run_ccekf_evaluation import (
+        parse_setup_file, load_cycles_with_features, build_straight_training_data,
+        run_lse_tracking, N_CIR
+    )
     SEP = "=" * 82
     print(SEP)
     print("   THỬ NGHIỆM ĐÁNH GIÁ KALMANNET (CHUẨN IEEE TSP 2022) — UWB IPS")
