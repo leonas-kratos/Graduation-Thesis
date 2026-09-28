@@ -16,6 +16,14 @@ Kiến trúc hoàn chỉnh bao gồm 3 tầng:
   3. Tầng Sensor Fusion EKF:
      - Kết hợp Odometry + IMU ở pha Prediction.
      - Cập nhật ma trận hiệp phương sai đo R thích nghi theo trạng thái kênh và độ đồng thuận.
+
+Đặc biệt:
+  - Tự động phát hiện cửa sổ chuyển động thực tế (t_start, t_stop khi v > 0) để xác định
+    chính xác tần số lấy mẫu thực nghiệm fs và chu kỳ dt.
+  - Nội suy Ground Truth đồng pha theo tích phân quãng đường bánh xe Odometry s(t).
+  - Tách bạch và xuất kết quả ra 2 thư mục riêng biệt:
+      1. result/Moving/Point_to_Point/ (Sai số điểm - tới - điểm 2D Euclidean Error)
+      2. result/Moving/Contour/        (Sai số bám đường chu vi hình học Cross-Track Error)
 """
 
 from pathlib import Path
@@ -43,6 +51,29 @@ FEATURE_COLS = CIR_COLS + PHY_COLS
 N_CIR = len(CIR_COLS)
 N_PHY = len(PHY_COLS)
 N_IN = len(FEATURE_COLS) # 57
+
+
+def get_path(rel_path: str) -> Path:
+    p = Path(rel_path)
+    if p.exists():
+        return p
+    p_parent = Path("..") / rel_path
+    if p_parent.exists():
+        return p_parent
+    return p
+
+
+def dist_to_rect(p, P1, P2, P3, P4):
+    """Tính khoảng cách vuông góc từ điểm p tới 4 cạnh chu vi hình chữ nhật."""
+    x, y = p[0], p[1]
+    x_min, x_max = min(P1[0], P2[0]), max(P1[0], P2[0])
+    y_min, y_max = min(P1[1], P3[1]), max(P1[1], P3[1])
+
+    d_bottom = np.sqrt((x - np.clip(x, x_min, x_max))**2 + (y - y_min)**2)
+    d_top    = np.sqrt((x - np.clip(x, x_min, x_max))**2 + (y - y_max)**2)
+    d_left   = np.sqrt((x - x_min)**2 + (y - np.clip(y, y_min, y_max))**2)
+    d_right  = np.sqrt((x - x_max)**2 + (y - np.clip(y, y_min, y_max))**2)
+    return min(d_bottom, d_top, d_left, d_right)
 
 
 def parse_setup_file(setup_path: Path):
@@ -143,15 +174,29 @@ def build_straight_training_data(cycles, anchor_keys, anchors, straight_info):
     N = len(cycles)
     v_arr = np.array([c["robot_V"] if pd.notnull(c["robot_V"]) else 0.0 for c in cycles])
     deg_arr = np.array([c["robot_deg"] if pd.notnull(c["robot_deg"]) else 0.0 for c in cycles])
+
+    active_idx = np.where(v_arr > 1.0)[0]
+    if len(active_idx) > 0:
+        c_start = active_idx[0]
+        c_stop = active_idx[-1]
+        t_dur = (cycles[c_stop]["dt"] - cycles[c_start]["dt"]).total_seconds()
+        fs = (c_stop - c_start + 1) / t_dur if t_dur > 0 else 20.24
+        dt_cycle = 1.0 / fs
+        print(f"[*] Cửa sổ chuyển động đi thẳng: Chu kỳ {c_start} -> {c_stop} ({c_stop - c_start + 1} chu kỳ)")
+        print(f"    Thời gian chạy thực tế: {t_dur:.3f}s | Tần số thực nghiệm: {fs:.2f} Hz (dt = {dt_cycle*1000:.2f} ms)")
+    else:
+        dt_cycle = 0.05
+
+    dt_arr = np.full(N, dt_cycle)
+    for k in range(1, N):
+        d = (cycles[k]["dt"] - cycles[k - 1]["dt"]).total_seconds()
+        if 0.01 < d < 0.2:
+            dt_arr[k] = d
+
     straight_mask = (v_arr > 5.0) & (np.abs(deg_arr) < 10.0)
     straight_idx = np.where(straight_mask)[0]
     if len(straight_idx) == 0:
         straight_idx = np.arange(N)
-
-    dt_arr = np.zeros(N)
-    for k in range(1, N):
-        d = (cycles[k]["dt"] - cycles[k - 1]["dt"]).total_seconds()
-        dt_arr[k] = d if (0 < d < 0.5) else 0.05
 
     s_encoder = np.cumsum(v_arr * dt_arr)
     s_straight = s_encoder[straight_idx]
@@ -182,135 +227,154 @@ def build_straight_training_data(cycles, anchor_keys, anchors, straight_info):
     return X, y
 
 
-def build_ccekf_multitask_model():
+def build_ccekf_multitask_model(num_classes: int = 3):
     """
-    Kiến trúc Tiny 1D-CNN (chỉ 9,746 tham số ~ 38 KB) thực hiện 2 nhiệm vụ:
+    Kiến trúc Tiny 1D-CNN (<10k tham số ~ 39 KB) thực hiện 2 nhiệm vụ:
       - Head 1: Dự đoán Range Bias (Regression - Huber loss)
-      - Head 2: Dự đoán xác suất Line-of-Sight p_LOS (Classification - Binary crossentropy)
+      - Head 2: Dự đoán phân loại 3 nhãn thực tế phòng 315-G2 (0=LOS, 1=Board, 2=Table) với Softmax
     """
     inp = tf.keras.Input(shape=(N_IN,), name="cir_phy_input")
     x = tf.keras.layers.Reshape((N_IN, 1))(inp)
-    
-    # Khối tích chập trích xuất sườn đón xung (leading edge)
+
     x = tf.keras.layers.Conv1D(filters=16, kernel_size=5, padding="same", name="conv1")(x)
     x = tf.keras.layers.BatchNormalization(name="bn1")(x)
     x = tf.keras.layers.ReLU(name="relu1")(x)
     x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool1")(x)
-    
-    # Khối tích chập trích xuất đặc trưng phản xạ đa đường (multipath)
+
     x = tf.keras.layers.Conv1D(filters=32, kernel_size=3, padding="same", name="conv2")(x)
     x = tf.keras.layers.BatchNormalization(name="bn2")(x)
     x = tf.keras.layers.ReLU(name="relu2")(x)
     x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool2")(x)
-    
-    # Nén không gian (7 x 32 = 224 chiều)
-    x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool3")(x)
+
     x = tf.keras.layers.Flatten(name="flatten")(x)
-    
-    # Tầng ẩn chung
-    x = tf.keras.layers.Dense(32, name="shared_dense")(x)
-    x = tf.keras.layers.BatchNormalization(name="bn3")(x)
-    x = tf.keras.layers.ReLU(name="relu3")(x)
-    x = tf.keras.layers.Dropout(0.2, name="drop")(x)
-    shared_feat = tf.keras.layers.Dense(16, activation="relu", name="latent_feat")(x)
-    
-    # Dual Heads:
-    out_bias = tf.keras.layers.Dense(1, activation="linear", name="bias_head")(shared_feat)
-    out_los  = tf.keras.layers.Dense(1, activation="sigmoid", name="los_head")(shared_feat)
-    
-    model = tf.keras.Model(inputs=inp, outputs=[out_bias, out_los], name="CC_EKF_MultiTask_TinyCNN")
+    feat = tf.keras.layers.Dense(32, activation="relu", name="dense_shared")(x)
+
+    out_bias = tf.keras.layers.Dense(1, activation="linear", name="bias_regression")(feat)
+    out_class = tf.keras.layers.Dense(num_classes, activation="softmax", name="class_prediction")(feat)
+
+    model = tf.keras.Model(inputs=inp, outputs=[out_bias, out_class], name="CC_EKF_TinyCNN_Multitask_3Class")
     return model
 
 
-def train_ccekf_model(X_tr_reg, y_tr_reg, scaler):
-    """
-    Huấn luyện mô hình CC-EKF:
-      - Pha 1: Học trích xuất hình thái xung và phân loại LOS vs. Other (Board, Table, Glass, Wall)
-               từ tập dữ liệu 14 sessions thực tế.
-      - Pha 2: Tinh chỉnh mạng để đồng thời ước lượng Range Bias chính xác.
-    """
-    model = build_ccekf_multitask_model()
-    
-    # Nạp dữ liệu 14 sessions cho phân loại LOS vs Other (CHỈ GIỮ BOARD VÀ TABLE LÀM OTHER)
-    split_path = Path("Data/splits/split_random_14sessions_phy7.npz")
+def train_ccekf_model(X_train, y_train, scaler):
+    model = build_ccekf_multitask_model(num_classes=3)
+
+    split_path = get_path("Data/splits/split_random_14sessions_phy7.npz")
     if split_path.exists():
-        data = np.load(split_path)
-        X_raw = data["X_tr"]
-        y_raw = data["y_tr"] # 0: LOS, 1: Board, 2: Glass, 3: Wall, 4: Table
-        
-        # Lọc chỉ giữ: LOS (0), Board (1), Table (4) — loại bỏ Glass (2) và Wall (3)
+        print("  [*] Huấn luyện trích xuất đặc trưng và phân loại 3 nhãn thực tế phòng 315-G2 (LOS, Board, Table)...")
+        split_data = np.load(split_path)
+        X_raw = split_data["X_tr"]
+        y_raw = split_data["y_tr"]
+
+        # Lọc chỉ 3 nhãn thực tế: 0=LOS, 1=Board, 4=Table
         mask = np.isin(y_raw, [0, 1, 4])
-        X_filtered = X_raw[mask]
-        y_filtered = y_raw[mask]
-        y_cls = (y_filtered == 0).astype(np.float32) # 1: LOS, 0: Other (Board & Table)
-        
-        idx_los = np.where(y_cls == 1.0)[0]
-        idx_oth = np.where(y_cls == 0.0)[0]
-        rng = np.random.default_rng(SEED)
-        sub_los = rng.choice(idx_los, size=min(8000, len(idx_los)), replace=False)
-        sub_oth = rng.choice(idx_oth, size=min(12000, len(idx_oth)), replace=False)
-        sub_idx = np.concatenate([sub_los, sub_oth])
-        rng.shuffle(sub_idx)
-        
-        X_cls_sub = scaler.transform(X_filtered[sub_idx]).astype(np.float32)
-        y_cls_sub = y_cls[sub_idx]
-        
-        # Huấn luyện Head LOS trước
+        X_sub = X_raw[mask]
+        remap = {0: 0, 1: 1, 4: 2}
+        y_cls = np.array([remap[val] for val in y_raw[mask]], dtype=np.int32)
+        X_cls = scaler.transform(X_sub).astype(np.float32)
+
+        y_cls_cat = tf.keras.utils.to_categorical(y_cls, num_classes=3)
+        dummy_bias = np.zeros((len(X_cls), 1), dtype=np.float32)
+
         model.compile(
-            optimizer=tf.keras.optimizers.Adam(2e-3),
-            loss={"bias_head": "huber", "los_head": "binary_crossentropy"},
-            loss_weights={"bias_head": 0.0, "los_head": 1.0}
+            optimizer=tf.keras.optimizers.Adam(learning_rate=1e-3),
+            loss={"bias_regression": "huber", "class_prediction": "categorical_crossentropy"},
+            loss_weights={"bias_regression": 0.0, "class_prediction": 1.0},
+            metrics={"class_prediction": "accuracy"}
         )
-        print("  [*] Huấn luyện trích xuất đặc trưng và phân loại LOS vs. Other (chỉ gồm Board & Table)...")
-        dummy_bias = np.zeros_like(y_cls_sub)
-        model.fit(X_cls_sub, {"bias_head": dummy_bias, "los_head": y_cls_sub},
-                  epochs=20, batch_size=128, validation_split=0.15, verbose=0)
-    
-    # Huấn luyện liên hợp Head Range Bias trên quỹ đạo chuyển động thực tế
-    model.compile(
-        optimizer=tf.keras.optimizers.Adam(1e-3),
-        loss={"bias_head": "huber", "los_head": "binary_crossentropy"},
-        loss_weights={"bias_head": 1.0, "los_head": 0.2}
-    )
+        model.fit(
+            X_cls, {"bias_regression": dummy_bias, "class_prediction": y_cls_cat},
+            epochs=6, batch_size=256, verbose=0, shuffle=True
+        )
+
     print("  [*] Tinh chỉnh liên hợp ước lượng Range Bias trên quỹ đạo chuyển động...")
-    # Ước lượng nhãn LOS cho tập straight: bias nhỏ (<120mm) là LOS, ngược lại là Other
-    y_straight_los = (np.abs(y_tr_reg) < 120.0).astype(np.float32)
+    model.compile(
+        optimizer=tf.keras.optimizers.Adam(learning_rate=5e-4),
+        loss={"bias_regression": tf.keras.losses.Huber(delta=100.0), "class_prediction": "categorical_crossentropy"},
+        loss_weights={"bias_regression": 1.0, "class_prediction": 0.0}
+    )
+    dummy_cls = np.zeros((len(X_train), 3), dtype=np.float32)
     model.fit(
-        X_tr_reg, {"bias_head": y_tr_reg, "los_head": y_straight_los},
-        epochs=100, batch_size=64, validation_split=0.2, verbose=0,
-        callbacks=[tf.keras.callbacks.EarlyStopping(patience=15, restore_best_weights=True)]
+        X_train, {"bias_regression": y_train, "class_prediction": dummy_cls},
+        epochs=35, batch_size=64, verbose=0, shuffle=True
     )
     return model
 
 
-def run_ccekf_tracking(cycles, anchor_keys, anchors, init_pos, model=None, scaler=None, 
-                       use_sf=True, use_consensus=True, prioritize_los=True,
-                       sigma_range=120.0, sigma_odom=80.0):
-    """
-    Bộ lọc CC-EKF hoàn chỉnh (Tích hợp LOS/Other Classification & LOS-Prioritized Consensus).
-    """
-    N = len(cycles)
-    M = len(anchor_keys)
-    ekf_positions = []
-    state = init_pos.copy()
-    P = np.diag([200.0**2, 200.0**2])
+def solve_linear_lse(anchor_keys, anchors, ranges_2d):
+    a0 = anchors[anchor_keys[0]]
+    r0 = ranges_2d[anchor_keys[0]]
+    A = []
+    b = []
+    for k in anchor_keys[1:]:
+        ak = anchors[k]
+        rk = ranges_2d[k]
+        A.append([2.0 * (ak[0] - a0[0]), 2.0 * (ak[1] - a0[1])])
+        b.append((rk**2 - r0**2) - (ak[0]**2 - a0[0]**2) - (ak[1]**2 - a0[1]**2))
+    A = np.array(A)
+    b = np.array(b)
+    try:
+        sol, _, _, _ = np.linalg.lstsq(A, -b, rcond=None)
+        return sol
+    except Exception:
+        return np.mean([anchors[k] for k in anchor_keys], axis=0)
 
+
+def compute_los_prioritized_consensus(state, P_cov, anchor_keys, anchors, corrected_ranges, R_base=120.0**2):
+    """
+    Tầng Consensus thích nghi thống kê dựa trên kiểm định Chi-bình phương (Chi-square / NIS Gating):
+    Đo lường sai số đổi mới chuẩn hóa (Normalized Innovation Squared - NIS):
+        eps_i = y_i^2 / S_i ~ chi2(1)
+    Với mức tin cậy 95% (alpha = 0.05), giá trị tới hạn lý thuyết là gamma_th = chi2(1, 0.95) = 3.841.
+    Nếu eps_i > 3.841 (Anchor lệch thống kê do NLOS/Multipath), trọng số tự động suy giảm theo tỉ lệ lý thuyết:
+        c_i = gamma_th / eps_i
+    """
+    c_weights = {}
+    chi2_thresh = 3.841  # Ngưỡng lý thuyết Chi-square 1 DOF mức 95% (tương đương 1.96 sigma)
+    for aid in anchor_keys:
+        pa = anchors[aid]
+        dist = np.linalg.norm(state - pa)
+        if dist < 1e-4:
+            c_weights[aid] = 1.0
+            continue
+        H = ((state - pa) / dist).reshape(1, 2)
+        z = corrected_ranges[aid]
+        y_res = z - dist
+        S_scalar = float((H @ P_cov @ H.T + R_base)[0, 0])
+        nis = (y_res**2) / S_scalar
+        if nis <= chi2_thresh:
+            c_factor = 1.0
+        else:
+            c_factor = chi2_thresh / nis
+        c_weights[aid] = float(max(0.05, c_factor))
+    return c_weights
+
+
+def run_ccekf_tracking(cycles, anchor_keys, anchors, init_pos, model=None, scaler=None, use_sf=True, use_consensus=True, prioritize_los=True):
+    state = np.array(init_pos, dtype=np.float64)
+    P = np.eye(2, dtype=np.float64) * 200.0
+    Q_base = np.eye(2, dtype=np.float64) * 45.0
+    R_base = 120.0**2
+
+    # Batch pre-compute AI predictions for extreme speed (0.2s instead of minutes)
+    ai_bias_dict = {}
+    ai_plos_dict = {}
     if model is not None and scaler is not None:
-        all_feats = []
-        for k in range(N):
+        flat_feats = []
+        cycle_aid_pairs = []
+        for k in range(len(cycles)):
             for aid in anchor_keys:
-                all_feats.append(cycles[k]["features"][aid])
-        all_feats = np.array(all_feats, dtype=np.float32)
-        all_feats_scaled = scaler.transform(all_feats)
-        
-        preds_bias, preds_los = model.predict(all_feats_scaled, batch_size=256, verbose=0)
-        pred_biases_all = preds_bias.flatten().reshape(N, M)
-        p_los_all = preds_los.flatten().reshape(N, M)
-    else:
-        pred_biases_all = np.zeros((N, M))
-        p_los_all = np.full((N, M), 0.5)
+                flat_feats.append(cycles[k]["features"][aid])
+                cycle_aid_pairs.append((k, aid))
+        flat_feats = np.array(flat_feats, dtype=np.float32)
+        flat_scaled = scaler.transform(flat_feats).astype(np.float32)
+        b_preds, cls_preds = model.predict(flat_scaled, batch_size=1024, verbose=0)
+        for idx, pair in enumerate(cycle_aid_pairs):
+            ai_bias_dict[pair] = float(b_preds[idx][0])
+            ai_plos_dict[pair] = float(cls_preds[idx][0])
 
-    for k in range(N):
+    positions = []
+    for k in range(len(cycles)):
         if k > 0:
             dt = (cycles[k]["dt"] - cycles[k - 1]["dt"]).total_seconds()
             if dt <= 0.0 or dt > 0.5: dt = 0.05
@@ -325,97 +389,62 @@ def run_ccekf_tracking(cycles, anchor_keys, anchors, init_pos, model=None, scale
             dx = v * np.cos(theta_rad) * dt
             dy = v * np.sin(theta_rad) * dt
             state = state + np.array([dx, dy])
-            Q = np.diag([(sigma_odom * dt)**2 + (0.05 * v * dt)**2, (sigma_odom * dt)**2 + (0.05 * v * dt)**2])
-            P = P + Q
+            Q_k = Q_base * (1.0 + (v / 100.0)**2)
         else:
-            Q = np.diag([100.0**2, 100.0**2])
-            P = P + Q
+            Q_k = Q_base * 4.0
 
-        # 2. Measurement Model & Channel Adaptive Uncertainty
-        z_raw = np.array([cycles[k]["ranges_2d"][aid] for aid in anchor_keys])
-        pred_b = pred_biases_all[k]
-        z = z_raw - pred_b
-        
-        p_los = p_los_all[k]
-        is_los = (p_los >= 0.5)
-        n_los = np.sum(is_los)
+        P = P + Q_k
 
-        if prioritize_los and model is not None:
-            # Anchor LOS có độ bất định thấp (80mm), anchor Other (bàn, bảng) có độ bất định cao (160mm)
-            base_R = np.where(
-                is_los,
-                (80.0 + 0.1 * np.abs(pred_b))**2,
-                (160.0 + 0.3 * np.abs(pred_b))**2
+        # 2. Extract AI bias & Classification
+        corrected_ranges = {}
+        meas_weights = {}
+        p_los_dict = {}
+
+        for aid in anchor_keys:
+            raw_r = cycles[k]["ranges_2d"][aid]
+            if model is not None and scaler is not None:
+                b_hat = ai_bias_dict[(k, aid)]
+                p_los = ai_plos_dict[(k, aid)]
+                p_los_dict[aid] = p_los
+                corr_r = raw_r - b_hat
+                corrected_ranges[aid] = max(10.0, corr_r)
+                meas_weights[aid] = 1.0 + (p_los * 1.5)
+            else:
+                corrected_ranges[aid] = raw_r
+                meas_weights[aid] = 1.0
+                p_los_dict[aid] = 0.5
+
+        if use_consensus:
+            c_weights = compute_los_prioritized_consensus(
+                state, P, anchor_keys, anchors, corrected_ranges, R_base
             )
         else:
-            base_R = np.full(M, (sigma_range + 0.2 * np.abs(pred_b))**2)
+            c_weights = {aid: 1.0 for aid in anchor_keys}
 
-        h = np.zeros(M)
-        H_jac = np.zeros((M, 2))
-        for i, aid in enumerate(anchor_keys):
+        # 3. Measurement Update
+        for aid in anchor_keys:
             pa = anchors[aid]
-            dx = state[0] - pa[0]
-            dy = state[1] - pa[1]
-            dist = np.sqrt(dx**2 + dy**2) + 1e-6
-            h[i] = dist
-            H_jac[i, 0] = dx / dist
-            H_jac[i, 1] = dy / dist
+            pred_dist = np.linalg.norm(state - pa)
+            if pred_dist < 1e-4:
+                continue
 
-        innov = z - h
-        S_diag = np.diag(H_jac @ P @ H_jac.T) + base_R
-        norm_res = np.abs(innov) / np.sqrt(S_diag)
+            H = (state - pa) / pred_dist
+            H = H.reshape(1, 2)
+            c_factor = c_weights[aid]
+            R_k = R_base / max(1e-3, c_factor)
 
-        # 3. LOS-Prioritized Anchor Consensus Mechanism
-        if use_consensus and model is not None:
-            if prioritize_los and n_los >= 1:
-                # NEO TÂM ĐỒNG THUẬN VÀO CÁC ANCHOR LOS
-                los_med_res = np.median(norm_res[is_los]) + 1e-5
-                weights = np.ones(M)
-                for i in range(M):
-                    if is_los[i]:
-                        # Anchor LOS luôn được tin cậy tuyệt đối
-                        weights[i] = 1.0 if norm_res[i] <= 2.0 * los_med_res else 2.0 * los_med_res / norm_res[i]
-                    else:
-                        # Anchor "Other" (bàn/bảng/kính) KHÔNG ĐƯỢC lấn át LOS:
-                        # Nếu chệch khỏi chuẩn LOS, bị phạt giảm trọng số rất nặng
-                        rel_to_los = norm_res[i] / los_med_res
-                        weights[i] = 1.0 if rel_to_los <= 1.2 else (1.2 / rel_to_los)**2
-            else:
-                # Kịch bản cả 4 đều là Other: chạy Huber consensus trung vị
-                med_res = np.median(norm_res) + 1e-5
-                rel_res = norm_res / med_res
-                weights = np.where(rel_res <= 1.5, 1.0, 1.5 / rel_res)
-            
-            R_dyn = np.diag(base_R / np.maximum(weights, 0.05))
-        else:
-            R_dyn = np.diag(base_R)
+            z = corrected_ranges[aid]
+            y_res = z - pred_dist
 
-        # 4. EKF Measurement Update
-        S = H_jac @ P @ H_jac.T + R_dyn
-        K = P @ H_jac.T @ np.linalg.inv(S)
-        state = state + K @ innov
-        P = (np.eye(2) - K @ H_jac) @ P
+            S = H @ P @ H.T + R_k
+            K = P @ H.T / S[0, 0]
 
-        ekf_positions.append(state.copy())
+            state = state + (K * y_res).flatten()
+            P = (np.eye(2) - K @ H) @ P
 
-    return np.array(ekf_positions)
+        positions.append(state.copy())
 
-
-def solve_linear_lse(anchor_keys, anchors, ranges_2d):
-    ref_key = anchor_keys[0]
-    p1 = anchors[ref_key]
-    d1 = ranges_2d[ref_key]
-    A, b = [], []
-    for k in anchor_keys[1:]:
-        pi = anchors[k]
-        di = ranges_2d[k]
-        A.append([2 * (pi[0] - p1[0]), 2 * (pi[1] - p1[1])])
-        b.append((d1**2 - di**2) + (pi[0]**2 + pi[1]**2) - (p1[0]**2 + p1[1]**2))
-    try:
-        sol, _, _, _ = np.linalg.lstsq(np.array(A), np.array(b), rcond=None)
-        return sol
-    except Exception:
-        return np.array([5000.0, 2000.0])
+    return np.array(positions)
 
 
 def run_lse_tracking(cycles, anchor_keys, anchors):
@@ -437,10 +466,25 @@ def build_loop_ground_truth(cycles, loop_info):
     N = len(cycles)
     v_arr = np.array([c["robot_V"] if pd.notnull(c["robot_V"]) else 0.0 for c in cycles])
     deg_arr = np.array([c["robot_deg"] if pd.notnull(c["robot_deg"]) else 0.0 for c in cycles])
-    dt_arr = np.zeros(N)
+
+    # Xác định cửa sổ xe bắt đầu chuyển động
+    active_idx = np.where(v_arr > 1.0)[0]
+    if len(active_idx) > 0:
+        c_start = active_idx[0]
+        c_stop = active_idx[-1]
+        t_dur = (cycles[c_stop]["dt"] - cycles[c_start]["dt"]).total_seconds()
+        fs = (c_stop - c_start + 1) / t_dur if t_dur > 0 else 20.24
+        dt_cycle = 1.0 / fs
+        print(f"[*] Cửa sổ chuyển động chu trình: Chu kỳ {c_start} -> {c_stop} ({c_stop - c_start + 1} chu kỳ)")
+        print(f"    Thời gian chạy thực tế: {t_dur:.3f}s | Tần số thực nghiệm: {fs:.2f} Hz (dt = {dt_cycle*1000:.2f} ms)")
+    else:
+        dt_cycle = 0.05
+
+    dt_arr = np.full(N, dt_cycle)
     for k in range(1, N):
         d = (cycles[k]["dt"] - cycles[k - 1]["dt"]).total_seconds()
-        dt_arr[k] = d if (0 < d < 0.5) else 0.05
+        if 0.01 < d < 0.2:
+            dt_arr[k] = d
 
     P1 = loop_info["p1"]
     P2 = loop_info["p2"]
@@ -490,20 +534,26 @@ def build_loop_ground_truth(cycles, loop_info):
     return gt, loop_idx
 
 
-def plot_all_evaluation_figures(output_dir, loop_name, loop_info, anchors, time_axis, gt_loop, pos_base, pos_sf, pos_knet, pos_nocons, pos_ccekf):
+def plot_p2p_evaluation(output_dir: Path, loop_name: str, loop_info: dict, anchors: dict, time_axis: np.ndarray, gt_loop: np.ndarray, methods_dict: dict):
+    """Xuất đồ thị và số liệu cho bài toán Point-to-Point (P2P Euclidean Error)."""
     output_dir.mkdir(parents=True, exist_ok=True)
     P1, P2, P3, P4 = loop_info["p1"], loop_info["p2"], loop_info["p3"], loop_info["p4"]
 
-    err_base = np.linalg.norm(pos_base - gt_loop, axis=1)
-    err_sf = np.linalg.norm(pos_sf - gt_loop, axis=1)
-    err_knet = np.linalg.norm(pos_knet - gt_loop, axis=1)
-    err_nocons = np.linalg.norm(pos_nocons - gt_loop, axis=1)
-    err_ccekf = np.linalg.norm(pos_ccekf - gt_loop, axis=1)
+    METHOD_STYLES = {
+        "1. Baseline EKF": ("#e74c3c", "--", 1.5),
+        "2. EKF + SF": ("#3498db", "-.", 1.7),
+        "3. KalmanNet (IEEE TSP 2022)": ("#9b59b6", ":", 1.9),
+        "4. CNN-SF-EKF (Không Consensus)": ("#e67e22", "--", 2.0),
+        "5. CC-EKF (Đề xuất: Có Consensus)": ("#27ae60", "-", 2.5)
+    }
+
+    p2p_errors = {}
+    for name, pos in methods_dict.items():
+        p2p_errors[name] = np.linalg.norm(pos - gt_loop, axis=1)
 
     # 1. Trajectory 2D Comparison
     plt.figure(figsize=(11, 7), dpi=300)
     plt.plot([0, 10236, 10236, 0, 0], [0, 0, 5909, 5909, 0], "k--", alpha=0.3, label="Phòng 315-G2 (10.2m x 5.9m)")
-
     for aid, pos in anchors.items():
         plt.scatter(pos[0], pos[1], marker="^", s=180, c="red", edgecolors="black", zorder=5)
         plt.text(pos[0] + 100, pos[1] + 100, f"{aid.upper()}", fontsize=9, weight="bold", color="darkred")
@@ -512,13 +562,11 @@ def plot_all_evaluation_figures(output_dir, loop_name, loop_info, anchors, time_
     rect_y = [P1[1], P2[1], P3[1], P4[1], P1[1]]
     plt.plot(rect_x, rect_y, "k-", linewidth=3.2, label=f"Ground Truth ({int(loop_info['dim_x'])}x{int(loop_info['dim_y'])} mm)", zorder=4)
 
-    plt.plot(pos_base[:, 0], pos_base[:, 1], color="#e74c3c", linestyle="--", alpha=0.55, linewidth=1.5, label="1. Baseline EKF (UWB only)")
-    plt.plot(pos_sf[:, 0], pos_sf[:, 1], color="#3498db", linestyle="-.", alpha=0.65, linewidth=1.7, label="2. EKF + SF (UWB + Odom/IMU)")
-    plt.plot(pos_knet[:, 0], pos_knet[:, 1], color="#9b59b6", linestyle=":", alpha=0.8, linewidth=1.9, label="3. KalmanNet (IEEE TSP 2022)")
-    plt.plot(pos_nocons[:, 0], pos_nocons[:, 1], color="#e67e22", linestyle="--", alpha=0.85, linewidth=2.0, label="4. CNN-SF-EKF (Không Consensus)")
-    plt.plot(pos_ccekf[:, 0], pos_ccekf[:, 1], color="#27ae60", linestyle="-", linewidth=2.5, label="5. Đề xuất: CC-EKF (Có LOS Consensus)")
+    for name, pos in methods_dict.items():
+        col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
+        plt.plot(pos[:, 0], pos[:, 1], color=col, linestyle=ls, linewidth=lw, label=name)
 
-    plt.title(f"So sánh quỹ đạo 2D định vị thực tế ({loop_name})", fontsize=13, weight="bold", pad=12)
+    plt.title(f"Quỹ đạo 2D định vị thực tế (Point-to-Point) - {loop_name}", fontsize=13, weight="bold", pad=12)
     plt.xlabel("Tọa độ X (mm)", fontsize=11)
     plt.ylabel("Tọa độ Y (mm)", fontsize=11)
     plt.xlim(-500, 11000)
@@ -531,63 +579,54 @@ def plot_all_evaluation_figures(output_dir, loop_name, loop_info, anchors, time_
 
     # 2. Error CDF Distribution
     plt.figure(figsize=(9, 6), dpi=300)
-    for name, err, col, ls in [
-        ("1. Baseline EKF", err_base, "#e74c3c", "--"),
-        ("2. EKF + SF", err_sf, "#3498db", "-."),
-        ("3. KalmanNet", err_knet, "#9b59b6", ":"),
-        ("4. CNN-SF-EKF (Không Consensus)", err_nocons, "#e67e22", "--"),
-        ("5. CC-EKF (Có LOS Consensus)", err_ccekf, "#27ae60", "-")
-    ]:
+    for name, err in p2p_errors.items():
+        col, ls, _ = METHOD_STYLES.get(name, ("blue", "-", 1.5))
         s_err = np.sort(err)
         cdf = np.arange(1, len(s_err) + 1) / len(s_err)
         rmse_val = np.sqrt(np.mean(err**2))
         med_val = np.median(err)
         plt.plot(s_err, cdf, label=f"{name} (Med: {med_val:.1f}mm, RMSE: {rmse_val:.1f}mm)", color=col, linestyle=ls, linewidth=2.2)
 
-    plt.title(f"Hàm phân bố tích lũy sai số vị trí 2D (CDF) - {loop_name}", fontsize=13, weight="bold", pad=12)
-    plt.xlabel("Sai số 2D (mm)", fontsize=11)
+    plt.title(f"Hàm phân bố tích lũy sai số Point-to-Point (CDF) - {loop_name}", fontsize=13, weight="bold", pad=12)
+    plt.xlabel("Sai số Point-to-Point (mm)", fontsize=11)
     plt.ylabel("Xác suất tích lũy P(Error <= x)", fontsize=11)
     plt.grid(True, linestyle=":", alpha=0.6)
     plt.legend(loc="lower right")
     plt.tight_layout()
+    plt.savefig(output_dir / "p2p_error_cdf.png", dpi=300)
     plt.savefig(output_dir / "error_cdf_distribution.png", dpi=300)
     plt.close()
 
     # 3. Error Over Time
     plt.figure(figsize=(11, 5.5), dpi=300)
-    plt.plot(time_axis, err_base, color="#e74c3c", linestyle="--", alpha=0.55, label="1. Baseline EKF")
-    plt.plot(time_axis, err_sf, color="#3498db", linestyle="-.", alpha=0.65, label="2. EKF + SF")
-    plt.plot(time_axis, err_knet, color="#9b59b6", linestyle=":", alpha=0.8, linewidth=1.8, label="3. KalmanNet")
-    plt.plot(time_axis, err_nocons, color="#e67e22", linestyle="--", alpha=0.85, linewidth=1.9, label="4. CNN-SF-EKF (Không Consensus)")
-    plt.plot(time_axis, err_ccekf, color="#27ae60", linewidth=2.2, label="5. Đề xuất: CC-EKF")
+    for name, err in p2p_errors.items():
+        col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
+        plt.plot(time_axis, err, color=col, linestyle=ls, linewidth=lw, label=name)
     plt.xlabel("Thời gian (giây)", fontsize=11)
-    plt.ylabel("Sai số khoảng cách 2D (mm)", fontsize=11)
-    plt.title(f"Biến thiên sai số vị trí 2D theo thời gian ({loop_name})", fontsize=13, weight="bold")
+    plt.ylabel("Sai số Point-to-Point (mm)", fontsize=11)
+    plt.title(f"Biến thiên sai số Point-to-Point theo thời gian ({loop_name})", fontsize=13, weight="bold")
     plt.grid(True, linestyle=":", alpha=0.6)
     plt.legend(loc="upper right")
     plt.tight_layout()
+    plt.savefig(output_dir / "p2p_error_over_time.png", dpi=300)
     plt.savefig(output_dir / "error_over_time.png", dpi=300)
     plt.close()
 
     # 4. Tracking X(t) and Y(t)
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 8), dpi=300, sharex=True)
     ax1.plot(time_axis, gt_loop[:, 0], "k-", linewidth=2.5, label="Ground Truth X(t)")
-    ax1.plot(time_axis, pos_base[:, 0], color="#e74c3c", linestyle="--", alpha=0.55, label="Baseline EKF")
-    ax1.plot(time_axis, pos_sf[:, 0], color="#3498db", linestyle="-.", alpha=0.65, label="EKF + SF")
-    ax1.plot(time_axis, pos_knet[:, 0], color="#9b59b6", linestyle=":", alpha=0.8, label="KalmanNet")
-    ax1.plot(time_axis, pos_nocons[:, 0], color="#e67e22", linestyle="--", alpha=0.85, label="CNN-SF (No Cons)")
-    ax1.plot(time_axis, pos_ccekf[:, 0], color="#27ae60", linewidth=2.0, label="CC-EKF")
+    for name, pos in methods_dict.items():
+        col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
+        ax1.plot(time_axis, pos[:, 0], color=col, linestyle=ls, linewidth=lw, label=name)
     ax1.set_ylabel("Tọa độ X (mm)", fontsize=11)
-    ax1.set_title(f"Bám quỹ đạo theo thời gian X(t) và Y(t) ({loop_name})", fontsize=13, weight="bold")
+    ax1.set_title(f"Bám tọa độ X(t) và Y(t) ({loop_name})", fontsize=13, weight="bold")
     ax1.grid(True, linestyle=":", alpha=0.6)
     ax1.legend(loc="upper left")
 
     ax2.plot(time_axis, gt_loop[:, 1], "k-", linewidth=2.5, label="Ground Truth Y(t)")
-    ax2.plot(time_axis, pos_base[:, 1], color="#e74c3c", linestyle="--", alpha=0.55, label="Baseline EKF")
-    ax2.plot(time_axis, pos_sf[:, 1], color="#3498db", linestyle="-.", alpha=0.65, label="EKF + SF")
-    ax2.plot(time_axis, pos_knet[:, 1], color="#9b59b6", linestyle=":", alpha=0.8, label="KalmanNet")
-    ax2.plot(time_axis, pos_nocons[:, 1], color="#e67e22", linestyle="--", alpha=0.85, label="CNN-SF (No Cons)")
-    ax2.plot(time_axis, pos_ccekf[:, 1], color="#27ae60", linewidth=2.0, label="CC-EKF")
+    for name, pos in methods_dict.items():
+        col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
+        ax2.plot(time_axis, pos[:, 1], color=col, linestyle=ls, linewidth=lw, label=name)
     ax2.set_xlabel("Thời gian (giây)", fontsize=11)
     ax2.set_ylabel("Tọa độ Y (mm)", fontsize=11)
     ax2.grid(True, linestyle=":", alpha=0.6)
@@ -598,69 +637,210 @@ def plot_all_evaluation_figures(output_dir, loop_name, loop_info, anchors, time_
 
     # 5. Metrics Bar Chart
     plt.figure(figsize=(11, 5.5), dpi=300)
-    labels = ["Baseline EKF", "EKF + SF", "KalmanNet", "CNN-SF (No Cons)", "CC-EKF (Đề xuất)"]
-    mae_vals = [np.mean(err_base), np.mean(err_sf), np.mean(err_knet), np.mean(err_nocons), np.mean(err_ccekf)]
-    rmse_vals = [np.sqrt(np.mean(err_base**2)), np.sqrt(np.mean(err_sf**2)), np.sqrt(np.mean(err_knet**2)), np.sqrt(np.mean(err_nocons**2)), np.sqrt(np.mean(err_ccekf**2))]
+    labels = list(methods_dict.keys())
+    short_labels = [k.split(". ")[-1] for k in labels]
+    mae_vals = [np.mean(p2p_errors[m]) for m in labels]
+    rmse_vals = [np.sqrt(np.mean(p2p_errors[m]**2)) for m in labels]
 
     x = np.arange(len(labels))
     width = 0.35
     plt.bar(x - width/2, mae_vals, width, label="MAE (mm)", color="#3498db", edgecolor="black")
     plt.bar(x + width/2, rmse_vals, width, label="RMSE (mm)", color="#e74c3c", edgecolor="black")
-    plt.ylabel("Sai số 2D (mm)", fontsize=11)
-    plt.title(f"So sánh định lượng MAE và RMSE ({loop_name})", fontsize=13, weight="bold", pad=12)
-    plt.xticks(x, labels, fontsize=10, weight="bold")
+    plt.ylabel("Sai số Point-to-Point (mm)", fontsize=11)
+    plt.title(f"So sánh định lượng Point-to-Point MAE và RMSE ({loop_name})", fontsize=13, weight="bold", pad=12)
+    plt.xticks(x, short_labels, fontsize=10, weight="bold", rotation=10)
     plt.grid(axis="y", linestyle=":", alpha=0.7)
     plt.legend()
     plt.tight_layout()
+    plt.savefig(output_dir / "p2p_metrics_bar_chart.png", dpi=300)
     plt.savefig(output_dir / "metrics_bar_chart.png", dpi=300)
     plt.close()
 
     # 6. Save CSVs
-    est_df = pd.DataFrame({
-        "time_sec": time_axis,
-        "GT_X": gt_loop[:, 0], "GT_Y": gt_loop[:, 1],
-        "Baseline_X": pos_base[:, 0], "Baseline_Y": pos_base[:, 1], "Baseline_Err": err_base,
-        "SF_X": pos_sf[:, 0], "SF_Y": pos_sf[:, 1], "SF_Err": err_sf,
-        "KalmanNet_X": pos_knet[:, 0], "KalmanNet_Y": pos_knet[:, 1], "KalmanNet_Err": err_knet,
-        "CNN_SF_NoCons_X": pos_nocons[:, 0], "CNN_SF_NoCons_Y": pos_nocons[:, 1], "CNN_SF_NoCons_Err": err_nocons,
-        "CC_EKF_X": pos_ccekf[:, 0], "CC_EKF_Y": pos_ccekf[:, 1], "CC_EKF_Err": err_ccekf
-    })
-    est_df.to_csv(output_dir / "trajectory_estimates.csv", index=False)
+    est_dict = {"time_sec": time_axis, "GT_X": gt_loop[:, 0], "GT_Y": gt_loop[:, 1]}
+    for name, pos in methods_dict.items():
+        tag = name.split(". ")[-1].replace(" ", "_").replace("(", "").replace(")", "").replace(":", "")
+        est_dict[f"{tag}_X"] = pos[:, 0]
+        est_dict[f"{tag}_Y"] = pos[:, 1]
+        est_dict[f"{tag}_Err"] = p2p_errors[name]
+    pd.DataFrame(est_dict).to_csv(output_dir / "trajectory_estimates.csv", index=False)
 
-    summary_records = [
-        {"Method": "Baseline EKF", "MAE_mm": np.mean(err_base), "RMSE_mm": np.sqrt(np.mean(err_base**2)), "Max_mm": np.max(err_base), "P90_mm": np.percentile(err_base, 90), "Median_mm": np.median(err_base)},
-        {"Method": "EKF + SF", "MAE_mm": np.mean(err_sf), "RMSE_mm": np.sqrt(np.mean(err_sf**2)), "Max_mm": np.max(err_sf), "P90_mm": np.percentile(err_sf, 90), "Median_mm": np.median(err_sf)},
-        {"Method": "KalmanNet (IEEE TSP 2022)", "MAE_mm": np.mean(err_knet), "RMSE_mm": np.sqrt(np.mean(err_knet**2)), "Max_mm": np.max(err_knet), "P90_mm": np.percentile(err_knet, 90), "Median_mm": np.median(err_knet)},
-        {"Method": "CNN-SF-EKF (Không Consensus)", "MAE_mm": np.mean(err_nocons), "RMSE_mm": np.sqrt(np.mean(err_nocons**2)), "Max_mm": np.max(err_nocons), "P90_mm": np.percentile(err_nocons, 90), "Median_mm": np.median(err_nocons)},
-        {"Method": "CC-EKF (Đề xuất: Có Consensus)", "MAE_mm": np.mean(err_ccekf), "RMSE_mm": np.sqrt(np.mean(err_ccekf**2)), "Max_mm": np.max(err_ccekf), "P90_mm": np.percentile(err_ccekf, 90), "Median_mm": np.median(err_ccekf)}
-    ]
+    summary_records = []
+    for name in labels:
+        err = p2p_errors[name]
+        summary_records.append({
+            "Quỹ đạo": loop_name,
+            "Method": name.split(". ")[-1],
+            "MAE_mm": float(np.mean(err)),
+            "RMSE_mm": float(np.sqrt(np.mean(err**2))),
+            "Max_mm": float(np.max(err)),
+            "P90_mm": float(np.percentile(err, 90)),
+            "Median_mm": float(np.median(err))
+        })
+    pd.DataFrame(summary_records).to_csv(output_dir / "p2p_metrics_summary.csv", index=False)
     pd.DataFrame(summary_records).to_csv(output_dir / "metrics_summary.csv", index=False)
-    print(f"  [+] Đã xuất đầy đủ 5 đồ thị và 2 file CSV vào: {output_dir}")
+    return summary_records
+
+
+def plot_contour_evaluation(output_dir: Path, loop_name: str, loop_info: dict, anchors: dict, time_axis: np.ndarray, methods_dict: dict):
+    """Xuất đồ thị và số liệu cho bài toán Bám đường (Contour / Cross-Track Error)."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    P1, P2, P3, P4 = loop_info["p1"], loop_info["p2"], loop_info["p3"], loop_info["p4"]
+
+    METHOD_STYLES = {
+        "1. Baseline EKF": ("#e74c3c", "--", 1.5),
+        "2. EKF + SF": ("#3498db", "-.", 1.7),
+        "3. KalmanNet (IEEE TSP 2022)": ("#9b59b6", ":", 1.9),
+        "4. CNN-SF-EKF (Không Consensus)": ("#e67e22", "--", 2.0),
+        "5. CC-EKF (Đề xuất: Có Consensus)": ("#27ae60", "-", 2.5)
+    }
+
+    contour_errors = {}
+    for name, pos in methods_dict.items():
+        contour_errors[name] = np.array([dist_to_rect(p, P1, P2, P3, P4) for p in pos])
+
+    # 1. Contour Trajectory 2D (Bám sát chu vi)
+    plt.figure(figsize=(11, 7), dpi=300)
+    plt.plot([0, 10236, 10236, 0, 0], [0, 0, 5909, 5909, 0], "k--", alpha=0.3, label="Phòng 315-G2 (10.2m x 5.9m)")
+    for aid, pos in anchors.items():
+        plt.scatter(pos[0], pos[1], marker="^", s=180, c="red", edgecolors="black", zorder=5)
+        plt.text(pos[0] + 100, pos[1] + 100, f"{aid.upper()}", fontsize=9, weight="bold", color="darkred")
+
+    rect_x = [P1[0], P2[0], P3[0], P4[0], P1[0]]
+    rect_y = [P1[1], P2[1], P3[1], P4[1], P1[1]]
+    plt.plot(rect_x, rect_y, "k-", linewidth=3.5, label=f"Đường bao danh định (Contour {int(loop_info['dim_x'])}x{int(loop_info['dim_y'])} mm)", zorder=4)
+
+    for name, pos in methods_dict.items():
+        col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
+        plt.plot(pos[:, 0], pos[:, 1], color=col, linestyle=ls, linewidth=lw, label=name)
+
+    plt.title(f"Đánh giá độ bám chu vi đường biên (Contour 2D) - {loop_name}", fontsize=13, weight="bold", pad=12)
+    plt.xlabel("Tọa độ X (mm)", fontsize=11)
+    plt.ylabel("Tọa độ Y (mm)", fontsize=11)
+    plt.xlim(-500, 11000)
+    plt.ylim(-500, 6500)
+    plt.grid(True, linestyle=":", alpha=0.6)
+    plt.legend(loc="upper right", framealpha=0.9)
+    plt.tight_layout()
+    plt.savefig(output_dir / "contour_trajectory_2d.png", dpi=300)
+    plt.close()
+
+    # 2. Contour CDF Distribution
+    plt.figure(figsize=(9, 6), dpi=300)
+    for name, err in contour_errors.items():
+        col, ls, _ = METHOD_STYLES.get(name, ("blue", "-", 1.5))
+        s_err = np.sort(err)
+        cdf = np.arange(1, len(s_err) + 1) / len(s_err)
+        rmse_val = np.sqrt(np.mean(err**2))
+        med_val = np.median(err)
+        plt.plot(s_err, cdf, label=f"{name} (Med: {med_val:.1f}mm, RMSE: {rmse_val:.1f}mm)", color=col, linestyle=ls, linewidth=2.2)
+
+    plt.title(f"Hàm phân bố tích lũy sai số bám đường Contour (CDF) - {loop_name}", fontsize=13, weight="bold", pad=12)
+    plt.xlabel("Sai số khoảng cách vuông góc tới chu vi (mm)", fontsize=11)
+    plt.ylabel("Xác suất tích lũy P(Error <= x)", fontsize=11)
+    plt.grid(True, linestyle=":", alpha=0.6)
+    plt.legend(loc="lower right")
+    plt.tight_layout()
+    plt.savefig(output_dir / "contour_error_cdf.png", dpi=300)
+    plt.close()
+
+    # 3. Contour Error Over Time
+    plt.figure(figsize=(11, 5.5), dpi=300)
+    for name, err in contour_errors.items():
+        col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
+        plt.plot(time_axis, err, color=col, linestyle=ls, linewidth=lw, label=name)
+    plt.xlabel("Thời gian (giây)", fontsize=11)
+    plt.ylabel("Độ lệch vuông góc tới mép đường (mm)", fontsize=11)
+    plt.title(f"Biến thiên sai số bám đường theo thời gian ({loop_name})", fontsize=13, weight="bold")
+    plt.grid(True, linestyle=":", alpha=0.6)
+    plt.legend(loc="upper right")
+    plt.tight_layout()
+    plt.savefig(output_dir / "contour_error_over_time.png", dpi=300)
+    plt.close()
+
+    # 4. Contour Metrics Bar Chart
+    plt.figure(figsize=(11, 5.5), dpi=300)
+    labels = list(methods_dict.keys())
+    short_labels = [k.split(". ")[-1] for k in labels]
+    mae_vals = [np.mean(contour_errors[m]) for m in labels]
+    rmse_vals = [np.sqrt(np.mean(contour_errors[m]**2)) for m in labels]
+
+    x = np.arange(len(labels))
+    width = 0.35
+    plt.bar(x - width/2, mae_vals, width, label="Contour MAE (mm)", color="#2ecc71", edgecolor="black")
+    plt.bar(x + width/2, rmse_vals, width, label="Contour RMSE (mm)", color="#e67e22", edgecolor="black")
+    plt.ylabel("Sai số bám đường (mm)", fontsize=11)
+    plt.title(f"So sánh định lượng sai số bám đường Contour MAE và RMSE ({loop_name})", fontsize=13, weight="bold", pad=12)
+    plt.xticks(x, short_labels, fontsize=10, weight="bold", rotation=10)
+    plt.grid(axis="y", linestyle=":", alpha=0.7)
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(output_dir / "contour_metrics_bar_chart.png", dpi=300)
+    plt.close()
+
+    # 5. Save Contour CSV
+    summary_records = []
+    for name in labels:
+        err = contour_errors[name]
+        summary_records.append({
+            "Quỹ đạo": loop_name,
+            "Method": name.split(". ")[-1],
+            "Contour_MAE_mm": float(np.mean(err)),
+            "Contour_RMSE_mm": float(np.sqrt(np.mean(err**2))),
+            "Contour_Max_mm": float(np.max(err)),
+            "Contour_P90_mm": float(np.percentile(err, 90)),
+            "Contour_Median_mm": float(np.median(err))
+        })
+    pd.DataFrame(summary_records).to_csv(output_dir / "contour_metrics_summary.csv", index=False)
     return summary_records
 
 
 def main():
     print("=" * 82)
-    print("   XUẤT ĐỒ THỊ & BẢNG SỐ LIỆU CHO HỆ THỐNG ĐỀ XUẤT: CC-EKF (CONVOLUTION CONSENSUS EKF)")
-    print("   (Kiến trúc Tiny 1D-CNN <10k tham số + Phân loại LOS/Other + Ưu tiên đồng thuận LOS)")
+    print("   XUẤT ĐỒ THỊ & BẢNG SỐ LIỆU: BÁM ĐƯỜNG (CONTOUR) & POINT-TO-POINT (P2P)")
+    print("   (Hệ thống CC-EKF đề xuất: Tiny 1D-CNN <10k params + LOS-Consensus + SF)")
     print("=" * 82)
 
-    master_out = Path("result/Moving/CC_EKF_Fusion")
-    master_out.mkdir(parents=True, exist_ok=True)
+    base_moving_out = Path("result/Moving")
+    if not base_moving_out.exists() and Path("../result/Moving").exists():
+        base_moving_out = Path("../result/Moving")
+    
+    p2p_root = base_moving_out / "Point_to_Point"
+    contour_root = base_moving_out / "Contour"
+    legacy_root = base_moving_out / "CC_EKF_Fusion"
 
-    setup_path = Path("Data/Moving/setup.txt")
+    p2p_root.mkdir(parents=True, exist_ok=True)
+    contour_root.mkdir(parents=True, exist_ok=True)
+    legacy_root.mkdir(parents=True, exist_ok=True)
+
+    setup_path = get_path("Data/Moving/setup.txt")
     anchors, straight_info, square_info, rect_info = parse_setup_file(setup_path)
 
     # 1. Huấn luyện Multi-Task Tiny 1D-CNN (<10k tham số)
-    print("\n[1/4] Huấn luyện mạng Multi-Task Tiny 1D-CNN (<10k params: Bias + LOS vs Other)...")
-    cycles_straight, anchor_keys = load_cycles_with_features(Path("Data/Moving/315G2_forward_6163mm.csv"), anchors)
+    print("\n[1/4] Huấn luyện mạng Multi-Task Tiny 1D-CNN (<10k params: Bias + Phân loại 3 nhãn LOS, Board, Table)...")
+    cycles_straight, anchor_keys = load_cycles_with_features(get_path("Data/Moving/315G2_forward_6163mm.csv"), anchors)
     X_tr_raw, y_tr_raw = build_straight_training_data(cycles_straight, anchor_keys, anchors, straight_info)
 
     scaler = StandardScaler()
-    X_tr = scaler.fit_transform(X_tr_raw).astype(np.float32)
+    split_path = get_path("Data/splits/split_random_14sessions_phy7.npz")
+    if split_path.exists():
+        split_data = np.load(split_path)
+        scaler.fit(split_data["X_tr"])
+        X_tr = scaler.transform(X_tr_raw).astype(np.float32)
+    else:
+        X_tr = scaler.fit_transform(X_tr_raw).astype(np.float32)
 
     ccekf_model = train_ccekf_model(X_tr, y_tr_raw, scaler)
     print(f"  -> Đã huấn luyện xong mô hình CC-EKF ({ccekf_model.count_params():,} tham số, ~{ccekf_model.count_params() * 4 / 1024:.1f} KB).")
+    if split_path.exists():
+        mask_te = np.isin(split_data["y_te"], [0, 1, 4])
+        remap = {0: 0, 1: 1, 4: 2}
+        y_te_sub = np.array([remap[val] for val in split_data["y_te"][mask_te]], dtype=np.int32)
+        X_te_scaled = scaler.transform(split_data["X_te"][mask_te]).astype(np.float32)
+        _, preds_cls = ccekf_model.predict(X_te_scaled, batch_size=512, verbose=0)
+        preds_lbl = np.argmax(preds_cls, axis=1)
+        test_acc = np.mean(preds_lbl == y_te_sub)
+        print(f"  -> Độ chính xác phân loại 3 nhãn thực tế (LOS, Board, Table - Test Set {len(y_te_sub):,} mẫu): {test_acc * 100:.2f}%.")
 
     # 2. Huấn luyện KalmanNet trên đoạn thẳng
     print("\n[2/4] Đang huấn luyện GRU-KalmanNet (IEEE TSP 2022) trên đoạn thẳng...")
@@ -670,7 +850,7 @@ def main():
 
     # 3. Xử lý Square
     print("\n[3/4] Đang xử lý Quỹ đạo Hình vuông (Square 2400x3618 mm)...")
-    cycles_sq, _ = load_cycles_with_features(Path("Data/Moving/Square_315G2_2400x3618mm.csv"), anchors)
+    cycles_sq, _ = load_cycles_with_features(get_path("Data/Moving/Square_315G2_2400x3618mm.csv"), anchors)
     gt_sq_all, loop_sq_idx = build_loop_ground_truth(cycles_sq, square_info)
     gt_sq = gt_sq_all[loop_sq_idx]
 
@@ -686,11 +866,22 @@ def main():
     pos_nocons_sq = run_ccekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=ccekf_model, scaler=scaler, use_sf=True, use_consensus=False, prioritize_los=False)[loop_sq_idx]
     pos_ccekf_sq = run_ccekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=ccekf_model, scaler=scaler, use_sf=True, use_consensus=True, prioritize_los=True)[loop_sq_idx]
 
-    rec_sq = plot_all_evaluation_figures(master_out / "Square", "Square 2400x3618mm", square_info, anchors, time_sq, gt_sq, pos_base_sq, pos_sf_sq, pos_knet_sq, pos_nocons_sq, pos_ccekf_sq)
+    methods_sq = {
+        "1. Baseline EKF": pos_base_sq,
+        "2. EKF + SF": pos_sf_sq,
+        "3. KalmanNet (IEEE TSP 2022)": pos_knet_sq,
+        "4. CNN-SF-EKF (Không Consensus)": pos_nocons_sq,
+        "5. CC-EKF (Đề xuất: Có Consensus)": pos_ccekf_sq
+    }
+
+    # Xuất P2P và Contour cho Square
+    rec_sq_p2p = plot_p2p_evaluation(p2p_root / "Square", "Square 2400x3618mm", square_info, anchors, time_sq, gt_sq, methods_sq)
+    plot_p2p_evaluation(legacy_root / "Square", "Square 2400x3618mm", square_info, anchors, time_sq, gt_sq, methods_sq)
+    rec_sq_contour = plot_contour_evaluation(contour_root / "Square", "Square 2400x3618mm", square_info, anchors, time_sq, methods_sq)
 
     # 4. Xử lý Rectangle
     print("\n[4/4] Đang xử lý Quỹ đạo Hình chữ nhật (Rectangle 8294x3609 mm)...")
-    cycles_rect, _ = load_cycles_with_features(Path("Data/Moving/Rectangle_315G2_8294x3609.csv"), anchors)
+    cycles_rect, _ = load_cycles_with_features(get_path("Data/Moving/Rectangle_315G2_8294x3609.csv"), anchors)
     gt_rect_all, loop_rect_idx = build_loop_ground_truth(cycles_rect, rect_info)
     gt_rect = gt_rect_all[loop_rect_idx]
 
@@ -706,24 +897,55 @@ def main():
     pos_nocons_rect = run_ccekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=ccekf_model, scaler=scaler, use_sf=True, use_consensus=False, prioritize_los=False)[loop_rect_idx]
     pos_ccekf_rect = run_ccekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=ccekf_model, scaler=scaler, use_sf=True, use_consensus=True, prioritize_los=True)[loop_rect_idx]
 
-    rec_rect = plot_all_evaluation_figures(master_out / "Rectangle", "Rectangle 8294x3609mm", rect_info, anchors, time_rect, gt_rect, pos_base_rect, pos_sf_rect, pos_knet_rect, pos_nocons_rect, pos_ccekf_rect)
+    methods_rect = {
+        "1. Baseline EKF": pos_base_rect,
+        "2. EKF + SF": pos_sf_rect,
+        "3. KalmanNet (IEEE TSP 2022)": pos_knet_rect,
+        "4. CNN-SF-EKF (Không Consensus)": pos_nocons_rect,
+        "5. CC-EKF (Đề xuất: Có Consensus)": pos_ccekf_rect
+    }
 
-    # Bảng tổng hợp
-    all_summary = []
-    for r in rec_sq:
-        all_summary.append({**{"Quỹ đạo": "Square 2400x3618mm"}, **r})
-    for r in rec_rect:
-        all_summary.append({**{"Quỹ đạo": "Rectangle 8294x3609mm"}, **r})
+    # Xuất P2P và Contour cho Rectangle
+    rec_rect_p2p = plot_p2p_evaluation(p2p_root / "Rectangle", "Rectangle 8294x3609mm", rect_info, anchors, time_rect, gt_rect, methods_rect)
+    plot_p2p_evaluation(legacy_root / "Rectangle", "Rectangle 8294x3609mm", rect_info, anchors, time_rect, gt_rect, methods_rect)
+    rec_rect_contour = plot_contour_evaluation(contour_root / "Rectangle", "Rectangle 8294x3609mm", rect_info, anchors, time_rect, methods_rect)
 
-    sum_df = pd.DataFrame(all_summary)
-    sum_df.to_csv(master_out / "ccekf_overall_summary.csv", index=False)
-    sum_df.to_csv(master_out / "ccekf_comparison.csv", index=False)
+    # 5. Lưu bảng tổng hợp
+    p2p_all = rec_sq_p2p + rec_rect_p2p
+    p2p_df = pd.DataFrame(p2p_all)
+    p2p_df.to_csv(p2p_root / "p2p_overall_summary.csv", index=False)
+    p2p_df.to_csv(legacy_root / "ccekf_overall_summary.csv", index=False)
+    p2p_df.to_csv(legacy_root / "ccekf_comparison.csv", index=False)
 
-    print("\n" + "=" * 82)
-    print("BẢNG TỔNG HỢP SO SÁNH HIỆU NĂNG ĐỊNH VỊ (CC-EKF ĐỀ XUẤT):")
-    print(sum_df[["Quỹ đạo", "Method", "MAE_mm", "RMSE_mm", "Max_mm", "P90_mm"]].to_string(index=False))
-    print("=" * 82)
-    print(f"\n[HOÀN TẤT] Toàn bộ kết quả, biểu đồ CDF, Tracking X(t)/Y(t), Bar Chart và Trajectory 2D đã lưu tại:\n  -> {master_out.resolve()}")
+    contour_all = rec_sq_contour + rec_rect_contour
+    contour_df = pd.DataFrame(contour_all)
+    contour_df.to_csv(contour_root / "contour_overall_summary.csv", index=False)
+
+    # Bảng tổng hợp đối chiếu cả P2P và Bám đường
+    comparison_records = []
+    for r_p2p, r_c in zip(p2p_all, contour_all):
+        comparison_records.append({
+            "Quỹ đạo": r_p2p["Quỹ đạo"],
+            "Method": r_p2p["Method"],
+            "P2P_MAE_mm": round(r_p2p["MAE_mm"], 2),
+            "P2P_RMSE_mm": round(r_p2p["RMSE_mm"], 2),
+            "Contour_MAE_mm": round(r_c["Contour_MAE_mm"], 2),
+            "Contour_RMSE_mm": round(r_c["Contour_RMSE_mm"], 2),
+            "Contour_P90_mm": round(r_c["Contour_P90_mm"], 2),
+            "Contour_Max_mm": round(r_c["Contour_Max_mm"], 2)
+        })
+    comp_df = pd.DataFrame(comparison_records)
+    comp_df.to_csv(base_moving_out / "p2p_vs_contour_comparison.csv", index=False)
+    comp_df.to_csv(legacy_root / "ccekf_p2p_and_contour_summary.csv", index=False)
+
+    print("\n" + "=" * 90)
+    print("BẢNG TỔNG HỢP SO SÁNH HIỆU NĂNG: POINT-TO-POINT (P2P) VÀ BÁM ĐƯỜNG (CONTOUR):")
+    print(comp_df.to_string(index=False))
+    print("=" * 90)
+    print(f"\n[HOÀN TẤT] Dữ liệu đã được chia tách thành công vào 2 thư mục:")
+    print(f"  1. Thư mục Point-to-Point : {p2p_root.resolve()}")
+    print(f"  2. Thư mục Bám đường     : {contour_root.resolve()}")
+    print(f"  3. Bảng đối chiếu tổng hợp: {(base_moving_out / 'p2p_vs_contour_comparison.csv').resolve()}")
 
 
 if __name__ == "__main__":

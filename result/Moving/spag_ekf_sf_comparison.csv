@@ -1,7 +1,0 @@
-Dataset,Method,MAE_mm,RMSE_mm,Max_mm,P90_mm,MAE_Reduction_%,RMSE_Reduction_%
-Square 2400x3618mm,Baseline EKF (UWB only),303.54,357.00,1469.41,521.80,0.0%,0.0%
-Square 2400x3618mm,EKF + SF (UWB + Odom/IMU),269.97,297.02,724.85,472.10,-11.06%,-16.80%
-Square 2400x3618mm,Proposed SPaG-SF-EKF (Full Fusion),150.18,175.81,480.41,273.50,-50.52%,-50.75%
-Rectangle 8294x3609mm,Baseline EKF (UWB only),297.15,369.18,1285.32,573.61,0.0%,0.0%
-Rectangle 8294x3609mm,EKF + SF (UWB + Odom/IMU),268.13,329.31,1066.24,500.53,-9.77%,-10.80%
-Rectangle 8294x3609mm,Proposed SPaG-SF-EKF (Full Fusion),133.98,160.46,524.47,217.06,-54.91%,-56.54%
