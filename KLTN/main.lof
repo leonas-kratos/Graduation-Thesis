@@ -1,6 +1,7 @@
 \contentsline {figure}{\numberline {1.1}{\ignorespaces Dạng sóng CIR đầy đủ 1016 điểm mẫu của ba trạng thái kênh truyền LOS, Board và Glass thu thập trên phần cứng DWM1001, kèm vị trí cửa sổ 50 mẫu quanh xung đầu tiên}}{9}{figure.caption.4}%
 \contentsline {figure}{\numberline {1.2}{\ignorespaces Phóng to cửa sổ 50 mẫu quanh xung đầu tiên của ba trạng thái kênh truyền}}{10}{figure.caption.5}%
-\contentsline {figure}{\numberline {3.1}{\ignorespaces Ma trận nhầm lẫn của mô hình dấu phẩy động 32-bit trên tập kiểm tra}}{32}{figure.caption.15}%
-\contentsline {figure}{\numberline {3.2}{\ignorespaces Ma trận nhầm lẫn của mô hình số nguyên 8-bit trên tập kiểm tra}}{32}{figure.caption.16}%
-\contentsline {figure}{\numberline {3.3}{\ignorespaces So sánh độ chính xác, chỉ số F1 vĩ mô và độ chính xác trên từng nhãn của bốn kiến trúc mô hình}}{34}{figure.caption.18}%
-\contentsline {figure}{\numberline {3.4}{\ignorespaces Ma trận nhầm lẫn của bốn kiến trúc mô hình trên tập kiểm tra}}{35}{figure.caption.19}%
+\contentsline {figure}{\numberline {3.1}{\ignorespaces So sánh chồng lấp dạng sóng CIR giữa các trạng thái kênh truyền thực nghiệm}}{33}{figure.caption.13}%
+\contentsline {figure}{\numberline {3.2}{\ignorespaces So sánh quỹ đạo 2D trên quỹ đạo Vuông ($2400 \times 3618\text { mm}$)}}{35}{figure.caption.16}%
+\contentsline {figure}{\numberline {3.3}{\ignorespaces So sánh quỹ đạo 2D trên quỹ đạo Chữ nhật ($8294 \times 3609\text { mm}$)}}{35}{figure.caption.16}%
+\contentsline {figure}{\numberline {3.4}{\ignorespaces Hàm phân phối tích lũy (CDF) sai số bám chu vi trên quỹ đạo Vuông}}{35}{figure.caption.17}%
+\contentsline {figure}{\numberline {3.5}{\ignorespaces Hàm phân phối tích lũy (CDF) sai số bám chu vi trên quỹ đạo Chữ nhật}}{35}{figure.caption.17}%

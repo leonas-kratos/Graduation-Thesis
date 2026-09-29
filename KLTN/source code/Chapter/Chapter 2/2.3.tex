@@ -1,43 +1,52 @@
-\subsection{Quy trình phát triển và triển khai mô hình}
-\label{sec:pipeline}
+\subsection{Thuật toán định vị CC-EKF đề xuất}
+\label{sec:ccekf}
 
-\subsubsection{Tổng quan quy trình hai giai đoạn}
+\subsubsection{Tổng quan kiến trúc ba tầng}
 
-Quy trình phát triển của khóa luận được tổ chức thành hai giai đoạn tách biệt về mặt thời điểm và môi trường thực thi.
+Thuật toán \textbf{CC-EKF} (\textit{Convolution Consensus Extended Kalman Filter}) chuyển đầu ra của Tiny 1D-CNN thành ước lượng vị trí robot theo thời gian. Kiến trúc gồm ba tầng nối tiếp:
 
-\textbf{Giai đoạn một -- phát triển ngoại tuyến trên máy tính:} Toàn bộ dữ liệu CIR được thu thập từ hệ thống phần cứng, sau đó trải qua các bước xử lý và huấn luyện mô hình. Kết thúc giai đoạn này, mô hình được chuyển đổi sang định dạng TensorFlow Lite và lượng hóa về số nguyên 8-bit, sẵn sàng để nhúng vào chương trình phần sụn. Mọi phép tính nặng như phân tích thành phần chính, tối ưu trọng số và hiệu chuẩn dải động đều được thực hiện ở giai đoạn này, không tiêu tốn tài nguyên của thiết bị.
+\begin{enumerate}[leftmargin=1.5cm]
+    \item Tầng Tiny 1D-CNN: với mỗi liên kết Tag--Anchor thứ $i$, ước lượng $\hat{b}_i$ và $p_{\text{LOS},i}$ (hoặc nhãn trạng thái kênh tương đương).
+    \item Tầng đồng thuận ưu tiên LOS: chọn mốc tham chiếu tin cậy và loại bỏ quan sát ngoại lai bằng kiểm định độ dư $\chi^2$.
+    \item Tầng EKF thích nghi: dự báo bằng Odometry+IMU, cập nhật bằng khoảng cách đã bù với ma trận đo $R_k$ phụ thuộc độ tin cậy kênh.
+\end{enumerate}
 
-\textbf{Giai đoạn hai -- triển khai trên thiết bị nhúng:} Tệp mô hình đã lượng hóa được nhúng trực tiếp vào bộ nhớ Flash của vi điều khiển, cùng với một thư viện suy luận tối giản. Tại thời điểm vận hành, nút mạng chỉ thực hiện trích cửa sổ CIR quanh xung đầu tiên, chuẩn hóa dữ liệu và gọi một lượt suy luận để thu được nhãn trạng thái kênh truyền. Nhãn này sau đó được cung cấp cho khối hiệu chỉnh sai số và giải bài toán định vị.
+\figplaceholder{fig:ccekf_pipeline}{Sơ đồ tổng quan thuật toán CC-EKF: Tiny 1D-CNN, đồng thuận ưu tiên LOS và EKF tích hợp cảm biến}{Vẽ pipeline: CIR/PHY → Tiny CNN → bù bias / pLOS → χ² consensus → EKF (Odom+IMU)}
 
-Quy trình được trình bày tường minh dưới dạng danh mục các bước trong Bảng \ref{tab:pipeline_steps} nhằm bảo đảm tính rõ ràng và khả năng kiểm chứng cho từng công đoạn.
+\subsubsection{Bù sai lệch cự ly từ mô hình học sâu}
 
-\begin{table}[H]
-    \centering
-    \caption{Các bước trong quy trình phát triển và triển khai mô hình}
-    \label{tab:pipeline_steps}
-    \resizebox{\textwidth}{!}{
-    \begin{tabular}{clllc}
-        \toprule
-        \textbf{Bước} & \textbf{Công đoạn} & \textbf{Môi trường thực thi} & \textbf{Đầu ra} & \textbf{Trạng thái} \\
-        \midrule
-        1 & Thu thập dữ liệu CIR theo kịch bản gán nhãn & Vi điều khiển DWM1001 & Tệp CSV $1016$ điểm mẫu/mẫu đo & Đã thực hiện \\
-        2 & Trích cửa sổ CIR quanh xung đầu tiên & Máy tính & Vector $50$ chiều & Đã thực hiện \\
-        3 & Chuẩn hóa Z-score, chia tập huấn luyện -- kiểm định -- kiểm tra & Máy tính & Ba tập dữ liệu phân tầng & Đã thực hiện \\
-        4 & Xác định ma trận cơ sở PCA và đóng băng & Máy tính & Ma trận $P \in \mathbb{R}^{50 \times 50}$ & Đã thực hiện \\
-        5 & Huấn luyện mô hình SPaG-Net & Máy tính & Trọng số và vector cổng $\mathbf{g}$ & Đã thực hiện \\
-        6 & Gập lớp toán học & Máy tính & Ma trận $W_1^{\text{folded}}$ & Đã thực hiện \\
-        7 & Chuyển đổi TensorFlow Lite và lượng hóa INT8 & Máy tính & Tệp mô hình $17{,}45\text{ KB}$ & Đã thực hiện \\
-        8 & Đánh giá mô hình trên tập kiểm tra & Máy tính & Độ chính xác, ma trận nhầm lẫn & Đã thực hiện \\
-        9 & Nhúng mô hình vào phần sụn và gọi thư viện CMSIS-NN & Vi điều khiển DWM1001 & Hàm suy luận trên thiết bị & Bước tiếp theo \\
-        10 & Đo độ trễ và bộ nhớ tiêu thụ trên vi điều khiển & Vi điều khiển DWM1001 & Số liệu thực thi tại biên & Bước tiếp theo \\
-        11 & Tích hợp nhãn trạng thái vào khối hiệu chỉnh sai số & Máy tính và vi điều khiển & Cự ly đã hiệu chỉnh & Bước tiếp theo \\
-        \bottomrule
-    \end{tabular}
-    }
-\end{table}
+Với khoảng cách đo thô $d_{\text{meas},i}$ từ SS-TWR tới Anchor $\mathbf{a}_i$, khoảng cách sau bù được lấy:
+\begin{equation}
+\tilde{d}_i = d_{\text{meas},i} - \hat{b}_i
+\label{eq:bias_comp}
+\end{equation}
+Việc bù $\hat{b}_i$ nhằm kéo quan sát NLOS gần hơn với khoảng cách hình học thật, thay vì loại bỏ hoàn toàn liên kết khi số Anchor hạn chế.
 
-\subsubsection{Phạm vi thực hiện của khóa luận}
+\subsubsection{Đồng thuận ưu tiên Anchor LOS}
 
-Từ Bảng \ref{tab:pipeline_steps}, khóa luận hoàn thành các bước từ 1 đến 8, tức là toàn bộ chuỗi công đoạn từ thu thập dữ liệu tới đánh giá mô hình đã lượng hóa. Các số liệu về độ chính xác, kích thước mô hình và độ trễ suy luận được trình bày trong Chương III vì vậy đều được đo trong môi trường máy tính; độ trễ được đo bằng trình thông dịch TensorFlow Lite chạy trên bộ xử lý của máy tính, không phải trên vi điều khiển.
+Trong môi trường trong nhà, nhiều Anchor có thể đồng thời bị che bởi cùng một nhóm vật cản. Nếu chỉ lấy ``số đông'' quan sát gần nhau về mặt khoảng cách dư, nhóm NLOS có thể lấn át một Anchor LOS còn lại. CC-EKF ưu tiên Anchor có $p_{\text{LOS},i}$ cao nhất làm mốc tham chiếu, rồi đánh giá các liên kết còn lại qua thống kê độ dư chuẩn hóa:
+\begin{equation}
+\gamma_i = \frac{\big(\tilde{d}_i - \lVert \hat{\mathbf{p}}_k^- - \mathbf{a}_i \rVert\big)^2}{\sigma_i^2}
+\label{eq:chi2_residual}
+\end{equation}
+Nếu $\gamma_i$ vượt ngưỡng $\chi^2$ đã chọn, liên kết $i$ bị coi là ngoại lai trong chu kỳ hiện tại và không tham gia cập nhật (hoặc bị giảm trọng số mạnh).
 
-Các bước từ 9 đến 11 nằm ngoài phạm vi thực nghiệm của khóa luận và được xác định là hướng phát triển tiếp theo. Việc phân định rõ ràng này nhằm bảo đảm mọi kết luận trong khóa luận đều gắn với số liệu đã được kiểm chứng, đồng thời xác lập lộ trình cụ thể cho giai đoạn tiếp theo của đề tài.
+\subsubsection{Cập nhật EKF với phương sai đo thích nghi}
+
+Pha dự báo tuân theo~\eqref{eq:ekf_predict}. Ở pha cập nhật, phương sai đo của từng Anchor được điều chỉnh theo độ tin cậy LOS:
+\begin{equation}
+\sigma_i^2 = \sigma_{\text{base}}^2 \cdot \big(1 + \alpha(1-p_{\text{LOS},i})\big)
+\label{eq:adaptive_R}
+\end{equation}
+Anchor có $p_{\text{LOS}}$ cao nhận phương sai nhỏ (trọng số lớn hơn); Anchor nghi ngờ NLOS nhận phương sai lớn hơn, giảm ảnh hưởng lên bước cập nhật trạng thái. Kết hợp~\eqref{eq:bias_comp}--\eqref{eq:adaptive_R} tạo thành vòng lặp định vị thích nghi theo điều kiện kênh từng liên kết và từng thời điểm.
+
+\subsubsection{Các phương pháp đối chuẩn}
+
+Để đánh giá đóng góp của từng thành phần, khóa luận so sánh CC-EKF với:
+\begin{itemize}[leftmargin=1.5cm]
+    \item Baseline EKF chỉ dùng khoảng cách UWB;
+    \item EKF + SF: có Odometry/IMU ở pha dự báo nhưng chưa bù NLOS bằng Tiny CNN;
+    \item KalmanNet: học hệ số khuếch đại Kalman từ dữ liệu \cite{revach2022};
+    \item CNN-SF-EKF: có Tiny CNN bù bias và sensor fusion nhưng không có tầng đồng thuận $\chi^2$ ưu tiên LOS.
+\end{itemize}
+Việc tách các biến thể giúp làm rõ vai trò riêng của bù bias và của cơ chế đồng thuận trong kết quả Chương~III.

@@ -54,6 +54,26 @@
   \addcontentsline{toc}{section}{CHƯƠNG #2: #3}%
 }
 
+% ===== Placeholder hình (thay bằng \includegraphics khi có ảnh) =====
+% Cách dùng: \figplaceholder{fig:label}{Chú thích hình}{Gợi ý nội dung cần vẽ}
+\newcommand{\figplaceholder}[3]{%
+\begin{figure}[H]
+\centering
+\fbox{%
+\parbox{0.92\textwidth}{%
+\centering
+\vspace{1.8cm}
+{\large\bfseries [PLACEHOLDER -- cần thêm hình]}\\[0.6em]
+\textit{#3}\\[0.3em]
+{\small\texttt{label: #1}}
+\vspace{1.8cm}
+}%
+}
+\caption{#2}
+\label{#1}
+\end{figure}
+}
+
 % Giãn dòng
 \renewcommand{\baselinestretch}{1.3}
 

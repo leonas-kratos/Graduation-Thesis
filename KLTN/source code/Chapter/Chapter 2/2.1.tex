@@ -1,67 +1,74 @@
 \subsection{Cơ sở lý thuyết của các kỹ thuật được sử dụng}
 
-Nội dung của mục này trình bày ba kỹ thuật nền tảng được sử dụng trong khóa luận: phân tích thành phần chính, điều chuẩn thưa $L_1$ và lượng hóa số nguyên 8-bit. Việc phân tích cơ sở lý thuyết là tiền đề để trình bày kiến trúc mô hình đề xuất ở mục \ref{sec:spagnet} và kỹ thuật gập lớp ở mục \ref{sec:folding}.
+Mục này trình bày các khối nền tảng dùng trong khóa luận: trích xuất và chuẩn hóa đặc trưng đầu vào, mạng tích chập một chiều siêu nhẹ, lượng hóa số nguyên 8-bit, và khung lọc Kalman mở rộng tích hợp đa cảm biến. Các nội dung này là tiền đề để trình bày kiến trúc Tiny 1D-CNN ở mục~\ref{sec:tiny_cnn} và thuật toán CC-EKF ở mục~\ref{sec:ccekf}.
 
-\subsubsection{Chuẩn hóa dữ liệu và phân tích thành phần chính}
+\subsubsection{Vector đặc trưng kết hợp CIR--PHY và chuẩn hóa Z-score}
 
-Các mẫu CIR sau khi trích xuất có biên độ chênh lệch lớn giữa các mẫu trong cùng một chuỗi, do đó dữ liệu được chuẩn hóa theo phân phối chuẩn (chuẩn hóa Z-score) trước khi đưa vào mô hình:
+Thay vì đưa toàn bộ $1016$ điểm mẫu CIR thô vào mô hình, khóa luận dùng cửa sổ cục bộ quanh xung đầu tiên (First Path -- FP) kết hợp các chỉ số kênh vật lý do chip DW1000 cung cấp. Vector đầu vào có dạng:
 \begin{equation}
-x'_j = \frac{x_j - \mu_j}{\sigma_j}
+\mathbf{x} = \left[ \mathbf{x}_{\text{CIR}},\; \mathbf{x}_{\text{PHY}} \right] \in \mathbb{R}^{57}
+\label{eq:feature_57}
+\end{equation}
+trong đó
+\begin{equation}
+\mathbf{x}_{\text{CIR}} = \big[ \text{CIR}[\text{FP}-2],\; \dots,\; \text{CIR}[\text{FP}+47] \big] \in \mathbb{R}^{50}
+\end{equation}
+và
+\begin{equation}
+\begin{aligned}
+\mathbf{x}_{\text{PHY}} = [ &\text{CIR\_PWR},\; \text{FP\_AMP1},\; \text{FP\_AMP2},\; \text{FP\_AMP3}, \\
+&\text{STDEV\_NOISE},\; \text{MAX\_NOISE},\; d_{\text{meas}} ] \in \mathbb{R}^{7}.
+\end{aligned}
+\end{equation}
+Cửa sổ $50$ mẫu tập trung vào sườn lên, đỉnh xung và thành phần đa đường ban đầu; bảy đặc trưng PHY bổ sung thông tin toàn cục về công suất, nhiễu nền và cự ly đo thô.
+
+Do các thành phần có thang đo khác nhau, dữ liệu được chuẩn hóa Z-score theo từng chiều trên tập huấn luyện:
+\begin{equation}
+x'_j = \frac{x_j - \mu_j}{\sigma_j},\qquad j = 1,\dots,57
 \label{eq:zscore}
 \end{equation}
-trong đó $\mu_j$ và $\sigma_j$ lần lượt là giá trị trung bình và độ lệch chuẩn của mẫu thứ $j$ trên tập huấn luyện. Việc chuẩn hóa giúp các thành phần có đơn vị biên độ khác nhau đóng góp tương đương vào quá trình tối ưu và ổn định hóa quá trình huấn luyện.
+Các hệ số $\mu_j$, $\sigma_j$ được cố định khi suy luận trên tập kiểm định, tập kiểm tra và khi triển khai, nhằm tránh rò rỉ thống kê giữa các tập.
 
-Phân tích thành phần chính (Principal Component Analysis -- PCA) là phép biến đổi trực giao chiếu dữ liệu lên hệ tọa độ mới, trong đó các trục tọa độ được sắp xếp theo mức độ biến thiên của dữ liệu. Với ma trận dữ liệu đã chuẩn hóa $X \in \mathbb{R}^{N \times d}$, ma trận hiệp phương sai được tính như sau:
+\subsubsection{Mạng tích chập một chiều cho chuỗi CIR}
+
+Mạng tích chập một chiều (1D-CNN) phù hợp với dữ liệu CIR vì các mẫu liền kề mang cấu trúc cục bộ: sườn xung, đỉnh và đuôi đa đường. Phép tích chập với bộ lọc $\mathbf{w}$ kích thước $K$ trên chuỗi đầu vào $u[n]$ được viết:
 \begin{equation}
-C = \frac{1}{N-1} X^{\top} X \in \mathbb{R}^{d \times d}
+v[n] = \sum_{k=0}^{K-1} w[k]\, u[n+k] + b
 \end{equation}
-các thành phần chính thu được từ việc phân tích trị riêng của $C$. Ma trận cơ sở $P \in \mathbb{R}^{d \times k}$ được lập từ $k$ vector riêng ứng với $k$ trị riêng lớn nhất, và phép chiếu dữ liệu sang không gian thành phần chính được viết dưới dạng:
-\begin{equation}
-\mathbf{z} = \mathbf{x} P \in \mathbb{R}^{k}
-\label{eq:pca_proj}
-\end{equation}
-Do các vector riêng trực giao với nhau, khi $k = d$ thì $P$ là ma trận trực giao và phép biến đổi \eqref{eq:pca_proj} bảo toàn toàn bộ thông tin của dữ liệu gốc. Trong thực tế, người ta thường chọn $k < d$ để giảm số chiều, với đánh đổi là một phần năng lượng phương sai bị loại bỏ. Việc lựa chọn $k$ theo cách thủ công có hai nhược điểm: nếu $k$ quá nhỏ thì mất mát thông tin phân tán, còn nếu $k$ quá lớn thì giữ lại cả các hướng nhiễu, và trong cả hai trường hợp giá trị tối ưu của $k$ phụ thuộc vào từng môi trường đo đạc. Khóa luận chọn giữ nguyên $k = d = 50$ để bảo toàn thông tin, và thay việc cắt bớt số chiều bằng một cơ chế học được trình bày ở mục \ref{sec:spagnet}.
+Sau mỗi khối tích chập thường đi kèm chuẩn hóa theo lô (Batch Normalization), hàm kích hoạt ReLU và gộp cực đại (Max Pooling) để giảm độ phân giải thời gian, tăng trường tiếp nhận và giảm số tham số ở các tầng sau.
 
-\subsubsection{Điều chuẩn thưa $L_1$ và bài toán Lasso}
+Trong khóa luận, vector $57$ chiều được reshape thành tensor $(57, 1)$ rồi đưa qua hai khối Conv1D nhỏ (16 rồi 32 kênh), sau đó làm phẳng và nối vào các tầng Dense dùng chung cho các nhánh đầu ra. Mục tiêu thiết kế là giữ tổng số tham số dưới khoảng $10.000$, phù hợp bộ nhớ Flash/SRAM của MCU trên module DWM1001.
 
-Điều chuẩn thưa $L_1$ là kỹ thuật bổ sung một số hạng tỷ lệ với tổng trị tuyệt đối của các tham số vào hàm mất mát \cite{tibshirani1996}. Với bài toán hồi quy, dạng điều chuẩn này được biết đến với tên gọi Lasso và có đặc tính đẩy một phần các hệ số về đúng giá trị không, nhờ đó tạo ra mô hình thưa. Xét bài toán tối ưu tổng quát:
-\begin{equation}
-\min_{\bm{\theta}} \; \mathcal{L}_{\text{data}}(\bm{\theta}) + \lambda \lVert \bm{\theta} \rVert_1
-\label{eq:lasso}
-\end{equation}
-trong đó $\mathcal{L}_{\text{data}}$ là hàm mất mát trên dữ liệu và $\lambda \geq 0$ là hệ số điều chuẩn. Về mặt hình học, số hạng $L_1$ tạo ra vùng ràng buộc có dạng đa diện với các đỉnh nằm trên các trục tọa độ, khiến nghiệm tối ưu có xu hướng rơi vào các đỉnh, tức là một số thành phần của $\bm{\theta}$ nhận giá trị bằng không. Đặc tính này khác với điều chuẩn $L_2$, vốn chỉ co nhỏ các hệ số mà không triệt tiêu chúng.
+\subsubsection{Lượng hóa số nguyên 8-bit và suy luận số nguyên}
 
-Giá trị của $\lambda$ quyết định mức độ thưa của nghiệm: $\lambda$ càng lớn thì số thành phần bị triệt tiêu càng nhiều, đổi lại có thể làm suy giảm năng lực biểu diễn của mô hình. Trong khóa luận, điều chuẩn $L_1$ được áp dụng lên vector trọng số của tầng cổng trong kiến trúc đề xuất, với mục đích để mô hình tự điều chỉnh mức độ quan trọng của từng hướng đặc trưng thay vì người thiết kế phải lựa chọn thủ công.
-
-\subsubsection{Lượng hóa số nguyên 8-bit và suy luận số nguyên thuần}
-
-Lượng hóa là phép ánh xạ các tensor số thực sang miền số nguyên có biểu diễn nhỏ hơn. Với lượng hóa affine, quan hệ giữa giá trị thực $r$ và giá trị số nguyên $q$ tương ứng được biểu diễn như sau:
+Lượng hóa affine ánh xạ giá trị thực $r$ sang số nguyên $q$ theo:
 \begin{equation}
 r \approx S \cdot (q - Z)
 \label{eq:quant_affine}
 \end{equation}
-và phép lượng hóa một giá trị thực được thực hiện theo:
 \begin{equation}
-q = \mathrm{clamp}\left( \mathrm{round}\left( \frac{r}{S} \right) + Z, \; q_{\min}, \; q_{\max} \right)
+q = \mathrm{clamp}\!\left( \mathrm{round}\!\left(\frac{r}{S}\right) + Z,\; q_{\min},\; q_{\max} \right)
 \label{eq:quant_round}
 \end{equation}
-trong đó:
-\begin{itemize}[leftmargin=1.5cm]
-    \item $S > 0$ là hệ số tỷ lệ, được xác định từ dải động $[\alpha, \beta]$ của tensor và miền giá trị số nguyên đích:
-    \begin{equation}
-        S = \frac{\beta - \alpha}{q_{\max} - q_{\min}}
-        \label{eq:scale}
-    \end{equation}
-    \item $Z$ là điểm không, biểu diễn giá trị thực $0$ trong miền số nguyên;
-    \item $\mathrm{round}(\cdot)$ là phép làm tròn tới số nguyên gần nhất và hàm $\mathrm{clamp}(x, a, b) = \max(a, \min(b, x))$ giới hạn kết quả trong miền biểu diễn.
-\end{itemize}
-Với cấu hình số nguyên 8-bit có dấu, $q_{\min} = -128$, $q_{\max} = 127$ và $q_{\max} - q_{\min} = 255$.
+Với INT8 có dấu, $q_{\min}=-128$, $q_{\max}=127$. Khi cả đầu vào và trọng số đã lượng hóa, phép nhân ma trận/tích chập có thể thực hiện chủ yếu bằng số học số nguyên; hệ số tỷ lệ ghép được xử lý bằng nhân lấy phần cao và dịch bit, giảm phụ thuộc vào FPU \cite{jacob2018}. Khóa luận dùng lượng hóa sau huấn luyện (Post-Training Quantization -- PTQ) với tập hiệu chuẩn lấy từ tập huấn luyện để ước lượng dải động kích hoạt, rồi xuất mô hình TensorFlow Lite INT8 phục vụ triển khai nhúng \cite{cmsisnn}.
 
-Điểm mấu chốt để lượng hóa có ý nghĩa thực tiễn trên vi điều khiển là khả năng thực hiện toàn bộ phép suy luận bằng số học số nguyên. Xét phép nhân ma trận giữa hai tensor đã lượng hóa $\mathbf{Y} = \mathbf{X}\mathbf{W}$; thay biểu diễn \eqref{eq:quant_affine} cho từng tensor và đồng nhất hệ số, ta thu được:
+\subsubsection{Lọc Kalman mở rộng và mô hình động học robot 2D}
+
+Để bám quỹ đạo xe tự hành, khóa luận dùng bộ lọc Kalman mở rộng (EKF) với trạng thái
 \begin{equation}
-q_{Y} = Z_Y + M \sum_{k} \left( q_{X,k} - Z_X \right)\left( q_{W,k} - Z_W \right), \qquad M = \frac{S_X S_W}{S_Y}
-\label{eq:int_matmul}
+\mathbf{x}_k = [x_k,\; y_k,\; \theta_k]^{\mathsf{T}}
 \end{equation}
-Như vậy, phép nhân ma trận số nguyên chỉ bao gồm phép nhân và phép cộng trên các số nguyên 8-bit, với kết quả tích lũy trên thanh ghi 32-bit để tránh tràn số. Hệ số tỷ lệ ghép $M$ được phân rã thành $M = 2^{-n} M_0$ với $M_0 \in [0{,}5, 1)$ là số nguyên 32-bit, nhờ đó phép nhân với $M$ được thực hiện bằng một phép nhân lấy phần cao kết hợp dịch bit thay vì phép chia. Kết quả là toàn bộ quá trình suy luận không cần tới bất kỳ phép tính dấu phẩy động nào, phù hợp với các vi điều khiển không có khối xử lý dấu phẩy động hiệu năng cao \cite{jacob2018}.
+Pha dự báo khai thác vận tốc tịnh tiến $v_k$ từ Odometry và vận tốc góc $\omega_k$ từ IMU:
+\begin{equation}
+\mathbf{x}_k^- = \mathbf{x}_{k-1} +
+\begin{bmatrix}
+v_k\cos\theta_{k-1}\,\Delta t \\
+v_k\sin\theta_{k-1}\,\Delta t \\
+\omega_k\,\Delta t
+\end{bmatrix},\qquad
+P_k^- = F_k P_{k-1} F_k^{\mathsf{T}} + Q_k
+\label{eq:ekf_predict}
+\end{equation}
+trong đó $F_k$ là Jacobian của mô hình chuyển trạng thái và $Q_k$ là hiệp phương sai nhiễu quá trình.
 
-Việc xác định dải động $[\alpha, \beta]$ cho các tensor kích hoạt được thực hiện thông qua một tập dữ liệu hiệu chuẩn đại diện, vì các giá trị này chỉ biết được khi cho dữ liệu thực chạy qua mô hình. Chất lượng của tập hiệu chuẩn do đó ảnh hưởng trực tiếp tới sai số lượng hóa, đặc biệt với các mạng nhỏ và dữ liệu có phân bố không đối xứng như chuỗi CIR.
+Pha cập nhật dùng các khoảng cách UWB tới Anchor $\mathbf{a}_i$. Với mô hình đo phi tuyến $h_i(\mathbf{x})=\lVert \mathbf{p}-\mathbf{a}_i\rVert$, EKF tuyến tính hóa quanh dự báo và cập nhật theo residual đo. Khi kênh NLOS làm lệch khoảng cách đo, residual không còn tuân theo giả thiết nhiễu Gaussian chuẩn; do đó cần lớp tiền xử lý (bù bias, đánh giá độ tin cậy LOS) và cơ chế loại bỏ/giảm trọng số quan sát ngoại lai trước khi cập nhật. Đây là động lực của thuật toán CC-EKF ở mục~\ref{sec:ccekf}.

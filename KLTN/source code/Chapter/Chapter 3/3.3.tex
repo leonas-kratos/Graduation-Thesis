@@ -1,43 +1,42 @@
-\subsection{Huấn luyện mô hình, gập lớp và lượng hóa số nguyên}
+\subsection{Huấn luyện mô hình, lượng hóa số nguyên và tích hợp CC-EKF}
 
-\subsubsection{Cấu hình huấn luyện}
+\subsubsection{Cấu hình huấn luyện Tiny 1D-CNN}
 
-Quá trình huấn luyện được thực hiện trên máy tính với cấu hình được tổng hợp trong Bảng \ref{tab:train_config}. Mọi phép tính nặng của giai đoạn phát triển đều diễn ra trong môi trường này, bao gồm phân tích thành phần chính, tối ưu trọng số và hiệu chuẩn dải động cho bước lượng hóa.
+Kiến trúc Tiny 1D-CNN được giữ ở quy mô dưới khoảng $10.000$ tham số để phù hợp ràng buộc MCU. Đầu vào là vector $57$ đặc trưng đã chuẩn hóa Z-score. Cấu hình huấn luyện chính được tổng hợp trong Bảng~\ref{tab:train_config}.
 
 \begin{table}[H]
     \centering
-    \caption{Cấu hình huấn luyện và lượng hóa mô hình}
+    \caption{Cấu hình huấn luyện và lượng hóa mô hình học sâu nhúng}
     \label{tab:train_config}
     \resizebox{\textwidth}{!}{
     \begin{tabular}{ll}
         \toprule
         \textbf{Thành phần} & \textbf{Giá trị} \\
         \midrule
-        Bộ tối ưu & Adam, tốc độ học ban đầu $10^{-3}$, chuẩn hóa gradient với ngưỡng $1{,}0$ \\
-        Hàm mất mát & Entropy chéo thưa nhiều lớp, cộng số hạng điều chuẩn $L_1$ trên vector cổng với $\lambda = 10^{-2}$ \\
-        Kích thước lô & $256$ \\
-        Số epoch tối đa & $200$ \\
-        Dừng sớm & Theo dõi mất mát trên tập kiểm định, kiên nhẫn $25$ epoch, ngưỡng cải thiện $10^{-5}$, khôi phục trọng số tốt nhất \\
-        Khóa ngẫu nhiên & $456$ cho toàn bộ quá trình xáo trộn, chia tập và khởi tạo trọng số \\
-        Số mẫu hiệu chuẩn cho lượng hóa & $500$ mẫu lấy ngẫu nhiên từ tập huấn luyện \\
+        Bộ tối ưu & Adam, tốc độ học ban đầu $10^{-3}$ \\
+        Hàm mất mát phân loại & Categorical Cross-Entropy \\
+        Hàm mất mát bù sai lệch cự ly & Huber Loss cho nhánh hồi quy Range Bias $\hat{b}_i$ \\
+        Kích thước lô (Batch Size) & $256$ \\
+        Số epoch tối đa & $150$ (có dừng sớm) \\
+        Dừng sớm (Early Stopping) & Theo dõi mất mát kiểm định, kiên nhẫn $15$ epoch \\
+        Khóa ngẫu nhiên cố định & $456$ \\
+        Lượng hóa số nguyên & PTQ INT8 với $500$ mẫu hiệu chuẩn từ tập huấn luyện \\
         \bottomrule
     \end{tabular}
     }
 \end{table}
 
-Cơ chế dừng sớm theo dõi mất mát trên tập kiểm định và khôi phục bộ trọng số tại epoch tốt nhất giúp hạn chế hiện tượng quá khớp, vốn dễ xảy ra khi số lượng tham số tương đối lớn so với mức đa dạng thực sự của dữ liệu. Trong các lần chạy thực nghiệm, quá trình huấn luyện dừng lại sớm hơn đáng kể so với giới hạn $200$ epoch, cụ thể là khoảng $66$ đến $68$ epoch tùy theo kiến trúc mô hình.
+\figplaceholder{fig:train_curves}{Đường cong mất mát / độ chính xác trên tập huấn luyện và kiểm định}{Vẽ learning curve Acc/Loss theo epoch cho cấu hình 4 lớp hoặc 5 lớp}
 
-\subsubsection{Gập lớp toán học và kiểm chứng tính tương đương}
-\label{subsec:gap_lop}
+\subsubsection{Lượng hóa số nguyên 8-bit (INT8)}
 
-Sau khi huấn luyện kết thúc, ma trận cơ sở PCA và vector cổng được hấp thụ vào tầng liên kết đầy đủ đầu tiên theo công thức \eqref{eq:folded_weight}. Để kiểm chứng rằng phép biến đổi này không làm thay đổi hành vi của mô hình, tập kiểm tra được đưa qua cả hai phiên bản (trước và sau khi gập) và so sánh nhãn dự đoán trên từng mẫu. Kết quả cho thấy sai lệch độ chính xác bằng $0{,}0000$ điểm phần trăm, xác nhận phép gập là một biến đổi tương đương về mặt toán học trong điều kiện tính toán dấu phẩy động.
+Mô hình sau huấn luyện được xuất sang TensorFlow Lite và lượng hóa PTQ INT8. Tập hiệu chuẩn gồm $500$ mẫu lấy từ tập huấn luyện để ước lượng dải động trọng số và kích hoạt. Phép lượng hóa affine:
+\begin{equation}
+q = \mathrm{round}\!\left(\frac{r}{S}\right) + Z
+\label{eq:quant_affine_ptq}
+\end{equation}
+giúp suy luận chủ yếu bằng số nguyên, thuận lợi khi triển khai với CMSIS-NN trên Cortex-M4.
 
-Phân tích vector cổng sau huấn luyện cho thấy toàn bộ $50$ hướng thành phần chính đều có hệ số lớn hơn ngưỡng $0{,}1$ lần giá trị tuyệt đối lớn nhất, nghĩa là không có hướng nào bị số hạng điều chuẩn $L_1$ triệt tiêu hoàn toàn. Với hệ số $\lambda = 10^{-2}$, cơ chế cổng đóng vai trò tái phân bổ mức độ đóng góp giữa các hướng đặc trưng thay vì loại bỏ hẳn một số hướng. Đây là kết quả cần được nhìn nhận thẳng thắn: nếu chỉ xét riêng khả năng biểu diễn, một mạng truyền thẳng có cùng cấu trúc tầng ẩn hoàn toàn có thể hấp thụ phép biến đổi trực giao của khối PCA vào ma trận trọng số của tầng đầu tiên, nên năng lực biểu diễn của mô hình sau khi gập không khác biệt về mặt lý thuyết so với mạng truyền thẳng. Vai trò thực tế của khối PCA và cơ chế cổng nằm ở chỗ chúng định hình không gian đặc trưng đầu vào và tạo điểm khởi tạo thuận lợi cho quá trình tối ưu, nhờ đó mô hình đạt độ chính xác cao hơn ở cùng ngân sách tham số; đồng thời kỹ thuật gập bảo đảm lợi ích đó không phải trả giá bằng chi phí tính toán tăng thêm ở thời điểm suy luận. Phân tích định lượng về đóng góp này được trình bày trong mục \ref{sec:thao_luan}.
+\subsubsection{Tích hợp đầu ra Tiny 1D-CNN vào CC-EKF}
 
-Số tham số của mô hình sau khi gập là $10.243$, thu được bằng cách lấy tổng $12.793$ tham số của mô hình huấn luyện trừ đi $2.500$ tham số của ma trận cơ sở PCA và $50$ tham số của vector cổng, do cả hai thành phần này đều đã được hấp thụ vào ma trận $W_1^{\text{folded}}$. Giá trị này trùng khớp với số tham số của một mạng truyền thẳng có ba tầng ẩn kích thước $64$, $64$ và $32$, qua đó khẳng định cơ chế cổng không làm phát sinh chi phí tham số ở mô hình triển khai.
-
-\subsubsection{Lượng hóa số nguyên 8-bit}
-
-Mô hình sau khi gập được chuyển sang định dạng TensorFlow Lite và lượng hóa theo chế độ số nguyên hoàn toàn 8-bit. Quy trình gồm hai bước: chuyển đổi đồ thị tính toán sang dạng tương thích với nhân số nguyên, sau đó xác định dải động cho từng tensor kích hoạt bằng cách cho $500$ mẫu hiệu chuẩn chạy qua mô hình. Tập hiệu chuẩn được lấy ngẫu nhiên từ tập huấn luyện với khóa ngẫu nhiên cố định, do đó không có mẫu nào thuộc tập kiểm tra tham gia vào quá trình này.
-
-Kết quả lượng hóa cho ra hai tệp mô hình: bản dấu phẩy động 32-bit có kích thước $40{,}54\text{ KB}$ và bản số nguyên 8-bit có kích thước $17{,}45\text{ KB}$, tương ứng mức nén $2{,}32$ lần. Cần nhấn mạnh rằng phép đo độ trễ của cả hai phiên bản được thực hiện bằng trình thông dịch TensorFlow Lite chạy trên bộ xử lý của máy tính, không phải trên vi điều khiển của nút UWB. Các số liệu này vì vậy có ý nghĩa so sánh tương đối giữa hai phiên bản lượng hóa, và không đại diện cho độ trễ thực tế khi mô hình chạy trên thiết bị nhúng. Việc đo độ trễ và mức tiêu thụ bộ nhớ trên vi điều khiển được xác định là công đoạn tiếp theo của đề tài.
+Với mỗi quan sát tới Anchor thứ $i$, mô hình sinh $\hat{b}_i$ và $p_{\text{LOS},i}$ (hoặc phân bố lớp tương đương). Khoảng cách sau bù $\tilde{d}_i = d_{\text{meas},i}-\hat{b}_i$ cùng độ tin cậy kênh được đưa vào tầng đồng thuận $\chi^2$ và EKF thích nghi như đã mô tả ở Chương~II. Các siêu tham số ngưỡng $\chi^2$, $\sigma_{\text{base}}^2$ và hệ số $\alpha$ được giữ cố định trên toàn bộ hai quỹ đạo đánh giá để bảo đảm tính công bằng khi so sánh phương pháp.

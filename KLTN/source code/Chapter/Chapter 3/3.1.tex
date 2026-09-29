@@ -2,7 +2,9 @@
 
 \subsubsection{Cấu hình phần cứng và tham số vô tuyến}
 
-Hệ thống thực nghiệm được xây dựng trên hai nút UWB sử dụng module DWM1001 của DecaWave. Module này tích hợp chip thu phát DW1000 \cite{dw1000} và vi điều khiển nRF52832 thuộc họ ARM Cortex-M4 với tần số xung nhịp $64\text{ MHz}$, $512\text{ KB}$ bộ nhớ Flash và $64\text{ KB}$ SRAM. Một nút giữ vai trò thiết bị cố định (Anchor) và nút còn lại giữ vai trò thiết bị di động (Tag). Tham số vô tuyến được cấu hình cố định trong suốt quá trình đo và được tổng hợp trong Bảng \ref{tab:radio_config}.
+Hệ thống thực nghiệm được xây dựng dựa trên mạng các nút UWB sử dụng module DWM1001 của DecaWave. Module này tích hợp chip thu phát DW1000 \cite{dw1000} và vi điều khiển nRF52832 thuộc họ ARM Cortex-M4 với tần số xung nhịp $64\text{ MHz}$, $512\text{ KB}$ bộ nhớ Flash và $64\text{ KB}$ SRAM. Bốn nút cố định giữ vai trò Anchor ($A_1, A_2, A_3, A_4$) được bố trí tại các vị trí xác định trong không gian thực nghiệm, và một nút giữ vai trò Tag di động được gắn trên nền tảng robot xe tự hành. Robot được trang bị hệ thống đo quãng đường bánh xe (Odometry encoder) cho phép ghi nhận vận tốc tịnh tiến $v(t)$ và cảm biến quán tính (IMU) ghi nhận vận tốc góc xoay $\omega(t)$, phục vụ cho việc tích hợp đa cảm biến ở pha dự báo trạng thái.
+
+Tham số vô tuyến được cấu hình cố định trong suốt quá trình đo và được tổng hợp trong Bảng \ref{tab:radio_config}.
 
 \begin{table}[H]
     \centering
@@ -28,44 +30,54 @@ Hệ thống thực nghiệm được xây dựng trên hai nút UWB sử dụng
                                         & Độ phân giải thời gian & xấp xỉ $1\text{ ns}$ \\
                                         & Trễ ăng-ten đã hiệu chuẩn & TX $16456$, RX $16325$ \\
         \midrule
+        Nền tảng xe tự hành & Cảm biến chuyển động & Odometry encoder bánh xe + IMU \\
         Thu thập dữ liệu & Giao tiếp truyền dữ liệu & UART $921600$ baud, ghi ra tệp CSV \\
         \bottomrule
     \end{tabular}
 \end{table}
 
-Việc lựa chọn kênh CH5 với băng thông $499{,}2\text{ MHz}$ cho phép đạt độ phân giải thời gian lý thuyết vào khoảng $2\text{ ns}$, tương ứng sai số cự ly khoảng $30\text{ cm}$ trong điều kiện lý tưởng khi xác định được chính xác thời điểm tới của xung đầu tiên. Trong thực tế, sai số này còn chịu ảnh hưởng của tỷ số tín hiệu trên nhiễu và điều kiện lan truyền, đặc biệt là trong trường hợp phi tầm nhìn thẳng.
+Việc lựa chọn kênh CH5 với băng thông $499{,}2\text{ MHz}$ cho phép đạt độ phân giải thời gian lý thuyết vào khoảng $2\text{ ns}$, tương ứng sai số cự ly khoảng $30\text{ cm}$ trong điều kiện lý tưởng khi xác định được chính xác thời điểm tới của xung đầu tiên. Trong thực tế, sai số này còn chịu ảnh hưởng của tỷ số tín hiệu trên nhiễu và điều kiện lan truyền, đặc biệt là trong trường hợp phi tầm nhìn thẳng do các vật cản hấp thụ và tán xạ năng lượng.
 
-\subsubsection{Quy trình thu thập và gán nhãn dữ liệu}
+\subsubsection{Quy trình thu thập và các kịch bản thực nghiệm}
 
-Dữ liệu được thu thập theo phương pháp kịch bản có kiểm soát: mỗi trạng thái kênh truyền được thiết lập bằng cách đặt một vật cản xác định trên đường truyền thẳng giữa Tag và Anchor, sau đó cố định vị trí và ghi nhận liên tục nhiều phép đo. Cự ly hình học giữa hai nút được giữ ở $3{,}15\text{ m}$ trong cả ba kịch bản nhằm loại bỏ ảnh hưởng của khoảng cách tới dạng sóng CIR, nhờ đó mô hình chỉ học các đặc trưng gắn với bản chất vật cản.
+Để phục vụ toàn diện cả hai bài toán: (1) nhận dạng trạng thái kênh truyền cùng lượng hóa nén mô hình nhúng và (2) bù trừ sai lệch cự ly kết hợp định vị bám quỹ đạo động xe tự hành, dữ liệu thực nghiệm được thu thập theo ba nhóm kịch bản chính:
 
-Ba kịch bản tương ứng với ba nhãn của bài toán phân loại được mô tả trong Bảng \ref{tab:scenarios}.
+\textbf{1. Kịch bản đo tĩnh (Static):} 
+Nhằm khảo sát chi tiết đặc tính thống kê cự ly đo và dạng sóng đáp ứng xung kênh truyền, hệ thống thực hiện đo đạc cố định tại vị trí chuẩn với 5 điều kiện truyền dẫn:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textit{LOS:} Đường truyền thông thoáng hoàn toàn giữa Tag và Anchor.
+    \item \textit{Board:} Tấm bảng chắn trực tiếp trên đường truyền thẳng giữa hai nút.
+    \item \textit{Glass:} Tấm kính chắn ngang đường truyền thẳng.
+    \item \textit{Table:} Tấm mặt bàn gỗ dày chắn ngang vùng Fresnel của sóng vô tuyến.
+    \item \textit{Wall (NLOS):} Tường ngăn giữa các phòng chắn hoàn toàn đường truyền trực diện.
+\end{itemize}
+Mỗi trạng thái ghi nhận $1.000$ mẫu đo liên tục, tổng cộng $5.000$ mẫu, làm cơ sở phân tích độ tán xạ cự ly và năng lượng xung kênh truyền.
 
-\begin{table}[H]
-    \centering
-    \caption{Các kịch bản thu thập dữ liệu và nhãn tương ứng}
-    \label{tab:scenarios}
-    \begin{tabular}{clllc}
-        \toprule
-        \textbf{Nhãn} & \textbf{Kịch bản} & \textbf{Vật cản trên đường truyền} & \textbf{Cự ly} & \textbf{Số mẫu} \\
-        \midrule
-        0 & LOS & Không có vật cản (tầm nhìn thẳng) & $3{,}15\text{ m}$ & $10.000$ \\
-        1 & Board & Tấm bảng gỗ chắn đường truyền & $3{,}15\text{ m}$ & $10.000$ \\
-        2 & Glass & Tấm kính chắn đường truyền & $3{,}15\text{ m}$ & $10.000$ \\
-        \midrule
-        \multicolumn{4}{r}{\textbf{Tổng số mẫu}} & \textbf{30.000} \\
-        \bottomrule
-    \end{tabular}
-\end{table}
+\textbf{2. Kịch bản đo động đa trạng thái (Dynamic):} 
+Nhằm xây dựng tập dữ liệu phong phú phục vụ huấn luyện và đánh giá năng lực tổng quát hóa của mô hình học sâu, dữ liệu được thu thập liên tục trong môi trường động với các vật cản thay đổi. Bộ dữ liệu thu thập gồm $140.000$ mẫu bao phủ đầy đủ 5 trạng thái kênh truyền: LOS, Board, Glass, Wall và Table ($28.000$ mẫu cho mỗi trạng thái), bảo đảm tính cân bằng giữa các lớp.
 
-\textbf{Kịch bản LOS:} Hai nút được đặt trong tầm nhìn thẳng, không có vật cản và không có người di chuyển giữa hai nút trong quá trình đo. Đây là kịch bản tham chiếu phản ánh trạng thái lan truyền lý tưởng.
+\textbf{3. Kịch bản chuyển động thực tế của xe tự hành (Moving Robot Trajectories):}
+Hệ thống 4 Anchor được lắp đặt cố định tại 4 góc phòng với tọa độ hình học xác định chính xác bằng máy đo khoảng cách laser:
+\begin{equation}
+\begin{aligned}
+A_1 &= (0,\; 0)\text{ mm}, &\quad A_2 &= (0,\; 5909)\text{ mm}, \\
+A_3 &= (10236,\; 5909)\text{ mm}, &\quad A_4 &= (10236,\; 0)\text{ mm}
+\end{aligned}
+\end{equation}
+Tag UWB được gắn trên xe tự hành và di chuyển theo các quỹ đạo khép kín trong phòng với các vật cản thực tế phân bố ngẫu nhiên (bàn làm việc, bảng biểu, người di chuyển):
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textit{Quỹ đạo thẳng ($6163\text{ mm}$):} Xe chuyển động thẳng tịnh tiến từ tọa độ $(301, 789)\text{ mm}$ đến $(6163, 789)\text{ mm}$, gồm $3.621$ mẫu chu kỳ đo. Tập dữ liệu này được sử dụng để huấn luyện mô hình Tiny CNN học quan hệ hồi quy giữa đặc trưng xung CIR/PHY và độ lệch cự ly thực tế (Range Bias $\hat{b}_i$).
+    \item \textit{Quỹ đạo vuông ($2400 \times 3618\text{ mm}$):} Xe xuất phát từ tọa độ $(6163, 789)\text{ mm}$ và hoàn thành vòng di chuyển khép kín, ghi nhận $6.281$ mẫu chu kỳ đo.
+    \item \textit{Quỹ đạo chữ nhật ($8294 \times 3609\text{ mm}$):} Xe xuất phát từ $(301, 789)\text{ mm}$ và di chuyển theo chu vi chữ nhật bao quát diện tích lớn của phòng thí nghiệm, ghi nhận $11.371$ mẫu chu kỳ đo.
+\end{itemize}
 
-\textbf{Kịch bản Board:} Một tấm bảng gỗ được dựng vuông góc với đường nối Tag -- Anchor và cắt ngang đường truyền thẳng. Gỗ hấp thụ và tán xạ năng lượng mạnh ở dải tần số hoạt động của UWB, đồng thời bản chất không đồng nhất của vật liệu tạo ra cấu trúc đa đường phức tạp phía sau xung đầu tiên.
+\subsubsection{Định dạng dữ liệu ghi nhận và trích xuất đặc trưng}
 
-\textbf{Kịch bản Glass:} Một tấm kính được đặt tương tự như kịch bản Board. Khác với gỗ, kính có hằng số điện môi tương đối lớn nên vừa phản xạ một phần năng lượng tại mặt phân cách, vừa cho phần lớn năng lượng xuyên qua với vận tốc lan truyền bị giảm. Đây là kịch bản có mức độ thách thức cao nhất đối với bài toán phân loại, như phân tích ở mục \ref{subsec:phan_tich_cir}.
+Mỗi chu kỳ đo được ghi nhận đồng bộ thành một dòng dữ liệu với các trường thông tin:
+\begin{enumerate}[leftmargin=1.5cm]
+    \item \textbf{Chuỗi CIR và vị trí xung đầu tiên:} Chuỗi $1016$ điểm mẫu đáp ứng xung kênh truyền, chỉ số xung đầu tiên $\text{FP}$ và 3 biên độ đỉnh thành phần ($\text{FP\_AMP1}, \text{FP\_AMP2}, \text{FP\_AMP3}$).
+    \item \textbf{Đặc trưng kênh vật lý (PHY):} Công suất tổng của tín hiệu $\text{CIR\_PWR}$, độ lệch chuẩn nhiễu nền $\text{STDEV\_NOISE}$, biên độ nhiễu cực đại $\text{MAX\_NOISE}$, và giá trị cự ly đo thô $d_{\text{meas}}$ do chip DW1000 tính toán.
+    \item \textbf{Dữ liệu Odometry và IMU:} Tích phân dịch chuyển bánh xe, vận tốc di chuyển $v(t)$, vận tốc góc $\omega(t)$ và dấu thời gian hệ thống $\Delta t$.
+\end{enumerate}
 
-\subsubsection{Định dạng dữ liệu ghi nhận}
-
-Mỗi phép đo được ghi thành một dòng trong tệp CSV với các trường sau: nhãn của kịch bản, mã định danh Anchor, giá trị cự ly đo được do phần cứng trả về, chỉ số của xung đầu tiên cùng ba giá trị biên độ liên quan, các thống kê nhiễu nền và quan trọng nhất là chuỗi $1016$ điểm mẫu của đáp ứng xung kênh truyền. Chuỗi CIR là trường dữ liệu duy nhất được đưa vào mô hình học máy; các trường còn lại chỉ phục vụ cho việc kiểm tra chất lượng dữ liệu.
-
-Một điểm cần lưu ý về trường cự ly do phần cứng trả về: giá trị này không được sử dụng làm nhãn hay làm căn cứ đánh giá trong khóa luận. Lý do là ở giai đoạn thu thập hiện tại, phép đo chịu ảnh hưởng của trễ hệ thống chưa được bù trừ triệt để và của sai số phi tầm nhìn thẳng, nên giá trị cự ly ghi nhận có độ tán xạ lớn và không phản ánh đúng khoảng cách hình học thực tế. Nhãn của dữ liệu vì vậy được xác lập theo kịch bản có kiểm soát, vốn là cách gán nhãn đáng tin cậy hơn trong điều kiện thí nghiệm này. Việc hiệu chỉnh trường cự ly để sử dụng cho bài toán ước lượng sai số là nội dung của giai đoạn nghiên cứu tiếp theo và được trình bày trong mục \ref{sec:hanche}.
+Sự kết hợp giữa đặc trưng hình thái xung CIR và các tham số kênh vật lý PHY cung cấp đầy đủ thông tin về mức độ suy giảm năng lượng và tán xạ đa đường, tạo tiền đề vững chắc cho việc nhận dạng và bù sai số đo cự ly.

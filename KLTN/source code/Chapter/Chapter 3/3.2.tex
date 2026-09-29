@@ -1,39 +1,63 @@
 \subsection{Tiền xử lý dữ liệu và phân chia tập dữ liệu}
 
-\subsubsection{Trích xuất cửa sổ đáp ứng xung quanh xung đầu tiên}
+\subsubsection{Trích xuất vector đặc trưng kết hợp 57 chiều}
 
-Đầu vào của mô hình là một vector $50$ chiều được trích từ chuỗi CIR gốc theo công thức:
+Đầu vào của mô hình học sâu là vector đặc trưng kết hợp $57$ chiều, bao gồm $50$ mẫu đáp ứng xung kênh truyền quanh xung đầu tiên và $7$ đặc trưng kênh vật lý:
 \begin{equation}
-\mathbf{x} = \left[ \text{CIR}[\text{FP} - 2],\; \text{CIR}[\text{FP} - 1],\; \dots,\; \text{CIR}[\text{FP} + 47] \right]
+\mathbf{x} = \left[ \mathbf{x}_{\text{CIR}},\; \mathbf{x}_{\text{PHY}} \right] \in \mathbb{R}^{57}
+\label{eq:feature_vector}
+\end{equation}
+trong đó:
+\begin{equation}
+\mathbf{x}_{\text{CIR}} = \left[ \text{CIR}[\text{FP} - 2],\; \text{CIR}[\text{FP} - 1],\; \dots,\; \text{CIR}[\text{FP} + 47] \right] \in \mathbb{R}^{50}
 \label{eq:window_extract}
 \end{equation}
-trong đó $\text{FP}$ là chỉ số của xung đầu tiên do phần cứng DW1000 xác định. Việc lấy hai điểm mẫu phía trước xung đầu tiên nhằm bảo toàn thông tin về mức nền nhiễu ngay sát trước xung, vốn là đại lượng phân biệt hữu ích giữa các trạng thái kênh truyền, đồng thời tạo khoảng đệm an toàn cho trường hợp thuật toán phát hiện xung đầu tiên bị lệch sớm một vài mẫu. Bốn mươi tám điểm mẫu còn lại bao trùm toàn bộ sườn lên, đỉnh xung và các thành phần đa đường ban đầu, tương ứng khoảng thời gian quan sát gần $50\text{ ns}$ sau thời điểm tới.
+và
+\begin{equation}
+\begin{aligned}
+\mathbf{x}_{\text{PHY}} = [ &\text{CIR\_PWR},\; \text{FP\_AMP1},\; \text{FP\_AMP2},\; \text{FP\_AMP3}, \\
+&\text{STDEV\_NOISE},\; \text{MAX\_NOISE},\; d_{\text{meas}} ] \in \mathbb{R}^7
+\end{aligned}
+\label{eq:phy_extract}
+\end{equation}
 
-Trường hợp cửa sổ vượt ra ngoài biên của chuỗi $1016$ điểm mẫu, việc trích xuất được xử lý bằng cách dịch toàn bộ cửa sổ vào phía trong để luôn thu được đủ $50$ điểm mẫu. So với việc đưa toàn bộ $1016$ điểm mẫu vào mô hình, cách trích cửa sổ này giảm kích thước đầu vào hơn $20$ lần, qua đó giảm trực tiếp số tham số của tầng vào và loại bỏ vùng nhiễu xa không mang thông tin phân biệt.
+Việc trích xuất cửa sổ $50$ mẫu quanh $\text{FP}$ giúp tập trung vào sườn lên, đỉnh xung và các thành phần đa đường ban đầu, loại bỏ hơn $95\%$ vùng nhiễu xa của chuỗi $1016$ điểm mẫu ban đầu. Trong khi đó, $7$ đặc trưng kênh vật lý bổ sung thông tin toàn cục về công suất tín hiệu thu được, tỷ số giữa năng lượng xung đầu tiên với nền nhiễu và cự ly hình học đo được. Sự kết hợp này bảo đảm mô hình khai thác đồng thời cả hình thái cục bộ của sóng vô tuyến lẫn mức độ suy hao năng lượng tổng thể của kênh truyền.
 
 \subsubsection{Chuẩn hóa dữ liệu}
 
-Biên độ của chuỗi CIR biến thiên trong dải rộng tùy theo mức suy hao của kênh truyền, do đó dữ liệu được chuẩn hóa Z-score theo công thức \eqref{eq:zscore}. Các hệ số $\mu_j$ và $\sigma_j$ được ước lượng chỉ trên tập huấn luyện, sau đó áp dụng nguyên trạng cho tập kiểm định và tập kiểm tra. Quy tắc này bảo đảm tập kiểm tra không tham gia vào bất kỳ bước tính toán nào của quá trình huấn luyện, tránh hiện tượng rò rỉ thông tin và bảo đảm kết quả đánh giá phản ánh đúng khả năng tổng quát hóa của mô hình.
+Biên độ của các điểm mẫu CIR và các đại lượng kênh vật lý có đơn vị và thang đo biến thiên rất rộng (ví dụ công suất tín hiệu và cự ly đo tính bằng milimet có thể lên tới hàng nghìn, trong khi mức nhiễu chỉ ở mức vài chục đến vài trăm). Do đó, dữ liệu được chuẩn hóa Z-score theo từng đặc trưng:
+\begin{equation}
+z_{j} = \frac{x_{j} - \mu_{j}}{\sigma_{j}},\quad j = 1, \dots, 57
+\label{eq:zscore_57}
+\end{equation}
+Các hệ số kỳ vọng $\mu_j$ và độ lệch chuẩn $\sigma_j$ được tính toán hoàn toàn trên tập huấn luyện, sau đó áp dụng cố định cho tập kiểm định và tập kiểm tra, bảo đảm không có hiện tượng rò rỉ dữ liệu giữa các tập.
 
 \subsubsection{Phân chia tập dữ liệu}
 
-Ba tệp dữ liệu thu thập từ ba kịch bản được gộp thành một tập $30.000$ mẫu. Thứ tự các mẫu được xáo trộn bằng bộ sinh số ngẫu nhiên có khóa cố định (giá trị $456$) trước khi chia tập, nhằm loại bỏ ảnh hưởng của thứ tự thu thập theo thời gian. Tập dữ liệu sau đó được chia theo tỷ lệ $60\%$ -- $20\%$ -- $20\%$ tương ứng cho huấn luyện, kiểm định và kiểm tra, sử dụng phương pháp chia phân tầng để tỷ lệ ba nhãn được giữ nguyên trong cả ba tập. Cách chia phân tầng là cần thiết vì kết quả đánh giá trên từng nhãn sẽ bị sai lệch nếu một tập nào đó có tỷ lệ lớp khác biệt đáng kể so với toàn bộ dữ liệu.
+Để đánh giá toàn diện năng lực của các mô hình trong nhiều tình huống thực tế, dữ liệu được chia theo tỷ lệ $60\%$ huấn luyện (Train), $20\%$ kiểm định (Validation) và $20\%$ kiểm tra (Test). Quá trình phân chia sử dụng phương pháp phân tầng ngẫu nhiên (Stratified Split) với khóa ngẫu nhiên cố định ($456$) để tỷ lệ các lớp được duy trì đồng đều ở cả ba tập.
+
+Các kịch bản đánh giá tương ứng với các cấu hình nhãn được tổng hợp trong Bảng \ref{tab:data_split}:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Cấu hình 5 lớp toàn diện ($140.000$ mẫu):} Gồm đầy đủ các trạng thái LOS, Board, Glass, Wall và Table.
+    \item \textbf{Cấu hình 4 lớp ($110.000$ mẫu):} Gồm LOS, Board, Glass, Wall (loại bỏ trạng thái Table để tập trung vào các vật cản điển hình của cấu trúc phòng).
+    \item \textbf{Cấu hình 3 lớp cơ bản ($80.000$ mẫu):} Gồm LOS, Board, Table.
+\end{itemize}
 
 \begin{table}[H]
     \centering
-    \caption{Phân bố số mẫu theo nhãn trong ba tập dữ liệu}
+    \caption{Phân bố số lượng mẫu trong các cấu hình tập dữ liệu đánh giá}
     \label{tab:data_split}
-    \begin{tabular}{lcccc}
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{lccccc}
         \toprule
-        \textbf{Nhãn} & \textbf{Tập huấn luyện ($60\%$)} & \textbf{Tập kiểm định ($20\%$)} & \textbf{Tập kiểm tra ($20\%$)} & \textbf{Tổng} \\
+        \textbf{Cấu hình tập nhãn} & \textbf{Số lớp} & \textbf{Tập huấn luyện ($60\%$)} & \textbf{Tập kiểm định ($20\%$)} & \textbf{Tập kiểm tra ($20\%$)} & \textbf{Tổng số mẫu} \\
         \midrule
-        LOS   & $6.000$ & $2.000$ & $2.000$ & $10.000$ \\
-        Board & $6.000$ & $2.000$ & $2.000$ & $10.000$ \\
-        Glass & $6.000$ & $2.000$ & $2.000$ & $10.000$ \\
-        \midrule
-        \textbf{Tổng} & $\mathbf{18.000}$ & $\mathbf{6.000}$ & $\mathbf{6.000}$ & $\mathbf{30.000}$ \\
+        Toàn diện (LOS, Board, Glass, Wall, Table) & 5 & $84.000$ & $28.000$ & $28.000$ & $140.000$ \\
+        Bốn lớp (LOS, Board, Glass, Wall)           & 4 & $66.000$ & $22.000$ & $22.000$ & $110.000$ \\
+        Ba lớp cơ bản (LOS, Board, Table)          & 3 & $48.000$ & $16.000$ & $16.000$ & $80.000$ \\
         \bottomrule
     \end{tabular}
+    }
 \end{table}
 
-Do dữ liệu được ghi liên tục trong từng kịch bản với cùng một thiết lập hình học, các mẫu kề nhau trong cùng một tệp có mức tương quan thời gian cao. Việc xáo trộn toàn cục trước khi chia tập loại bỏ ảnh hưởng của thứ tự thu thập, nhưng đồng thời khiến những mẫu gần giống nhau về mặt nội dung có thể xuất hiện ở cả tập huấn luyện và tập kiểm tra. Hệ quả là kết quả đánh giá trong chương này cần được hiểu là giới hạn trên của năng lực phân loại trong cùng một môi trường đo, thay vì con số ước lượng cho khả năng tổng quát hóa sang môi trường mới. Một giao thức đánh giá chặt chẽ hơn là chia tập theo từng đoạn thời gian hoặc theo từng phiên đo độc lập, và đây được xác định là nội dung cần thực hiện ở giai đoạn nghiên cứu tiếp theo.
+Quy mô dữ liệu lớn ($80.000$ đến $140.000$ mẫu) bảo đảm tính hội tụ ổn định cho các mạng nơ-ron học sâu, đồng thời mang lại độ tin cậy thống kê cao cho các chỉ số đánh giá trên tập kiểm tra độc lập.

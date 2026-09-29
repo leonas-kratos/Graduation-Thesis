@@ -91,7 +91,19 @@ volatile unsigned long straightStartMs = 0;
 
 // Hệ số điều khiển đi thẳng
 float KP_HEADING = 3.8f;
+float KD_HEADING = 0.08f;               // TẦNG 4: Hệ số vi phân D dập tắt lắc lư góc
 float K_ENC_DIFF = 0.20f;
+
+// TẦNG 4: Thông số kháng nhiễu và làm êm cơ cấu chấp hành
+const float HEADING_DEADZONE_DEG = 0.5f;   // Vùng chết góc lái chống hiện tượng lắc đuôi
+const float V_MAX_WHEEL_MM_S     = 650.0f; // TẦNG 3: Vận tốc bánh xe tối đa vật lý (lọc xung gai encoder)
+const int   MAX_PWM_SLEW_STEP    = 8;      // Giới hạn dốc tăng giảm PWM mỗi 20ms (chống giật, trượt bánh)
+
+// Trạng thái vận tốc bánh xe và PWM mượt mà
+float vL_filtered = 0.0f;
+float vR_filtered = 0.0f;
+int currentPwmL   = 0;
+int currentPwmR   = 0;
 
 // Chu kỳ điều khiển (ms)
 const unsigned long STRAIGHT_INTERVAL_MS = 20;
@@ -155,10 +167,12 @@ struct KalmanFilter {
     float Q_angle;    // Nhiễu quá trình dự đoán (Encoder)
     float Q_bias;     // Nhiễu quá trình bias
     float R_measure;  // Nhiễu đo lường cảm biến (BNO055)
+    float yawRate;    // TẦNG 2: Vận tốc góc thực tế ước lượng (deg/s)
 
     void init(float initAngle = 0.0f) {
         angle = initAngle;
         bias  = 0.0f;
+        yawRate = 0.0f;
         P[0][0] = 1.0f; P[0][1] = 0.0f;
         P[1][0] = 0.0f; P[1][1] = 1.0f;
         Q_angle   = 0.001f;
@@ -167,9 +181,9 @@ struct KalmanFilter {
     }
 
     float update(float newAngleBNO, float rateEnc, float dt) {
-        // 1. Dự đoán trạng thái dựa trên tốc độ quay từ Encoder
+        // 1. Dự đoán trạng thái dựa trên tốc độ quay từ Encoder (đã qua lọc Tầng 3)
         float rate = rateEnc - bias;
-        angle += dt * rate;
+        angle = wrap180(angle + dt * rate);
 
         // Dự đoán hiệp phương sai
         P[0][0] += dt * (dt * P[1][1] - P[0][1] - P[1][0] + Q_angle);
@@ -185,6 +199,7 @@ struct KalmanFilter {
 
         angle = wrap180(angle + K0 * y);
         bias += K1 * y;
+        yawRate = rate;
 
         float P00_temp = P[0][0];
         float P01_temp = P[0][1];
@@ -201,16 +216,30 @@ struct KalmanFilter {
 KalmanFilter kfHeading;
 
 float readHeadingRaw() {
+    static float lastValidHeading = 0.0f;
     uint8_t e[2];
-    if (!bnoRead(0x1A, 2, e)) return 0.0f;
+    // TẦNG 1: Fail-safe chống sập đọc I2C do nhiễu xung động cơ, giữ lại góc trước
+    if (!bnoRead(0x1A, 2, e)) return lastValidHeading;
     float d = to16(e[0], e[1]) / 16.0f + 180.0f;
     while (d <    0.0f) d += 360.0f;
     while (d >= 360.0f) d -= 360.0f;
+    lastValidHeading = d;
     return d;
 }
 
+// TẦNG 1: Lọc thông thấp (EMA) góc thô BNO055 để loại bỏ rung lắc cơ học
 float readHeadingMap() {
-    return wrap180(readHeadingRaw() - headingZeroRaw + STARTUP_MAP_HEADING_DEG);
+    static float filteredHeadingMap = 0.0f;
+    static bool initHeadingFilter   = false;
+    float rawMap = wrap180(readHeadingRaw() - headingZeroRaw + STARTUP_MAP_HEADING_DEG);
+    if (!initHeadingFilter) {
+        filteredHeadingMap = rawMap;
+        initHeadingFilter  = true;
+    } else {
+        float diff = wrap180(rawMap - filteredHeadingMap);
+        filteredHeadingMap = wrap180(filteredHeadingMap + 0.70f * diff);
+    }
+    return filteredHeadingMap;
 }
 
 // ============================================================
@@ -355,6 +384,10 @@ void processPiCommand(const char* cmd) {
         trimPwmL = 0;
         trimPwmR = 0;
         encDiffOffset = 0.0f;
+        vL_filtered = 0.0f;
+        vR_filtered = 0.0f;
+        currentPwmL = 0;
+        currentPwmR = 0;
         navState  = NAV_DRIVE_STRAIGHT;
         robotMode = MODE_RUN;
         Serial.println(">>> CMD,START: Bat dau di thang!");
@@ -367,6 +400,10 @@ void processPiCommand(const char* cmd) {
         trimPwmL = 0;
         trimPwmR = 0;
         encDiffOffset = 0.0f;
+        currentPwmL = 0;
+        currentPwmR = 0;
+        vL_filtered = 0.0f;
+        vR_filtered = 0.0f;
         Serial.println(">>> CMD,STOP: Dung xe!");
         return;
     }
@@ -382,6 +419,10 @@ void processPiCommand(const char* cmd) {
             encDiffOffset = 0.0f;
             trimPwmL = 0;
             trimPwmR = 0;
+            vL_filtered = 0.0f;
+            vR_filtered = 0.0f;
+            currentPwmL = 0;
+            currentPwmR = 0;
             straightStartMs = millis();
             lastControlMs   = millis();
             navState  = NAV_DRIVE_STRAIGHT;
@@ -397,6 +438,8 @@ void processPiCommand(const char* cmd) {
             trimPwmL = 0;
             trimPwmR = 0;
             encDiffOffset = 0.0f;
+            currentPwmL = 0;
+            currentPwmR = 0;
             pauseStartMs = millis();
             navState = NAV_PAUSE_AFTER_STRAIGHT;
             robotMode = MODE_RUN;
@@ -445,6 +488,17 @@ void processPiCommand(const char* cmd) {
             KP_HEADING = atof(sKp);
             Serial.print(">>> Cap nhat KP_HEADING = ");
             Serial.println(KP_HEADING, 2);
+        }
+        return;
+    }
+
+    // CMD,KD,<val> -> đổi hệ số KD_HEADING
+    if (strcmp(name, "KD") == 0) {
+        char* sKd = strtok(NULL, ",");
+        if (sKd) {
+            KD_HEADING = atof(sKd);
+            Serial.print(">>> Cap nhat KD_HEADING = ");
+            Serial.println(KD_HEADING, 3);
         }
         return;
     }
@@ -603,22 +657,48 @@ void loop() {
         cR = encRight;
         interrupts();
 
-        // Quãng đường di chuyển trong chu kỳ dt của 2 bánh (mm)
-        float dL = ((cL - prevEncL) / leftPPR) * wheelCirc;
-        float dR = ((cR - prevEncR) / rightPPR) * wheelCirc;
+        // ============================================================
+        // TẦNG 3: LỌC NHIỄU XUNG ENCODER & GIỚI HẠN VẬN TỐC VẬT LÝ
+        // ============================================================
+        float dL_raw = ((cL - prevEncL) / leftPPR) * wheelCirc;
+        float dR_raw = ((cR - prevEncR) / rightPPR) * wheelCirc;
         prevEncL = cL;
         prevEncR = cR;
 
-        // Vận tốc góc tính từ encoder (deg/s)
+        // Vận tốc thô 2 bánh xe (mm/s)
+        float vL_raw = dL_raw / dt;
+        float vR_raw = dR_raw / dt;
+
+        // 3a. Outlier Rejection: Loại bỏ các xung gai bất thường do nhiễu EMI
+        if (fabs(vL_raw) > V_MAX_WHEEL_MM_S) {
+            vL_raw = vL_filtered;
+        }
+        if (fabs(vR_raw) > V_MAX_WHEEL_MM_S) {
+            vR_raw = vR_filtered;
+        }
+
+        // 3b. Low-Pass Filter (EMA) làm mịn vận tốc 2 bánh xe
+        vL_filtered = 0.70f * vL_raw + 0.30f * vL_filtered;
+        vR_filtered = 0.70f * vR_raw + 0.30f * vR_filtered;
+
+        float dL = vL_filtered * dt;
+        float dR = vR_filtered * dt;
+
+        // Vận tốc góc thân xe từ encoder đã được lọc sạch (deg/s)
         float rateEnc = ((dL - dR) / WHEEL_BASE_MM) * (180.0f / 3.14159265f) / dt;
 
-        // Góc hướng đo từ BNO055 (deg)
+        // ============================================================
+        // TẦNG 1 & TẦNG 2: ĐO GÓC THÔ & DUNG HỢP CẢM BIẾN (KALMAN)
+        // ============================================================
+        // Góc hướng đo từ BNO055 (đã qua fail-safe và lọc thông thấp ở Tầng 1)
         float bnoAngle = readHeadingMap();
 
-        // Hợp nhất dữ liệu cảm biến bằng bộ lọc Kalman (luôn cập nhật liên tục mọi trạng thái)
+        // Hợp nhất dữ liệu cảm biến bằng bộ lọc Kalman (Tầng 2)
         float filteredHeading = kfHeading.update(bnoAngle, rateEnc, dt);
 
-        // State machine điều khiển trong loop
+        // ============================================================
+        // TẦNG 4: BỘ ĐIỀU KHIỂN KHÁNG NHIỄU & LÀM ÊM CƠ CẤU CHẤP HÀNH
+        // ============================================================
         switch (navState) {
             case NAV_DRIVE_STRAIGHT: {
                 // Quãng đường tích luỹ của từng bánh từ lúc bắt đầu đoạn thẳng (mm)
@@ -634,27 +714,41 @@ void loop() {
                     currentBasePwm = START_PWM_MIN + progress * ((float)BASE_PWM - START_PWM_MIN);
                 }
 
-                // 1. Sai số góc hướng so với targetHeading hiện tại
+                // 4a. Sai số góc hướng so với targetHeading hiện tại
                 float headingErr = wrap180(targetHeading - filteredHeading);
 
-                // 2. Bù lái kết hợp góc (Kalman) + lệch quãng đường 2 bánh (Encoder)
-                float steering = (KP_HEADING * headingErr * GYRO_Z_SIGN) - (K_ENC_DIFF * distDiff);
+                // 4b. Deadzone: Vùng chết sai số góc để tránh hiện tượng đánh võng/lắc đuôi khi đã đi thẳng
+                float effHeadingErr = headingErr;
+                if (fabs(headingErr) <= HEADING_DEADZONE_DEG) {
+                    effHeadingErr = 0.0f;
+                }
+
+                // 4c. Điều khiển PD: Thêm vi phân D trên yawRate để dập tắt dao động lắc lư
+                float pTerm = KP_HEADING * effHeadingErr * GYRO_Z_SIGN;
+                float dTerm = - (KD_HEADING * kfHeading.yawRate * GYRO_Z_SIGN);
+                float steering = pTerm + dTerm - (K_ENC_DIFF * distDiff);
 
                 // Giới hạn steering theo PWM hiện tại để tránh 1 bánh bị hãm quá mức lúc khởi động mềm
                 float maxSteer = currentBasePwm * 0.45f;
                 if (maxSteer < 6.0f) maxSteer = 6.0f;
                 steering = constrain(steering, -maxSteer, maxSteer);
 
-                int pwmL = constrain((int)(currentBasePwm + steering + trimPwmL), 0, 255);
-                int pwmR = constrain((int)(currentBasePwm - steering + trimPwmR), 0, 255);
-                setWheelPWM(pwmL, pwmR);
+                int targetPwmL = constrain((int)(currentBasePwm + steering + trimPwmL), 0, 255);
+                int targetPwmR = constrain((int)(currentBasePwm - steering + trimPwmR), 0, 255);
+
+                // 4d. Slew Rate Limiter: Giới hạn gia tốc thay đổi PWM mỗi 20ms chống trượt bánh và giật motor
+                currentPwmL = constrain(targetPwmL, currentPwmL - MAX_PWM_SLEW_STEP, currentPwmL + MAX_PWM_SLEW_STEP);
+                currentPwmR = constrain(targetPwmR, currentPwmR - MAX_PWM_SLEW_STEP, currentPwmR + MAX_PWM_SLEW_STEP);
+
+                setWheelPWM(currentPwmL, currentPwmR);
                 break;
             }
 
             case NAV_PAUSE_AFTER_STRAIGHT: {
                 setWheelPWM(0, 0);
+                currentPwmL = 0;
+                currentPwmR = 0;
                 if (nowMs - pauseStartMs >= PAUSE_BETWEEN_STATES_MS) {
-                    // Cập nhật target heading: quay trái 90 độ (trừ đi TARGET_TURN_DEG)
                     targetHeading = wrap180(targetHeading - TARGET_TURN_DEG);
                     navState = NAV_TURN_LEFT;
                     Serial.print(">>> [NAV] Quay trai 90 do. Huong muc tieu: ");
@@ -667,23 +761,25 @@ void loop() {
             case NAV_TURN_LEFT: {
                 float turnErr = wrap180(targetHeading - filteredHeading);
 
-                if (abs(turnErr) <= TURN_TOLERANCE_DEG) {
+                if (fabs(turnErr) <= TURN_TOLERANCE_DEG) {
                     setWheelPWM(0, 0);
+                    currentPwmL = 0;
+                    currentPwmR = 0;
                     navState = NAV_PAUSE_AFTER_TURN;
                     pauseStartMs = nowMs;
                     Serial.print(">>> [NAV] Quay xong! Goc hien tai: ");
                     Serial.print(filteredHeading, 1);
                     Serial.println(" deg");
                 } else {
-                    // P controller quay góc tại chỗ
-                    float pTerm = abs(turnErr) * KP_TURN;
-                    int turnPwm = constrain((int)pTerm, TURN_PWM_MIN, TURN_PWM_MAX);
+                    // PD controller quay góc tại chỗ với giảm tốc mượt
+                    float absErr = fabs(turnErr);
+                    float pTerm = absErr * KP_TURN;
+                    float dTerm = - (0.04f * fabs(kfHeading.yawRate));
+                    int turnPwm = constrain((int)(pTerm + dTerm), TURN_PWM_MIN, TURN_PWM_MAX);
 
                     if (turnErr < 0) {
-                        // Cần quay trái: bánh trái lùi, bánh phải tiến
                         setWheelPWM(-turnPwm, turnPwm);
                     } else {
-                        // Lỡ lố sang trái -> quay phải bù lại: bánh trái tiến, bánh phải lùi
                         setWheelPWM(turnPwm, -turnPwm);
                     }
                 }
@@ -692,8 +788,9 @@ void loop() {
 
             case NAV_PAUSE_AFTER_TURN: {
                 setWheelPWM(0, 0);
+                currentPwmL = 0;
+                currentPwmR = 0;
                 if (nowMs - pauseStartMs >= PAUSE_BETWEEN_STATES_MS) {
-                    // Reset mốc encoder cho đoạn thẳng tiếp theo
                     noInterrupts();
                     startEncL = encLeft;
                     startEncR = encRight;
@@ -703,6 +800,8 @@ void loop() {
                     encDiffOffset = 0.0f;
                     trimPwmL = 0;
                     trimPwmR = 0;
+                    vL_filtered = 0.0f;
+                    vR_filtered = 0.0f;
                     straightStartMs = millis();
                     lastControlMs   = millis();
                     navState = NAV_DRIVE_STRAIGHT;

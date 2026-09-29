@@ -18,12 +18,12 @@
 
 #define TIME_SLOT_MS          0
 #define RESPONSE_TIMEOUT_MS   8
-#define CYCLE_DELAY_MS        0
+#define CYCLE_DELAY_MS        3
 #define MAX_RETRIES_PER_CYCLE 3
 
 /* Device IDs */
 #define MY_INITIATOR_DEVICE_ID 0x5678
-#define ANCHOR_1 0x1001
+#define ANCHOR_1 0x1003
 #define ANCHOR_2 0x1002
 #define ANCHOR_3 0x1003
 #define ANCHOR_4 0x1004

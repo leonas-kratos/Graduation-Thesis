@@ -6,56 +6,56 @@
 
 \subsection*{Tính cấp thiết của đề tài}
 
-Các dịch vụ dựa trên vị trí trong nhà đang được ứng dụng rộng rãi trong quản lý kho bãi, giám sát an toàn lao động, điều hướng robot tự hành và nhiều lĩnh vực khác. Trong số các công nghệ định vị vô tuyến hiện có, công nghệ băng siêu rộng (Ultra-Wideband -- UWB) đạt được độ chính xác ở mức dưới decimet nhờ băng thông rất lớn, cho phép đo thời gian truyền sóng với độ phân giải thời gian cao.
+Các dịch vụ dựa trên vị trí trong nhà đang được ứng dụng rộng rãi trong quản lý kho bãi, giám sát an toàn lao động, điều hướng robot tự hành và nhiều lĩnh vực khác. Trong số các công nghệ định vị vô tuyến hiện có, công nghệ băng siêu rộng (Ultra-Wideband -- UWB) đạt độ chính xác ở mức dưới decimet nhờ băng thông lớn, cho phép đo thời gian truyền sóng với độ phân giải thời gian cao.
 
-Hạn chế lớn nhất của định vị UWB trong môi trường thực tế là hiện tượng truyền sóng phi tầm nhìn thẳng. Khi đường truyền thẳng giữa thiết bị di động và thiết bị cố định bị che chắn bởi vật cản, xung đầu tiên mà máy thu phát hiện được đến muộn hơn đường truyền trực tiếp, gây ra sai số đo cự ly dương có hệ thống với độ lớn phụ thuộc vào vật liệu và độ dày của vật cản. Do sai số này mang tính hệ thống, việc hiệu chỉnh nó đòi hỏi phải nhận dạng được trạng thái kênh truyền và phân biệt được loại vật cản gây ra sai lệch.
+Hạn chế lớn của định vị UWB trong môi trường thực tế là hiện tượng truyền sóng phi tầm nhìn thẳng (NLOS). Khi đường truyền thẳng giữa Tag và Anchor bị che chắn, xung đầu tiên mà máy thu phát hiện được đến muộn hơn đường truyền trực tiếp, gây sai số đo cự ly dương có hệ thống. Độ lớn sai số phụ thuộc vật liệu và độ dày vật cản. Do sai số mang tính hệ thống, việc hiệu chỉnh đòi hỏi nhận dạng được trạng thái kênh truyền và, trong điều kiện lý tưởng, ước lượng được mức lệch cự ly tương ứng.
 
-Về phương diện triển khai, có hai ràng buộc đối lập cần được giải quyết đồng thời. Nếu đưa toàn bộ chuỗi đáp ứng xung kênh truyền (Channel Impulse Response -- CIR) gồm $1016$ điểm mẫu về máy chủ trung tâm để xử lý, kênh truyền vô tuyến sẽ bị nghẽn khi số lượng thiết bị tăng và thời lượng pin của các nút di động bị suy giảm nhanh. Ngược lại, nếu đưa các mô hình học sâu có độ chính xác cao xuống chạy trực tiếp trên vi điều khiển của nút mạng, dung lượng bộ nhớ và năng lực tính toán hạn chế của thiết bị sẽ không đáp ứng được. Giải quyết được mâu thuẫn này là điều kiện để hiện thực hóa các hệ thống định vị UWB quy mô lớn.
+Về triển khai, có hai ràng buộc đối lập cần cân nhắc đồng thời. Nếu đưa toàn bộ chuỗi đáp ứng xung kênh truyền (Channel Impulse Response -- CIR) gồm $1016$ điểm mẫu về máy chủ trung tâm, kênh vô tuyến dễ bị nghẽn khi số thiết bị tăng và thời lượng pin của nút di động suy giảm nhanh. Ngược lại, nếu đưa mô hình học sâu lớn xuống chạy trực tiếp trên vi điều khiển của nút mạng, dung lượng bộ nhớ và năng lực tính toán thường không đủ. Việc dung hòa hai ràng buộc này là điều kiện quan trọng để hiện thực hóa hệ thống định vị UWB quy mô lớn trên thiết bị nhúng.
 
 \subsection*{Mục tiêu nghiên cứu}
 
-Mục tiêu tổng thể của đề tài là cải thiện độ chính xác định vị UWB trong nhà ở cả hai môi trường tầm nhìn thẳng và phi tầm nhìn thẳng. Để đạt được mục tiêu đó, khóa luận tập trung vào bài toán tiên quyết: nhận dạng trạng thái kênh truyền trực tiếp tại nút mạng. Các mục tiêu cụ thể bao gồm:
+Mục tiêu tổng thể của đề tài là cải thiện độ chính xác định vị UWB trong nhà ở cả môi trường tầm nhìn thẳng (LOS) và phi tầm nhìn thẳng (NLOS). Khóa luận tập trung giải quyết đồng bộ từ tầng nhận dạng đặc trưng kênh truyền đến tầng kết hợp định vị bám quỹ đạo động. Các mục tiêu cụ thể gồm:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item Phân tích đặc trưng hình thái của chuỗi CIR trong các kịch bản thực nghiệm khác nhau nhằm làm rõ cơ chế gây ra sai số cự ly ở mỗi trạng thái kênh truyền.
+    \item Phân tích đặc trưng hình thái của chuỗi CIR và đặc trưng kênh vật lý PHY trong các kịch bản thực nghiệm khác nhau nhằm làm rõ cơ chế gây sai số cự ly theo từng trạng thái kênh.
 
-    \item Thiết kế và huấn luyện một kiến trúc học máy nhẹ có khả năng phân biệt đồng thời trạng thái tầm nhìn thẳng và từng loại vật cản phi tầm nhìn thẳng, với số tham số và kích thước mô hình phù hợp với tài nguyên của vi điều khiển trên nút UWB.
+    \item Thiết kế và huấn luyện kiến trúc học sâu siêu nhẹ (dưới $10.000$ tham số) có khả năng phân biệt trạng thái kênh truyền, đồng thời ước lượng sai lệch cự ly (Range Bias) để bù vào phép đo.
 
-    \item Đề xuất và áp dụng kỹ thuật gập lớp toán học nhằm loại bỏ các phép biến đổi trung gian ở thời điểm suy luận, bảo đảm mô hình triển khai không phát sinh chi phí tính toán tăng thêm.
+    \item Lượng hóa mô hình sang định dạng số nguyên 8-bit (INT8) phù hợp ràng buộc bộ nhớ và tính toán của vi điều khiển trên nút UWB.
 
-    \item Lượng hóa mô hình sang định dạng số nguyên 8-bit và đánh giá định lượng mức suy giảm chất lượng so với phiên bản dấu phẩy động, cùng với việc so sánh đối chiếu với các kiến trúc phổ biến khác trên cùng bộ dữ liệu.
+    \item Đề xuất và hiện thực hóa thuật toán định vị bám quỹ đạo \textbf{CC-EKF} (\textit{Convolution Consensus Extended Kalman Filter}) tích hợp Odometry, IMU và cơ chế đồng thuận kiểm định $\chi^2$ ưu tiên Anchor LOS nhằm giảm ảnh hưởng của quan sát ngoại lai.
+
+    \item Đánh giá thực nghiệm trên nền tảng robot xe tự hành với hai quỹ đạo chuyển động (vuông và chữ nhật), đối chuẩn với Baseline EKF, EKF kết hợp cảm biến và KalmanNet.
 \end{itemize}
 
 \subsection*{Phương pháp nghiên cứu}
 
-Khóa luận kết hợp giữa nghiên cứu lý thuyết và nghiên cứu thực nghiệm:
+Khóa luận kết hợp nghiên cứu lý thuyết và thực nghiệm:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textit{Nghiên cứu lý thuyết:} Phân tích mô hình toán học của kênh truyền UWB và nguồn gốc sai số phi tầm nhìn thẳng; lý thuyết phân tích thành phần chính; lý thuyết điều chuẩn thưa $L_1$ và bài toán Lasso; nguyên lý lượng hóa affine và cơ chế suy luận số nguyên hoàn toàn 8-bit.
+    \item \textit{Nghiên cứu lý thuyết:} Phân tích mô hình toán học của kênh truyền UWB và nguồn gốc sai số NLOS; lý thuyết lọc Kalman mở rộng (EKF) tích hợp động học robot; nguyên lý kiểm định độ dư $\chi^2$; nguyên lý lượng hóa affine và suy luận số nguyên 8-bit.
 
-    \item \textit{Nghiên cứu thực nghiệm:} Xây dựng hệ thống thu thập dữ liệu trên phần cứng UWB thương mại; xây dựng luồng xử lý dữ liệu, huấn luyện, gập lớp và lượng hóa mô hình; đánh giá hiệu năng phân loại đa lớp trên tập kiểm tra độc lập và so sánh đối chiếu với các kiến trúc tham chiếu.
+    \item \textit{Nghiên cứu thực nghiệm:} Xây dựng hệ thống thu thập dữ liệu trên phần cứng UWB DWM1001 và nền tảng xe tự hành; xây dựng luồng tiền xử lý đặc trưng $57$ chiều; huấn luyện và lượng hóa mô hình INT8; hiện thực hóa thuật toán CC-EKF và đánh giá sai số bám quỹ đạo trên tập kiểm tra độc lập.
 \end{itemize}
 
 \subsection*{Đối tượng và phạm vi nghiên cứu}
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textit{Đối tượng nghiên cứu:} Chuỗi đáp ứng xung kênh truyền thu nhận từ phần cứng thu phát UWB DecaWave DW1000 theo chuẩn IEEE 802.15.4a; các kỹ thuật thiết kế và tối ưu mô hình học máy cho thiết bị nhúng, bao gồm cơ chế cổng học được, gập lớp toán học và lượng hóa số nguyên 8-bit.
+    \item \textit{Đối tượng nghiên cứu:} Chuỗi đáp ứng xung kênh truyền và tham số kênh vật lý từ chip DecaWave DW1000; tín hiệu chuyển động từ Odometry bánh xe và IMU; kỹ thuật thiết kế mô hình học sâu cho thiết bị nhúng và thuật toán lọc định vị thích nghi.
 
-    \item \textit{Phạm vi nghiên cứu:} Bài toán phân loại ba trạng thái kênh truyền gồm tầm nhìn thẳng, vật cản gỗ và vật cản kính, ở cự ly $3{,}15\text{ m}$ trong môi trường trong nhà. Các chỉ số được đánh giá định lượng gồm độ chính xác, độ chính xác dự đoán, độ phủ, chỉ số F1, số tham số, dung lượng tệp mô hình và thời gian suy luận.
-
-    \item \textit{Giới hạn phạm vi:} Khóa luận tập trung vào bài toán nhận dạng trạng thái kênh truyền, là bước tiên quyết của quá trình hiệu chỉnh sai số. Bước ước lượng và bù trừ giá trị sai lệch cự ly, cùng với việc triển khai và đo đạc mô hình trực tiếp trên vi điều khiển, được xác định là nội dung của giai đoạn nghiên cứu tiếp theo.
+    \item \textit{Phạm vi nghiên cứu:} Bài toán phân loại năm trạng thái kênh (LOS, Board, Glass, Wall, Table) với $140.000$ mẫu dữ liệu thực nghiệm; bài toán định vị bám quỹ đạo 2D cho robot xe tự hành trong không gian phòng thí nghiệm khoảng $10{,}2\text{ m} \times 5{,}9\text{ m}$ với hai quỹ đạo vuông và chữ nhật. Các chỉ số đánh giá gồm độ chính xác phân loại, kích thước mô hình, độ trễ suy luận, cùng sai số bám quỹ đạo 2D (P2P MAE, P2P RMSE, Contour MAE, Contour RMSE, Contour P90, Contour Max).
 \end{itemize}
 
 \subsection*{Bố cục của khóa luận}
 
-Ngoài phần lời mở đầu, tóm tắt, kết luận và tài liệu tham khảo, khóa luận được chia thành ba chương nội dung:
+Ngoài phần lời mở đầu, tóm tắt, kết luận và tài liệu tham khảo, khóa luận gồm ba chương nội dung:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textit{Chương I -- Tổng quan về định vị trong nhà bằng công nghệ UWB và bài toán phi tầm nhìn thẳng:} Trình bày nguyên lý định vị UWB, mô hình toán học của chuỗi CIR, nguồn gốc và ảnh hưởng của sai số phi tầm nhìn thẳng, các nhóm phương pháp nhận dạng trạng thái kênh truyền hiện có, và các ràng buộc khi triển khai tính toán tại nút mạng.
+    \item \textit{Chương I -- Tổng quan về định vị trong nhà bằng công nghệ UWB và bài toán NLOS:} Trình bày nguyên lý định vị UWB, mô hình toán học của chuỗi CIR, nguồn gốc và ảnh hưởng của sai số NLOS, các nhóm phương pháp nhận dạng trạng thái kênh truyền, cùng ràng buộc khi triển khai tính toán tại nút mạng.
 
-    \item \textit{Chương II -- Cơ sở lý thuyết và kiến trúc mô hình SPaG-Net đề xuất:} Trình bày cơ sở lý thuyết của các kỹ thuật được sử dụng, kiến trúc mô hình đề xuất trong giai đoạn huấn luyện, chứng minh kỹ thuật gập lớp toán học, và quy trình phát triển, triển khai mô hình.
+    \item \textit{Chương II -- Cơ sở lý thuyết và phương pháp đề xuất:} Trình bày cơ sở lượng hóa số nguyên 8-bit, kiến trúc Tiny 1D-CNN đa nhiệm, khung lọc EKF tích hợp đa cảm biến và thuật toán CC-EKF đề xuất.
 
-    \item \textit{Chương III -- Hệ thống thực nghiệm và kết quả đánh giá:} Trình bày cấu hình phần cứng, kịch bản thu thập dữ liệu, quy trình tiền xử lý và phân chia tập dữ liệu, quy trình huấn luyện và lượng hóa mô hình, các kết quả đánh giá định lượng, phần thảo luận và các hạn chế của kết quả hiện tại.
+    \item \textit{Chương III -- Hệ thống thực nghiệm và kết quả đánh giá:} Trình bày cấu hình phần cứng và xe tự hành, kịch bản thu thập dữ liệu, quy trình trích xuất đặc trưng $57$ chiều, huấn luyện và lượng hóa mô hình, cùng kết quả đánh giá về sai số cự ly tĩnh, hiệu năng phân loại và độ chính xác bám quỹ đạo động.
 \end{itemize}
 
 \clearpage

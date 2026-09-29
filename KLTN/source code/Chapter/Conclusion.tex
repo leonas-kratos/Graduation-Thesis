@@ -4,32 +4,24 @@
 
 \subsection*{1. Kết luận}
 
-Khóa luận đã nghiên cứu và xây dựng mô hình học máy nhẹ mang tên SPaG-Net phục vụ bài toán nhận dạng trạng thái kênh truyền và phân loại loại vật cản trong hệ thống định vị UWB trong nhà. Đây là bước tiên quyết hướng tới mục tiêu hiệu chỉnh sai số định vị trong môi trường tầm nhìn thẳng và phi tầm nhìn thẳng. Các kết quả chính của khóa luận bao gồm:
+Khóa luận nghiên cứu cải thiện định vị UWB trong nhà dưới tác động của NLOS bằng cách kết hợp mô hình học sâu siêu nhẹ Tiny 1D-CNN với thuật toán bám quỹ đạo CC-EKF. Các kết quả chính:
 
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Hệ thống đo đạc và bộ dữ liệu thực nghiệm:} Hệ thống thu nhận chuỗi CIR được xây dựng trên module thương mại DWM1001, kết hợp chip thu phát DW1000 và vi điều khiển ARM Cortex-M4 nRF52832, sử dụng giao thức đo cự ly hai chiều một phía. Bộ dữ liệu gồm $30.000$ mẫu CIR thực tế được thu thập ở cự ly $3{,}15\text{ m}$ cho ba trạng thái kênh truyền gồm tầm nhìn thẳng, vật cản gỗ và vật cản kính.
+    \item \textbf{Hệ thống và dữ liệu thực nghiệm:} Triển khai trên DecaWave DWM1001 (DW1000 + nRF52832) gắn xe tự hành có Odometry và IMU. Dữ liệu gồm đo tĩnh năm trạng thái kênh (làm rõ sự tăng mạnh phương sai ở NLOS xuyên tường), $140.000$ mẫu động với vector $57$ đặc trưng (50 mẫu CIR quanh First Path + 7 đặc trưng PHY), và hai quỹ đạo đánh giá (vuông $2400\times 3618\text{ mm}$, chữ nhật $8294\times 3609\text{ mm}$).
 
-    \item \textbf{Kiến trúc mô hình và cơ chế cổng học được:} Mô hình SPaG-Net khai thác cửa sổ $50$ điểm mẫu quanh xung đầu tiên, kết hợp phép chiếu lên không gian thành phần chính đã đóng băng với một vector cổng học được chịu điều chuẩn thưa $L_1$. Cơ chế này cho phép mô hình tự điều chỉnh mức độ đóng góp của từng hướng đặc trưng, thay thế cho việc lựa chọn thủ công số lượng thành phần chính. Kết quả thực nghiệm cho thấy với hệ số điều chuẩn đã sử dụng, cơ chế cổng đóng vai trò tái phân bổ trọng số giữa các hướng thay vì triệt tiêu hoàn toàn một số hướng; việc khảo sát hệ số điều chuẩn lớn hơn để đạt được tính thưa thực sự là nội dung của giai đoạn tiếp theo.
+    \item \textbf{Tiny 1D-CNN và lượng hóa INT8:} Mô hình dưới khoảng $10.000$ tham số đạt Acc INT8 $95{,}23\%$ (bốn lớp) và $89{,}69\%$ (năm lớp). Sau PTQ INT8, kích thước giảm từ khoảng $42{,}5\text{ KB}$ xuống khoảng $18\text{ KB}$, độ trễ suy luận trên CPU máy tính khoảng $0{,}003\text{ ms}$, chênh lệch độ chính xác so với FP32 nhỏ.
 
-    \item \textbf{Kỹ thuật gập lớp toán học:} Khóa luận đã chứng minh và hiện thực hóa việc hấp thụ ma trận phép chiếu thành phần chính và vector cổng vào ma trận trọng số của tầng liên kết đầy đủ đầu tiên, thu được ma trận $W_1^{\text{folded}} \in \mathbb{R}^{50 \times 64}$. Phép biến đổi này là một đẳng thức đại số tuyến tính, được kiểm chứng bằng thực nghiệm với sai lệch độ chính xác $0{,}0000$ điểm phần trăm. Nhờ đó mô hình triển khai trở về cấu trúc mạng truyền thẳng tiêu chuẩn với $10.243$ tham số, không phát sinh chi phí tính toán và bộ nhớ đệm cho bước chiếu thành phần chính ở thời điểm suy luận.
+    \item \textbf{Thuật toán CC-EKF:} Kết hợp ba tầng -- Tiny 1D-CNN ước lượng bias và độ tin cậy LOS, đồng thuận kiểm định $\chi^2$ ưu tiên Anchor LOS, và EKF tích hợp Odometry/IMU với phương sai đo thích nghi.
 
-    \item \textbf{Lượng hóa số nguyên 8-bit:} Quy trình lượng hóa sau huấn luyện với $500$ mẫu hiệu chuẩn đã đưa toàn bộ trọng số và tensor kích hoạt về định dạng số nguyên 8-bit có dấu. Mô hình đạt độ chính xác $95{,}70\%$ ở định dạng số nguyên, tương đương phiên bản dấu phẩy động 32-bit (chênh lệch $+0{,}02$ điểm phần trăm), với dung lượng tệp giảm $2{,}32$ lần từ $40{,}54\text{ KB}$ xuống $17{,}45\text{ KB}$. Cần lưu ý rằng các phép đo độ trễ trong khóa luận được thực hiện bằng trình thông dịch TensorFlow Lite trên bộ xử lý của máy tính; việc đo đạc trên vi điều khiển chưa được thực hiện.
-
-    \item \textbf{So sánh đối chiếu với các kiến trúc tham chiếu:} Trên cùng bộ dữ liệu và cùng giao thức phân chia tập, mô hình đề xuất đạt độ chính xác tương đương mạng tích chập một chiều trong phạm vi sai số thống kê, trong khi số tham số của mô hình triển khai chỉ bằng khoảng một phần năm. So với mạng hồi quy, mô hình đề xuất vượt trội cả về độ chính xác lẫn thời gian suy luận, qua đó khẳng định sự phù hợp của kiến trúc đối với ràng buộc tài nguyên của thiết bị nhúng.
+    \item \textbf{Hiệu năng bám quỹ đạo:} So với Baseline EKF, Contour RMSE giảm khoảng $60{,}3\%$ trên quỹ đạo vuông ($216{,}05\rightarrow 85{,}85\text{ mm}$) và khoảng $52{,}6\%$ trên quỹ đạo chữ nhật ($265{,}49\rightarrow 125{,}82\text{ mm}$). Tầng đồng thuận giúp giảm thêm sai số cực đoan so với biến thể chỉ bù bias; trên cùng tập đánh giá, kết quả cũng tốt hơn KalmanNet về chỉ số Contour RMSE.
 \end{enumerate}
-
-Bên cạnh các kết quả đạt được, khóa luận cũng xác định rõ các hạn chế của kết quả hiện tại, bao gồm việc mô hình chưa được triển khai và đo đạc trên vi điều khiển, bộ dữ liệu mới bao phủ một cự ly và một cấu hình hình học, và chưa có dữ liệu nhãn đủ tin cậy cho bài toán ước lượng sai số cự ly.
 
 \subsection*{2. Hướng phát triển}
 
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Triển khai và đo đạc trên vi điều khiển:} Nhúng tệp mô hình đã lượng hóa vào chương trình phần sụn của nút UWB, gọi các nhân tính toán số nguyên của thư viện CMSIS-NN, và đo trực tiếp độ trễ suy luận cùng mức tiêu thụ bộ nhớ RAM trên vi điều khiển nRF52832. Đây là công đoạn cần thiết để kiểm chứng ràng buộc thời gian thực trong điều kiện vận hành thực tế.
+    \item Triển khai suy luận INT8 và CC-EKF thời gian thực trên robot (CMSIS-NN / máy tính biên), đo độ trễ và tiêu thụ năng lượng trên phần cứng đích.
 
-    \item \textbf{Xây dựng dữ liệu nhãn cho bài toán hiệu chỉnh sai số:} Thiết lập quy trình đo bổ sung với khoảng cách tham chiếu được xác lập độc lập và trễ ăng-ten được hiệu chuẩn lại cho từng nút, qua đó thu được giá trị sai lệch cự ly thực tế cho từng trạng thái kênh truyền. Trên cơ sở đó, xây dựng bảng giá trị bù trừ theo loại vật cản và cự ly.
+    \item Mở rộng sang kịch bản người mang Tag di chuyển (không có Odometry bánh xe), thích nghi mô hình động và cơ chế đồng thuận.
 
-    \item \textbf{Mở rộng mô hình sang bài toán hồi quy giá trị bù trừ:} Phát triển kiến trúc hai đầu ra vừa phân loại trạng thái kênh truyền vừa ước lượng trực tiếp giá trị sai lệch cự ly, cho phép hệ thống bù trừ sai số thay vì loại bỏ các liên kết bị ảnh hưởng.
-
-    \item \textbf{Mở rộng không gian và kịch bản đo đạc:} Thu thập dữ liệu ở nhiều cự ly và nhiều cấu hình hình học khác nhau, bổ sung các loại vật cản phổ biến như tường bê tông, vách kim loại và cơ thể người, đồng thời đánh giá khả năng tổng quát hóa của mô hình khi chuyển sang môi trường đo mới.
-
-    \item \textbf{Khảo sát điều chuẩn thưa và các dòng chip thế hệ mới:} Đánh giá ảnh hưởng của hệ số điều chuẩn $L_1$ tới mức độ thưa của vector cổng và độ chính xác phân loại; đồng thời nghiên cứu khả năng áp dụng phương pháp trên các dòng chip UWB thế hệ mới tuân theo chuẩn IEEE 802.15.4z.
+    \item Khảo sát trên chip UWB thế hệ mới tuân IEEE 802.15.4z (ví dụ DW3000), khai thác thêm STS và/hoặc đo góc (AoA/PDoA) nếu phần cứng hỗ trợ.
 \end{enumerate}

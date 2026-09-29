@@ -2,79 +2,69 @@
 
 \subsubsection{Mô hình toán học của đáp ứng xung kênh truyền}
 
-Trong hệ thống định vị UWB, độ chính xác đo cự ly phụ thuộc trực tiếp vào khả năng xác định thời điểm tới của thành phần tín hiệu đầu tiên (Time of Arrival -- ToA). Kênh truyền vô tuyến giữa máy phát và máy thu được đặc trưng bởi hàm đáp ứng xung kênh truyền (Channel Impulse Response -- CIR), biểu diễn dưới dạng tổng của các thành phần đa đường rời rạc theo thời gian:
+Trong hệ thống định vị UWB, độ chính xác đo cự ly phụ thuộc trực tiếp vào khả năng xác định thời điểm tới của thành phần tín hiệu đầu tiên (Time of Arrival -- ToA). Kênh truyền vô tuyến giữa máy phát và máy thu được đặc trưng bởi hàm đáp ứng xung kênh truyền (Channel Impulse Response -- CIR), biểu diễn dưới dạng tổng các thành phần đa đường rời rạc theo thời gian:
 \begin{equation}
 h(t) = \sum_{l=1}^{L} \alpha_l e^{j \phi_l} \delta(t - \tau_l)
 \label{eq:cir_model}
 \end{equation}
-trong đó $L$ là tổng số đường truyền tới được ăng-ten thu; $\alpha_l$, $\phi_l$ và $\tau_l$ lần lượt là biên độ suy hao, pha và thời gian trễ truyền lan của thành phần đa đường thứ $l$; $\delta(\cdot)$ là hàm delta Dirac. Mô hình thống kê của kênh truyền UWB trong nhà thường được xây dựng theo cấu trúc cụm (cluster) của Saleh -- Valenzuela và được chuẩn hóa trong IEEE 802.15.4a với bốn loại kênh CM1 đến CM4, tương ứng các điều kiện từ tầm nhìn thẳng trong phạm vi ngắn đến phi tầm nhìn thẳng trong phạm vi xa \cite{molisch2006}.
+trong đó $L$ là tổng số đường truyền tới được ăng-ten thu; $\alpha_l$, $\phi_l$ và $\tau_l$ lần lượt là biên độ suy hao, pha và thời gian trễ truyền lan của thành phần đa đường thứ $l$; $\delta(\cdot)$ là hàm delta Dirac. Mô hình thống kê kênh truyền UWB trong nhà thường được xây dựng theo cấu trúc cụm (cluster) của Saleh--Valenzuela và được chuẩn hóa trong IEEE 802.15.4a với các loại kênh CM1 đến CM4, tương ứng điều kiện từ tầm nhìn thẳng phạm vi ngắn đến phi tầm nhìn thẳng phạm vi xa \cite{molisch2006}.
 
-Trong các chip thu phát UWB thương mại như DW1000, bộ tích lũy bên trong phần cứng ghi nhận biên độ phức của tín hiệu nhận được theo từng khoảng thời gian rời rạc. Kết quả được lưu trong một vùng đệm gồm $1016$ điểm mẫu, với chu kỳ lấy mẫu xấp xỉ $1\text{ ns}$, tương ứng cửa sổ quan sát có độ dài khoảng $1\ \mu\text{s}$. Chuỗi mẫu này mang đầy đủ dấu vết của môi trường lan truyền: vị trí, biên độ và độ dốc của xung đầu tiên (First Path), cấu trúc các thành phần đa đường phía sau, cùng mức nền nhiễu của kênh. Đây là nguồn thông tin giàu đặc trưng để phân biệt trạng thái kênh truyền.
+Trong các chip thu phát UWB thương mại như DW1000, bộ tích lũy phần cứng ghi nhận biên độ phức của tín hiệu theo từng khoảng thời gian rời rạc. Kết quả được lưu trong vùng đệm gồm $1016$ điểm mẫu, với chu kỳ lấy mẫu xấp xỉ $1\text{ ns}$, tương ứng cửa sổ quan sát khoảng $1\ \mu\text{s}$. Chuỗi mẫu này mang dấu vết của môi trường lan truyền: vị trí, biên độ và độ dốc của xung đầu tiên (First Path), cấu trúc các thành phần đa đường phía sau, cùng mức nền nhiễu. Đây là nguồn thông tin giàu đặc trưng để phân biệt trạng thái kênh truyền.
 
 \subsubsection{Trạng thái tầm nhìn thẳng và phi tầm nhìn thẳng}
 
 Tùy theo điều kiện lan truyền giữa Tag và Anchor, kênh truyền được phân thành hai trạng thái cơ bản:
 
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Tầm nhìn thẳng (Line-of-Sight -- LOS):} Giữa máy phát và máy thu tồn tại đường truyền thẳng không bị vật cản. Thành phần đầu tiên ghi nhận trên CIR chính là đường truyền trực tiếp, có biên độ lớn nhất và thời gian đến sớm nhất. Do đi theo quãng đường ngắn nhất nên suy hao của xung đầu tiên là nhỏ nhất, và năng lượng xung suy giảm nhanh sau đó vì không tồn tại các phản xạ mạnh phía sau. Khoảng cách đo được phản ánh trung thực khoảng cách hình học:
+    \item \textbf{Tầm nhìn thẳng (Line-of-Sight -- LOS):} Giữa máy phát và máy thu tồn tại đường truyền thẳng không bị vật cản. Thành phần đầu tiên ghi nhận trên CIR chính là đường truyền trực tiếp, thường có biên độ lớn và thời gian đến sớm nhất. Khoảng cách đo được phản ánh khoảng cách hình học:
     \begin{equation}
         d_{\text{meas}} = c \cdot \tau_1 = d_{\text{true}} + \epsilon
     \end{equation}
-    trong đó $\tau_1$ là thời gian đến của xung đầu tiên và $\epsilon$ là nhiễu đo lường ngẫu nhiên, thường ở mức dưới $10\text{ cm}$ trong điều kiện tầm nhìn thẳng.
+    trong đó $\tau_1$ là thời gian đến của xung đầu tiên và $\epsilon$ là nhiễu đo lường ngẫu nhiên, thường ở mức dưới $10\text{ cm}$ trong điều kiện tầm nhìn thẳng tốt.
 
-    \item \textbf{Phi tầm nhìn thẳng (Non-Line-of-Sight -- NLOS):} Đường truyền thẳng bị chắn bởi vật cản như tường, cửa gỗ, cửa kính hoặc cơ thể người. Tùy theo tính chất vật liệu và hình học của vật cản, có thể phân biệt hai trường hợp:
+    \item \textbf{Phi tầm nhìn thẳng (Non-Line-of-Sight -- NLOS):} Đường truyền thẳng bị chắn bởi vật cản như tường, cửa gỗ, cửa kính hoặc cơ thể người. Tùy tính chất vật liệu và hình học vật cản, có thể phân biệt hai trường hợp:
     \begin{itemize}
-        \item \textit{NLOS suy giảm:} Xung trực tiếp vẫn xuyên qua được vật cản nhưng bị suy giảm biên độ đáng kể. Thêm vào đó, vận tốc lan truyền trong môi trường vật chất nhỏ hơn trong không khí theo hệ số $1/\sqrt{\epsilon_r}$, với $\epsilon_r$ là hằng số điện môi tương đối của vật liệu, nên thời gian truyền bị kéo dài.
-        \item \textit{NLOS tắc nghẽn:} Đường truyền thẳng bị chắn hoàn toàn, máy thu chỉ nhận được các thành phần phản xạ, tán xạ hoặc nhiễu xạ từ các bề mặt khác trong không gian.
+        \item \textit{NLOS suy giảm:} Xung trực tiếp vẫn xuyên qua vật cản nhưng bị suy giảm biên độ. Vận tốc lan truyền trong vật chất nhỏ hơn trong không khí theo hệ số $1/\sqrt{\epsilon_r}$, với $\epsilon_r$ là hằng số điện môi tương đối, nên thời gian truyền bị kéo dài.
+        \item \textit{NLOS tắc nghẽn:} Đường truyền thẳng bị chắn hoàn toàn; máy thu chủ yếu nhận các thành phần phản xạ, tán xạ hoặc nhiễu xạ từ bề mặt khác trong không gian.
     \end{itemize}
-    Trong cả hai trường hợp, xung đầu tiên mà thuật toán phần cứng phát hiện được đến muộn hơn đường truyền thẳng một khoảng trễ dương, dẫn tới sai số đo cự ly có hệ thống theo hướng dương:
+    Trong cả hai trường hợp, xung đầu tiên mà thuật toán phần cứng phát hiện được thường đến muộn hơn đường truyền thẳng một khoảng trễ dương, dẫn tới sai số đo cự ly có hệ thống theo hướng dương:
     \begin{equation}
         d_{\text{meas}} = d_{\text{true}} + c \cdot \tau_{\text{bias}} + \epsilon = d_{\text{true}} + b_{\text{NLOS}} + \epsilon
         \label{eq:nlos_bias}
     \end{equation}
-    Giá trị sai lệch $b_{\text{NLOS}}$ phụ thuộc vào vật liệu, độ dày và vị trí tương đối của vật cản, có thể từ vài chục centimet đến hàng mét. Vì $b_{\text{NLOS}}$ mang tính hệ thống chứ không phải ngẫu nhiên, việc bù trừ nó đòi hỏi phải nhận dạng được trạng thái kênh truyền và bản chất vật cản gây ra sai lệch.
+    Giá trị sai lệch $b_{\text{NLOS}}$ phụ thuộc vật liệu, độ dày và vị trí tương đối của vật cản, có thể từ vài chục centimet đến hàng mét. Vì $b_{\text{NLOS}}$ mang tính hệ thống chứ không thuần túy ngẫu nhiên, việc bù trừ đòi hỏi nhận dạng trạng thái kênh và, nếu có thể, ước lượng mức lệch theo từng quan sát.
 \end{enumerate}
 
 \subsubsection{Phân tích đặc trưng tín hiệu CIR qua dữ liệu thực nghiệm}
 \label{subsec:phan_tich_cir}
 
-Hình \ref{fig:cir_all_labels} biểu diễn dạng sóng CIR đầy đủ $1016$ điểm mẫu thu thập từ hệ thống thực nghiệm DWM1001 trong ba điều kiện: tầm nhìn thẳng (LOS), vật cản tấm bảng gỗ (Board) và vật cản tấm kính (Glass), ở cùng cự ly $3{,}15\text{ m}$.
+Hình \ref{fig:cir_all_labels} minh họa dạng sóng CIR đầy đủ $1016$ điểm mẫu thu thập từ hệ thống DWM1001 trong một số điều kiện điển hình (ví dụ LOS, Board, Glass) ở cùng cự ly tham chiếu.
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.98\textwidth]{images/cir_all_labels.png}
-    \caption{Dạng sóng CIR đầy đủ 1016 điểm mẫu của ba trạng thái kênh truyền LOS, Board và Glass thu thập trên phần cứng DWM1001, kèm vị trí cửa sổ 50 mẫu quanh xung đầu tiên}
-    \label{fig:cir_all_labels}
-\end{figure}
+\figplaceholder{fig:cir_all_labels}{Dạng sóng CIR đầy đủ 1016 điểm mẫu của một số trạng thái kênh truyền thu thập trên DWM1001, kèm cửa sổ 50 mẫu quanh xung đầu tiên}{Vẽ/chèn đồ thị CIR 1016 mẫu theo từng nhãn; đánh dấu cửa sổ FP-2 đến FP+47}
 
-Từ Hình \ref{fig:cir_all_labels} có thể rút ra các nhận xét sau:
+Từ dạng sóng CIR thực nghiệm có thể rút ra một số nhận xét định tính:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Kênh LOS:} Trước vị trí xung đầu tiên, biên độ CIR chỉ dao động quanh mức nền nhiễu. Tại thời điểm sóng trực tiếp tới ăng-ten, biên độ tăng vọt tạo thành một xung dốc và hẹp với đỉnh vượt $20.000$ đơn vị biên độ. Sau đỉnh, năng lượng suy giảm nhanh do không có vật cản trực diện sinh ra các phản xạ mạnh.
-    \item \textbf{Kênh Board:} Tấm bảng gỗ chắn trực tiếp đường truyền gây hấp thụ và tán xạ mạnh. Đỉnh xung đầu tiên bị suy giảm rõ rệt (dưới $18.000$ đơn vị), đồng thời xuất hiện chuỗi phản xạ thứ cấp kéo dài phía sau với biên độ cao, phản ánh cấu trúc đa đường phức tạp do vật cản sinh ra.
-    \item \textbf{Kênh Glass:} Tấm kính có hằng số điện môi tương đối cao nên vừa phản xạ một phần năng lượng tại mặt phân cách, vừa làm chậm pha khi sóng xuyên qua. Đỉnh xung đầu tiên vẫn đạt biên độ cao tương đương kênh LOS, nhưng đuôi xung kéo dài và dao động mạnh hơn với nhiều đỉnh phụ có biên độ lớn.
+    \item \textbf{Kênh LOS:} Trước vị trí xung đầu tiên, biên độ CIR chủ yếu dao động quanh mức nền nhiễu. Khi sóng trực tiếp tới, biên độ tăng nhanh tạo xung dốc và hẹp; sau đỉnh, năng lượng thường suy giảm nhanh nếu không có phản xạ mạnh phía sau.
+    \item \textbf{Kênh có vật cản hấp thụ/tán xạ mạnh (ví dụ Board):} Đỉnh xung đầu tiên thường bị suy giảm rõ hơn, đồng thời xuất hiện chuỗi phản xạ thứ cấp kéo dài phía sau.
+    \item \textbf{Kênh có vật cản phản xạ/khúc xạ (ví dụ Glass):} Đỉnh xung đầu tiên có thể vẫn cao gần với LOS, nhưng đuôi xung thường dao động mạnh hơn với nhiều đỉnh phụ.
 \end{itemize}
 
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.98\textwidth]{images/cir_fp_window_zoom.png}
-    \caption{Phóng to cửa sổ 50 mẫu quanh xung đầu tiên của ba trạng thái kênh truyền}
-    \label{fig:cir_fp_window_zoom}
-\end{figure}
+\figplaceholder{fig:cir_fp_window_zoom}{Phóng to cửa sổ 50 mẫu quanh xung đầu tiên của các trạng thái kênh truyền}{Phóng to CIR quanh First Path: 2 mẫu trước và 48 mẫu sau; so sánh độ dốc, đỉnh và đuôi xung}
 
-Hình \ref{fig:cir_fp_window_zoom} thể hiện cận cảnh cửa sổ $50$ mẫu quanh xung đầu tiên, tương ứng hai mẫu nhiễu nền phía trước và bốn mươi tám mẫu bao trùm đỉnh xung cùng các thành phần đa đường ban đầu. Có thể thấy toàn bộ thông tin mang tính phân biệt (độ dốc sườn xung, biên độ đỉnh, tương quan giữa đỉnh và các đỉnh phụ, tốc độ suy giảm năng lượng) đều tập trung trong phạm vi $50$ mẫu này. Việc rút gọn từ $1016$ mẫu xuống $50$ mẫu loại bỏ hơn $95\%$ lượng dữ liệu ở vùng nhiễu xa, qua đó giảm đáng kể kích thước đầu vào của mô hình học máy mà vẫn bảo toàn năng lực phân biệt.
+Hình \ref{fig:cir_fp_window_zoom} thể hiện cận cảnh cửa sổ $50$ mẫu quanh xung đầu tiên (hai mẫu nhiễu nền phía trước và bốn mươi tám mẫu bao trùm đỉnh xung cùng thành phần đa đường ban đầu). Phần lớn thông tin mang tính phân biệt (độ dốc sườn xung, biên độ đỉnh, tương quan giữa đỉnh và đỉnh phụ, tốc độ suy giảm năng lượng) tập trung trong phạm vi này. Việc rút gọn từ $1016$ mẫu xuống $50$ mẫu loại bỏ phần lớn dữ liệu ở vùng nhiễu xa, giảm kích thước đầu vào mà vẫn giữ năng lực phân biệt cơ bản.
 
-Một quan sát quan trọng từ hai hình trên là mức độ khó của bài toán không đồng đều giữa các trạng thái. Kênh Board khác biệt rõ rệt do xung đầu tiên bị suy giảm mạnh, trong khi kênh Glass có biên độ đỉnh gần với kênh LOS và chỉ khác biệt ở cấu trúc đuôi xung. Hệ quả là kênh Glass khó phân biệt với kênh LOS hơn nhiều so với kênh Board, và đây cũng là nguyên nhân chính của các nhầm lẫn sẽ được phân tích trong Chương III.
+Một quan sát thực tế là mức độ khó của bài toán không đồng đều giữa các trạng thái. Một số vật cản làm suy giảm mạnh xung đầu tiên nên dễ phân biệt với LOS; một số khác chủ yếu làm thay đổi cấu trúc đuôi xung nên dễ bị nhầm với LOS hơn. Đây là lý do khóa luận kết hợp cả cửa sổ CIR cục bộ và các đặc trưng PHY toàn cục ở Chương II và Chương III.
 
 \subsubsection{Ảnh hưởng của sai số NLOS tới bài toán định vị và các hướng xử lý}
 
-Sai số đo cự ly trong điều kiện NLOS ảnh hưởng trực tiếp tới kết quả định vị. Giả sử Tag cần xác định vị trí $\mathbf{p}$ từ $N$ khoảng cách đo tới các Anchor có vị trí đã biết $\mathbf{a}_i$, bài toán bình phương tối thiểu có trọng số được phát biểu như sau:
+Sai số đo cự ly trong điều kiện NLOS ảnh hưởng trực tiếp tới kết quả định vị. Giả sử Tag cần xác định vị trí $\mathbf{p}$ từ $N$ khoảng cách đo tới các Anchor có vị trí đã biết $\mathbf{a}_i$, bài toán bình phương tối thiểu có trọng số được viết:
 \begin{equation}
 \hat{\mathbf{p}} = \arg\min_{\mathbf{p}} \sum_{i=1}^{N} w_i \left( \lVert \mathbf{p} - \mathbf{a}_i \rVert - d_{\text{meas},i} \right)^2
 \label{eq:wls}
 \end{equation}
-Thay mô hình sai số \eqref{eq:nlos_bias} vào \eqref{eq:wls} cho thấy các liên kết NLOS đưa vào bài toán những phương trình bị lệch một lượng $b_{\text{NLOS},i}$. Do sai lệch này luôn dương, nghiệm ước lượng bị đẩy lệch khỏi vị trí thực theo một hướng phụ thuộc vào cấu hình hình học của các liên kết bị ảnh hưởng, và mức độ khuếch đại sai số tỷ lệ với GDOP. Trong không gian có nhiều vật cản, sai số định vị do NLOS có thể vượt xa sai số đo cự ly của từng liên kết riêng lẻ.
+Thay mô hình sai số \eqref{eq:nlos_bias} vào \eqref{eq:wls} cho thấy các liên kết NLOS đưa vào bài toán những phương trình bị lệch một lượng $b_{\text{NLOS},i}$. Do sai lệch thường dương, nghiệm ước lượng bị đẩy lệch khỏi vị trí thực theo hướng phụ thuộc cấu hình hình học; mức khuếch đại sai số còn phụ thuộc GDOP. Trong không gian nhiều vật cản, sai số định vị do NLOS có thể lớn hơn sai số đo cự ly của từng liên kết riêng lẻ.
 
-Về nguyên tắc, có hai hướng xử lý sai số NLOS. Hướng thứ nhất là phát hiện và loại bỏ hoặc giảm trọng số các liên kết NLOS trước khi giải bài toán định vị, tức là gán $w_i$ nhỏ hoặc bằng không cho các liên kết bị nghi ngờ. Hướng thứ hai là ước lượng trực tiếp giá trị sai lệch $b_{\text{NLOS},i}$ để bù trừ vào khoảng cách đo, nhờ đó vẫn khai thác được thông tin từ liên kết NLOS thay vì loại bỏ. Hướng thứ hai có tiềm năng tốt hơn trong điều kiện số lượng Anchor hạn chế, bởi việc loại bỏ liên kết làm giảm số phương trình và có thể khiến hệ mất khả năng xác định nghiệm.
+Về nguyên tắc, có hai hướng xử lý sai số NLOS. Hướng thứ nhất là phát hiện rồi loại bỏ hoặc giảm trọng số các liên kết NLOS trước khi giải bài toán định vị. Hướng thứ hai là ước lượng trực tiếp $b_{\text{NLOS},i}$ để bù vào khoảng cách đo, nhờ đó vẫn khai thác được thông tin từ liên kết NLOS thay vì loại bỏ hoàn toàn. Hướng thứ hai thường hữu ích khi số Anchor hạn chế, vì loại bỏ liên kết làm giảm số phương trình và có thể khiến hệ mất khả năng xác định nghiệm ổn định.
 
-Cả hai hướng xử lý đều yêu cầu bước tiên quyết là nhận dạng chính xác trạng thái kênh truyền, và hướng bù trừ còn đòi hỏi phân biệt được loại vật cản vì giá trị $b_{\text{NLOS}}$ phụ thuộc mạnh vào vật liệu. Trên cơ sở đó, khóa luận tập trung xây dựng mô hình nhận dạng trạng thái kênh truyền có khả năng triển khai trực tiếp trên vi điều khiển, tạo nền tảng cho bước hiệu chỉnh sai số ở giai đoạn tiếp theo.
+Cả hai hướng đều cần bước nhận dạng trạng thái kênh truyền. Hướng bù trừ còn được lợi nếu ước lượng được mức lệch theo từng quan sát. Trên cơ sở đó, khóa luận xây dựng mô hình học sâu nhẹ thực hiện đồng thời phân loại/ước lượng độ tin cậy LOS và hồi quy Range Bias, rồi tích hợp đầu ra vào bộ lọc định vị ở Chương II.
