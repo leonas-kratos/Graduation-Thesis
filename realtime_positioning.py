@@ -121,8 +121,13 @@ class TinyCNNNumpyEngine:
         self.b_dense = data["b_dense"]  # (32,)
         self.w_bias = data["w_bias"]    # (32, 1)
         self.b_bias = data["b_bias"]    # (1,)
-        self.w_cls = data["w_cls"]      # (32, 3)
-        self.b_cls = data["b_cls"]      # (3,)
+        self.has_cls = "w_cls" in data and np.any(data["w_cls"] != 0)
+        if self.has_cls:
+            self.w_cls = data["w_cls"]  # (32, 3)
+            self.b_cls = data["b_cls"]  # (3,)
+        else:
+            self.w_cls = None
+            self.b_cls = None
 
     @staticmethod
     def _conv1d_same(x, w, b):
@@ -153,7 +158,7 @@ class TinyCNNNumpyEngine:
         return e / np.sum(e)
 
     def predict(self, feat_57d_raw):
-        """Đầu vào: vector 57 số thực thô. Đầu ra: bias_hat (float), probs (3,)."""
+        """Đầu vào: vector 57 số thực thô. Đầu ra: bias_hat (float), probs (3,) hoặc None."""
         # 1. Z-score normalization
         x = (feat_57d_raw - self.scaler_mean) / self.scaler_scale
         x = x.reshape(57, 1).astype(np.float32)
@@ -174,10 +179,12 @@ class TinyCNNNumpyEngine:
         flat = x.flatten()
         feat = np.maximum(flat @ self.w_dense + self.b_dense, 0)
 
-        # 5. Dual Heads: Bias regression + Channel Classification
+        # 5. Output: Bias regression (+ Channel Classification nếu có)
         bias_hat = float((feat @ self.w_bias + self.b_bias)[0])
-        probs = self._softmax(feat @ self.w_cls + self.b_cls)
-        return bias_hat, probs
+        if self.has_cls and self.w_cls is not None:
+            probs = self._softmax(feat @ self.w_cls + self.b_cls)
+            return bias_hat, probs
+        return bias_hat, None
 
 
 def load_ai_engine(model_arg: str, scaler_arg: str):
@@ -221,6 +228,9 @@ def load_ai_engine(model_arg: str, scaler_arg: str):
                     feat_scaled = scaler.transform(raw_feat.reshape(1, 57)).astype(np.float32)
                     interp.set_tensor(input_details[0]["index"], feat_scaled)
                     interp.invoke()
+                    if len(output_details) == 1:
+                        b = interp.get_tensor(output_details[0]["index"])
+                        return float(b[0, 0]), None
                     b = interp.get_tensor(output_details[0]["index"])
                     p = interp.get_tensor(output_details[1]["index"])
                     if b.shape[-1] != 1 and p.shape[-1] == 1:
@@ -244,8 +254,10 @@ def load_ai_engine(model_arg: str, scaler_arg: str):
             class KerasWrapper:
                 def predict(self, raw_feat):
                     feat_scaled = scaler.transform(raw_feat.reshape(1, 57)).astype(np.float32)
-                    out_b, out_c = k_model(feat_scaled, training=False)
-                    return float(out_b.numpy()[0, 0]), out_c.numpy()[0]
+                    preds = k_model(feat_scaled, training=False)
+                    if isinstance(preds, (list, tuple)) and len(preds) > 1:
+                        return float(preds[0].numpy()[0, 0]), preds[1].numpy()[0]
+                    return float(preds.numpy()[0, 0]), None
 
             return KerasWrapper()
         except ImportError:
@@ -818,7 +830,7 @@ class OnlineCCEKF:
 
         self.P = self.P + Q_k
 
-    def update(self, anchor_id, range_corr, p_los):
+    def update(self, anchor_id, range_corr, probs=None):
         pa = self.anchors[anchor_id]
         pred_dist = np.linalg.norm(self.state - pa)
         if pred_dist < 1e-4:
@@ -826,20 +838,13 @@ class OnlineCCEKF:
 
         H = ((self.state - pa) / pred_dist).reshape(1, 2)
         y_res = range_corr - pred_dist
+        chi2_thresh = 3.841
 
-        # Kiểm định Chi-bình phương (NIS Gating)
         S_scalar = float((H @ self.P @ H.T + self.R_base)[0, 0])
         nis = (y_res**2) / max(1e-4, S_scalar)
-
-        chi2_thresh = 3.841
-        if nis <= chi2_thresh:
-            c_factor = 1.0
-        else:
-            c_factor = chi2_thresh / nis
-        c_weight = float(max(0.05, c_factor))
-
-        los_boost = 1.0 + (p_los * 1.5)
-        R_k = self.R_base / max(1e-3, c_weight * los_boost)
+        c_factor = 1.0 if nis <= chi2_thresh else (chi2_thresh / nis)
+        c_weight = float(np.clip(c_factor, 0.05, 1.0))
+        R_k = self.R_base / max(1e-3, c_weight)
 
         S = H @ self.P @ H.T + R_k
         K = self.P @ H.T / S[0, 0]
@@ -1139,9 +1144,14 @@ def main():
 
             # Suy luận trực tiếp qua Pure NumPy Engine (hoặc TFLite/Keras)
             bias_hat, probs = ai_engine.predict(feat_57d)
-            cls_idx = int(np.argmax(probs))
-            p_los = float(probs[0])
-            state_str = CLASS_NAMES[cls_idx] if cls_idx < len(CLASS_NAMES) else f"Class {cls_idx}"
+            if probs is not None:
+                cls_idx = int(np.argmax(probs))
+                p_los = float(probs[0])
+                state_str = CLASS_NAMES[cls_idx] if cls_idx < len(CLASS_NAMES) else f"Class {cls_idx}"
+            else:
+                p_los = None
+                cls_idx = 0
+                state_str = "CC-EKF Reg"
 
             # Hiệu chỉnh cự ly
             range_corr_3d = max(10.0, range_raw - bias_hat)
@@ -1158,12 +1168,13 @@ def main():
             # Tầng CC-EKF Sensor Fusion
             if aid in anchors:
                 ccekf.predict(cur_v, cur_deg, now=recv_time)
-                pos_ccekf, _ = ccekf.update(aid, range_corr, p_los)
+                pos_ccekf, _ = ccekf.update(aid, range_corr, probs)
 
             # In dòng dữ liệu anchor
             t_str = datetime.fromtimestamp(recv_time).strftime("%H:%M:%S.%f")[:-4]
             robot_info_str = f"V={cur_v:4.1f}, {cur_deg:+6.1f}°"
-            print(f"{t_str:<11} | {robot_info_str:<16} | {aid:<6} | {range_raw:7.1f} | {bias_hat:+6.1f} | {range_corr:8.1f} | {state_str:<12} | {p_los*100:4.0f}%")
+            plos_str = f"{p_los*100:4.0f}%" if p_los is not None else "  N/A"
+            print(f"{t_str:<11} | {robot_info_str:<16} | {aid:<6} | {range_raw:7.1f} | {bias_hat:+6.1f} | {range_corr:8.1f} | {state_str:<12} | {plos_str}")
 
             # Nghiệm LSE và tọa độ ước lượng khi có >= 3 anchors
             valid_aids = [k for k in anchor_keys if k in latest_corr_ranges]

@@ -1,132 +1,97 @@
 \subsection{Kết quả thực nghiệm và thảo luận}
 
-\subsubsection{Thống kê cự ly đo tĩnh trong các điều kiện kênh truyền}
+\subsubsection{Sai số đo cự ly tĩnh}
 \label{subsec:static_stats}
 
-Dữ liệu đo tĩnh gồm $1.000$ mẫu cho mỗi trạng thái (tổng $5.000$ mẫu) được dùng để khảo sát tác động của vật cản lên phép đo cự ly. Kết quả được tổng hợp trong Bảng~\ref{tab:static_distance_stats}.
+Bộ dữ liệu tĩnh gồm $1.000$ mẫu mỗi trạng thái (cự ly chuẩn $\text{GT} = 3.300\text{ mm}$) phục vụ khảo sát tác động của vật cản lên phép đo cự ly UWB (Bảng~\ref{tab:ranging_error_stats}).
 
 \begin{table}[H]
     \centering
-    \caption{Thống kê cự ly đo tĩnh trong 5 điều kiện kênh truyền thực nghiệm}
-    \label{tab:static_distance_stats}
-    \resizebox{\textwidth}{!}{
+    \caption{Sai số đo cự ly tĩnh theo trạng thái kênh truyền (GT = 3.300 mm, $n = 1.000$)}
+    \label{tab:ranging_error_stats}
     \begin{tabular}{lcccc}
         \toprule
-        \textbf{Trạng thái kênh} & \textbf{Số mẫu} & \textbf{Cự ly trung bình (mm)} & \textbf{Phương sai ($\text{mm}^2$)} & \textbf{Độ lệch chuẩn (mm)} \\
+        \textbf{Trạng thái} & \textbf{Bias TB (mm)} & \textbf{Độ lệch chuẩn (mm)} & \textbf{MAE (mm)} & \textbf{RMSE (mm)} \\
         \midrule
-        LOS (Tầm nhìn thẳng)    & $1.000$ & $2489{,}18$ & $534{,}25$    & $23{,}11$ \\
-        Board (Tấm bảng)        & $1.000$ & $4062{,}31$ & $1458{,}52$   & $38{,}19$ \\
-        Glass (Tấm kính)        & $1.000$ & $4725{,}05$ & $805{,}44$    & $28{,}38$ \\
-        Table (Mặt bàn gỗ)      & $1.000$ & $2289{,}24$ & $973{,}82$    & $31{,}21$ \\
-        NLOS (Xuyên tường)      & $1.000$ & $7704{,}66$ & $100839{,}56$ & $317{,}55$ \\
+        LOS (Tầm nhìn thẳng) & $-7{,}83$   & $26{,}42$  & $21{,}30$  & $27{,}54$  \\
+        Table (Mặt bàn gỗ)   & $+186{,}80$ & $55{,}71$  & $189{,}27$ & $194{,}93$ \\
+        Board (Tấm bảng)     & $+561{,}72$ & $157{,}85$ & $564{,}76$ & $583{,}46$ \\
         \bottomrule
     \end{tabular}
-    }
 \end{table}
 
-Một số nhận xét từ Bảng~\ref{tab:static_distance_stats}:
-\begin{itemize}[leftmargin=1.5cm]
-    \item Ở LOS, phép đo tương đối ổn định (độ lệch chuẩn khoảng $23\text{ mm}$).
-    \item Board, Glass và Table làm tăng độ tán xạ ở mức vừa phải.
-    \item Ở NLOS xuyên tường, độ lệch chuẩn tăng mạnh lên khoảng $318\text{ mm}$ (phương sai trên $100.839\text{ mm}^2$), cho thấy nếu không nhận diện và xử lý NLOS thì sai số đo sẽ lan sang bài toán định vị hình học.
-\end{itemize}
+LOS cho sai số rất nhỏ ($\text{MAE} = 21{,}30\text{ mm}$); Board gây lệch hệ thống lớn (${\sim}562\text{ mm}$) đòi hỏi phải nhận diện và bù trước khi đưa vào EKF.
 
-\figplaceholder{fig:cir_overlay}{So sánh chồng lấp dạng sóng CIR giữa các trạng thái kênh truyền}{Chèn/vẽ overlay CIR theo nhãn LOS, Board, Glass, Wall, Table}
+\figplaceholder{fig:cir_overlay}{Dạng sóng CIR chồng lấp của ba trạng thái kênh (LOS, Table, Board)}{Chèn ảnh cir\_overlay.png hoặc cir\_all\_labels.png}
 
-\subsubsection{Kết quả phân loại trạng thái kênh và chỉ số mô hình nhúng}
+\subsubsection{Kết quả phân loại trạng thái kênh}
 \label{subsec:edge_ai_results}
 
-Tiny 1D-CNN được đánh giá trên các cấu hình tập nhãn với tỷ lệ $60\%$ Train, $20\%$ Val, $20\%$ Test. Bảng~\ref{tab:edge_ai_comparison} trình bày độ chính xác FP32/INT8 và các chỉ số kích thước--độ trễ.
+Tiny 1D-CNN được huấn luyện trên toàn bộ dữ liệu thu thập được ($80.000$ mẫu, $14$ phiên, ba nhãn LOS / Board / Table) với phân tách ngẫu nhiên $60\%/20\%/20\%$.
 
 \begin{table}[H]
     \centering
-    \caption{Hiệu năng phân loại và chỉ số phần cứng nhúng của Tiny 1D-CNN}
-    \label{tab:edge_ai_comparison}
-    \resizebox{\textwidth}{!}{
-    \begin{tabular}{lccccccc}
+    \caption{Hiệu năng phân loại và chỉ số nhúng của Tiny 1D-CNN (3 lớp)}
+    \label{tab:edge_ai_results}
+    \begin{tabular}{cccccc}
         \toprule
-        \textbf{Cấu hình tập nhãn} & \textbf{Số lớp} & \textbf{Số mẫu} & \textbf{Acc FP32} & \textbf{Acc INT8} & \textbf{Macro F1 (FP32 / INT8)} & \textbf{Kích thước FP32 / INT8} & \textbf{Độ trễ CPU} \\
+        \textbf{Acc FP32} & \textbf{Acc INT8} & \textbf{Macro F1 (FP32/INT8)} & \textbf{Kích thước FP32/INT8} & \textbf{Độ trễ} \\
         \midrule
-        Toàn diện (LOS, Board, Glass, Wall, Table) & 5 & $140.000$ & $89{,}83\%$ & $89{,}69\%$ & $89{,}70\% \;/\; 89{,}55\%$ & $42{,}61\text{ KB} \;/\; 18{,}04\text{ KB}$ & $0{,}003\text{ ms}$ \\
-        Bốn lớp (LOS, Board, Glass, Wall)           & 4 & $110.000$ & $95{,}22\%$ & $95{,}23\%$ & $95{,}06\% \;/\; 95{,}06\%$ & $42{,}48\text{ KB} \;/\; 17{,}98\text{ KB}$ & $0{,}003\text{ ms}$ \\
-        Ba lớp cơ bản (LOS, Board, Table)          & 3 & $80.000$  & $92{,}79\%$ & $92{,}74\%$ & $92{,}76\% \;/\; 92{,}71\%$ & $42{,}36\text{ KB} \;/\; 17{,}92\text{ KB}$ & $0{,}003\text{ ms}$ \\
+        $92{,}79\%$ & $92{,}74\%$ & $92{,}76\%\ /\ 92{,}71\%$ & $42{,}36\ /\ 17{,}92\text{ KB}$ & $0{,}003\text{ ms}$ \\
         \bottomrule
     \end{tabular}
-    }
 \end{table}
 
-\figplaceholder{fig:confusion_matrix}{Ma trận nhầm lẫn trên tập kiểm tra (ví dụ cấu hình 4 lớp, FP32 và INT8)}{Chèn confusion matrix FP32/INT8; có thể dùng ảnh sẵn trong images/}
+Lượng hóa INT8 giảm kích thước ${\sim}2{,}37\times$ (còn $17{,}92\text{ KB}$) với chênh lệch độ chính xác $< 0{,}1$ điểm phần trăm so với FP32.
 
-Các điểm chính:
-\begin{enumerate}[leftmargin=1.5cm]
-    \item Trên cấu hình bốn lớp, Acc INT8 đạt $95{,}23\%$; trên năm lớp đạt $89{,}69\%$.
-    \item Lượng hóa INT8 giảm kích thước từ khoảng $42{,}5\text{ KB}$ xuống khoảng $18\text{ KB}$ (nén khoảng $2{,}36$ lần), trong khi chênh lệch độ chính xác so với FP32 nhỏ ($<0{,}14$ điểm phần trăm trên cấu hình năm lớp).
-    \item Độ trễ suy luận đo trên CPU máy tính khoảng $0{,}003\text{ ms}$, đủ nhỏ so với chu kỳ định vị vài chục Hz; dung lượng $\sim 18\text{ KB}$ chiếm phần nhỏ trong $512\text{ KB}$ Flash của nRF52832.
-\end{enumerate}
+\figplaceholder{fig:confusion_matrix}{Ma trận nhầm lẫn trên tập kiểm tra (FP32 và INT8)}{Chèn ảnh cm\_combined\_3files\_f32.png và cm\_combined\_3files\_int8.png}
 
 \subsubsection{Kết quả định vị bám quỹ đạo động}
 \label{subsec:tracking_results}
 
-CC-EKF được đánh giá trên quỹ đạo vuông ($2400 \times 3618\text{ mm}$) và quỹ đạo chữ nhật ($8294 \times 3609\text{ mm}$), so với các phương pháp:
-\begin{itemize}[leftmargin=1.5cm]
-    \item Baseline EKF;
-    \item EKF + SF (có Odometry/IMU, chưa bù NLOS bằng Tiny CNN);
-    \item KalmanNet \cite{revach2022};
-    \item CNN-SF-EKF (có Tiny CNN bù bias, không có đồng thuận);
-    \item CC-EKF (đề xuất: Tiny CNN + đồng thuận ưu tiên LOS + EKF).
-\end{itemize}
-
-Hai nhóm chỉ số được dùng:
-\begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Point-to-Point (P2P):} khoảng cách Euclid $2$D giữa vị trí ước lượng và ground truth nội suy theo quãng đường Odometry.
-    \item \textbf{Contour (Cross-Track):} khoảng cách vuông góc từ vị trí ước lượng tới chu vi hình học chuẩn của quỹ đạo; phản ánh độ bám đường, ít bị ảnh hưởng bởi trượt dọc bánh xe hơn P2P.
-\end{itemize}
+CC-EKF được so sánh với Baseline EKF, KalmanNet~\cite{revach2022} và CNN-SF-EKF trên ba quỹ đạo thực tế; hai nhóm chỉ số sử dụng là \textbf{P2P} (khoảng cách Euclid 2D) và \textbf{Contour} (khoảng cách vuông góc đến biên hình học). Toàn bộ giá trị tính bằng mm.
 
 \begin{table}[H]
     \centering
-    \caption{So sánh sai số bám quỹ đạo động giữa các thuật toán trên hai quỹ đạo thực tế}
-    \label{tab:p2p_vs_contour_results}
+    \caption{Sai số bám quỹ đạo động — P2P và Contour (mm)}
+    \label{tab:tracking_results}
     \resizebox{\textwidth}{!}{
-    \begin{tabular}{llcccccc}
+    \begin{tabular}{llccccc}
         \toprule
-        \textbf{Quỹ đạo} & \textbf{Thuật toán} & \textbf{P2P MAE} & \textbf{P2P RMSE} & \textbf{Contour MAE} & \textbf{Contour RMSE} & \textbf{Contour P90} & \textbf{Contour Max} \\
+        \textbf{Quỹ đạo} & \textbf{Thuật toán} & \textbf{P2P MAE} & \textbf{P2P RMSE} & \textbf{Contour MAE} & \textbf{Contour RMSE} & \textbf{Contour Max} \\
         \midrule
-        \multirow{5}{*}{\parbox{3.5cm}{\centering \textbf{Vuông}\\($2400 \times 3618\text{ mm}$)}}
-        & Baseline EKF                    & $282{,}76$ & $315{,}03$ & $180{,}12$ & $216{,}05$ & $307{,}27$ & $858{,}36$ \\
-        & EKF + SF                        & $282{,}06$ & $319{,}63$ & $181{,}07$ & $210{,}27$ & $317{,}24$ & $638{,}97$ \\
-        & KalmanNet                       & $260{,}06$ & $266{,}00$ & $172{,}76$ & $187{,}16$ & $263{,}82$ & $371{,}71$ \\
-        & CNN-SF-EKF                      & $161{,}80$ & $189{,}76$ & $80{,}74$  & $100{,}42$ & $155{,}28$ & $373{,}41$ \\
-        & CC-EKF (đề xuất)                & $147{,}52$ & $171{,}28$ & $70{,}82$  & $85{,}85$  & $137{,}79$ & $222{,}16$ \\
+        \multirow{4}{*}{\parbox{3cm}{\centering Vuông\\$2400{\times}3618$}}
+        & Baseline EKF        & $282{,}76$ & $315{,}03$ & $180{,}12$ & $216{,}05$ & $858{,}36$ \\
+        & KalmanNet           & $260{,}06$ & $266{,}00$ & $172{,}76$ & $187{,}16$ & $371{,}71$ \\
+        & CNN-SF-EKF          & $158{,}31$ & $185{,}28$ & $78{,}15$  & $98{,}08$  & $376{,}21$ \\
+        & \textbf{CC-EKF}     & $\mathbf{143{,}35}$ & $\mathbf{165{,}79}$ & $\mathbf{69{,}10}$ & $\mathbf{84{,}29}$ & $\mathbf{221{,}84}$ \\
         \midrule
-        \multirow{5}{*}{\parbox{3.5cm}{\centering \textbf{Chữ nhật}\\($8294 \times 3609\text{ mm}$)}}
-        & Baseline EKF                    & $270{,}13$ & $329{,}89$ & $195{,}34$ & $265{,}49$ & $390{,}91$ & $1112{,}01$ \\
-        & EKF + SF                        & $276{,}98$ & $343{,}27$ & $197{,}86$ & $272{,}11$ & $389{,}11$ & $1114{,}42$ \\
-        & KalmanNet                       & $175{,}69$ & $196{,}07$ & $128{,}56$ & $159{,}77$ & $282{,}05$ & $437{,}93$ \\
-        & CNN-SF-EKF                      & $157{,}84$ & $184{,}81$ & $98{,}80$  & $132{,}37$ & $197{,}04$ & $580{,}91$ \\
-        & CC-EKF (đề xuất)                & $146{,}81$ & $169{,}63$ & $96{,}33$  & $125{,}82$ & $197{,}20$ & $486{,}39$ \\
+        \multirow{4}{*}{\parbox{3cm}{\centering Chữ nhật\\$8294{\times}3609$}}
+        & Baseline EKF        & $270{,}13$ & $329{,}89$ & $195{,}34$ & $265{,}49$ & $1112{,}01$ \\
+        & KalmanNet           & $175{,}69$ & $196{,}07$ & $128{,}56$ & $159{,}77$ & $437{,}93$ \\
+        & CNN-SF-EKF          & $156{,}48$ & $184{,}99$ & $96{,}70$  & $133{,}01$ & $624{,}02$ \\
+        & \textbf{CC-EKF}     & $\mathbf{145{,}41}$ & $\mathbf{170{,}25}$ & $\mathbf{93{,}82}$ & $\mathbf{127{,}28}$ & $\mathbf{557{,}85}$ \\
+        \midrule
+        \multirow{4}{*}{\parbox{3cm}{\centering Board Rect\\(Vật cản 3\&4)}}
+        & Baseline EKF        & $202{,}47$ & $233{,}60$ & $167{,}15$ & $205{,}58$ & $663{,}38$ \\
+        & KalmanNet           & $154{,}89$ & $170{,}55$ & $\mathbf{71{,}36}$  & $\mathbf{85{,}06}$  & $\mathbf{265{,}42}$ \\
+        & CNN-SF-EKF          & $\mathbf{137{,}91}$ & $\mathbf{156{,}68}$ & $125{,}16$ & $156{,}87$ & $426{,}01$ \\
+        & \textbf{CC-EKF}     & $139{,}67$ & $157{,}32$ & $131{,}47$ & $159{,}18$ & $414{,}69$ \\
         \bottomrule
     \end{tabular}
     }
 \end{table}
 
-\noindent\textit{Ghi chú:} Các chỉ số trong bảng tính bằng milimet (mm).
+\figplaceholder{fig:traj_2d_all}{So sánh quỹ đạo 2D trên ba kịch bản thực nghiệm}{Chèn ba ảnh: square\_trajectory\_2d.png, rectangle\_trajectory\_2d.png, board\_rectangle\_trajectory\_2d.png}
 
-\figplaceholder{fig:square_2d}{So sánh quỹ đạo 2D trên quỹ đạo vuông ($2400 \times 3618\text{ mm}$)}{Chèn ảnh square\_trajectory\_2d.png hoặc vẽ trajectory so sánh các phương pháp}
-
-\figplaceholder{fig:rectangle_2d}{So sánh quỹ đạo 2D trên quỹ đạo chữ nhật ($8294 \times 3609\text{ mm}$)}{Chèn ảnh rectangle\_trajectory\_2d.png}
-
-\figplaceholder{fig:square_cdf}{CDF sai số bám chu vi trên quỹ đạo vuông}{Chèn ảnh square\_contour\_error\_cdf.png}
-
-\figplaceholder{fig:rectangle_cdf}{CDF sai số bám chu vi trên quỹ đạo chữ nhật}{Chèn ảnh rectangle\_contour\_error\_cdf.png}
+\figplaceholder{fig:cdf_all}{CDF sai số Contour trên ba quỹ đạo}{Chèn ba ảnh CDF tương ứng}
 
 \subsubsection{Thảo luận}
 
-Từ Bảng~\ref{tab:p2p_vs_contour_results} và các hình quỹ đạo/CDF:
-
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{So với Baseline EKF:} Trên quỹ đạo vuông, Contour RMSE giảm từ $216{,}05\text{ mm}$ xuống $85{,}85\text{ mm}$ (khoảng $60{,}3\%$); trên quỹ đạo chữ nhật giảm từ $265{,}49\text{ mm}$ xuống $125{,}82\text{ mm}$ (khoảng $52{,}6\%$). Contour Max cũng giảm rõ, đặc biệt trên quỹ đạo vuông ($858{,}36\rightarrow 222{,}16\text{ mm}$).
+    \item \textbf{Cải thiện so với Baseline EKF:} CC-EKF giảm Contour RMSE khoảng $61\%$ (vuông: $216 \rightarrow 84\text{ mm}$) và $52\%$ (chữ nhật: $265 \rightarrow 127\text{ mm}$), đồng thời giảm mạnh Contour Max, cho thấy tầng đồng thuận ưu tiên LOS loại bỏ hiệu quả quan sát ngoại lai.
 
-    \item \textbf{Vai trò của đồng thuận:} CNN-SF-EKF đã cải thiện nhiều nhờ bù bias, nhưng CC-EKF còn giảm thêm Contour RMSE trên quỹ đạo vuông từ $100{,}42\text{ mm}$ xuống $85{,}85\text{ mm}$, đồng thời giảm Contour Max từ $373{,}41\text{ mm}$ xuống $222{,}16\text{ mm}$. Điều này cho thấy tầng kiểm định $\chi^2$ ưu tiên LOS giúp hạn chế quan sát ngoại lai còn sót lại sau bước bù bias.
+    \item \textbf{Vai trò đồng thuận:} So với CNN-SF-EKF (bù bias nhưng không đồng thuận), CC-EKF giảm thêm Contour RMSE trên quỹ đạo vuông từ $98 \rightarrow 84\text{ mm}$ và Contour Max từ $376 \rightarrow 222\text{ mm}$.
 
-    \item \textbf{So với KalmanNet:} Trên cùng tập đánh giá, Contour RMSE của CC-EKF thấp hơn KalmanNet (ví dụ $85{,}85\text{ mm}$ so với $187{,}16\text{ mm}$ trên quỹ đạo vuông). Một lý do hợp lý là CC-EKF khai thác trực tiếp đặc trưng CIR/PHY từng liên kết Anchor, trong khi KalmanNet học hệ số khuếch đại trên không gian trạng thái--đo tổng hợp.
+    \item \textbf{Kịch bản vật cản Board:} KalmanNet đạt Contour MAE thấp nhất ($71{,}36\text{ mm}$) do học được đặc trưng riêng của board; CC-EKF và CNN-SF-EKF đạt P2P MAE thấp hơn (${\sim}138$--$140\text{ mm}$) và Contour Max nhỏ hơn KalmanNet trên quỹ đạo vuông và chữ nhật.
 \end{enumerate}

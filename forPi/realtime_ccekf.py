@@ -61,7 +61,7 @@ class OnlineCCEKF:
 
         self.P = self.P + Q_k
 
-    def update(self, anchor_id, range_corr, p_los):
+    def update(self, anchor_id, range_corr, probs=None):
         pa = self.anchors[anchor_id]
         pred_dist = np.linalg.norm(self.state - pa)
         if pred_dist < 1e-4:
@@ -69,21 +69,13 @@ class OnlineCCEKF:
 
         H = ((self.state - pa) / pred_dist).reshape(1, 2)
         y_res = range_corr - pred_dist
+        chi2_thresh = 3.841
 
-        # Kiểm định Chi-bình phương (NIS Gating)
         S_scalar = float((H @ self.P @ H.T + self.R_base)[0, 0])
         nis = (y_res**2) / max(1e-4, S_scalar)
-
-        chi2_thresh = 3.841  # 95% tin cậy
-        if nis <= chi2_thresh:
-            c_factor = 1.0
-        else:
-            c_factor = chi2_thresh / nis
-        c_weight = float(max(0.05, c_factor))
-
-        # Ưu tiên đồng thuận Anchor LOS
-        los_boost = 1.0 + (p_los * 1.5)
-        R_k = self.R_base / max(1e-3, c_weight * los_boost)
+        c_factor = 1.0 if nis <= chi2_thresh else (chi2_thresh / nis)
+        c_weight = float(np.clip(c_factor, 0.05, 1.0))
+        R_k = self.R_base / max(1e-3, c_weight)
 
         S = H @ self.P @ H.T + R_k
         K = self.P @ H.T / S[0, 0]
@@ -240,9 +232,14 @@ def main():
 
             # Dự đoán qua Tiny 1D-CNN Pure NumPy
             bias_hat, probs = ai_engine.predict(feat_57d)
-            cls_idx = int(np.argmax(probs))
-            p_los = float(probs[0])
-            state_str = CLASS_NAMES[cls_idx] if cls_idx < len(CLASS_NAMES) else f"Class {cls_idx}"
+            if probs is not None:
+                cls_idx = int(np.argmax(probs))
+                p_los = float(probs[0])
+                state_str = CLASS_NAMES[cls_idx] if cls_idx < len(CLASS_NAMES) else f"Class {cls_idx}"
+            else:
+                p_los = None
+                cls_idx = 0
+                state_str = "CC-EKF Reg"
 
             # Hiệu chỉnh cự ly
             rng_corr_3d = max(10.0, rng_raw - bias_hat)
@@ -257,7 +254,7 @@ def main():
             # CC-EKF Prediction (Odometry + IMU) + Update (Chi-square NIS Gating & LOS Prioritized)
             if aid in anchors:
                 ccekf.predict(cur_v, cur_deg, now=recv_time)
-                pos_ccekf, _ = ccekf.update(aid, rng_corr, p_los)
+                pos_ccekf, _ = ccekf.update(aid, rng_corr, probs)
 
             now = time.time()
             if now - last_print >= 0.5:

@@ -23,7 +23,7 @@
 
 /* Device IDs */
 #define MY_INITIATOR_DEVICE_ID 0x5678
-#define ANCHOR_1 0x1003
+#define ANCHOR_1 0x1001
 #define ANCHOR_2 0x1002
 #define ANCHOR_3 0x1003
 #define ANCHOR_4 0x1004
@@ -32,7 +32,7 @@
 #define ANCHOR_7 0x1007
 #define ANCHOR_8 0x1008
 
-#define NUM_ANCHORS 1
+#define NUM_ANCHORS 4
 
 /* CIR storage */
 #define CIR_SAMPLES_PER_ANCHOR 1016   /* toàn bộ accumulator — dùng cho mode FULL */

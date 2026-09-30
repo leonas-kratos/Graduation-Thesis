@@ -563,8 +563,13 @@ class TinyCNNNumpyEngine:
         self.b_dense = data["b_dense"]
         self.w_bias = data["w_bias"]
         self.b_bias = data["b_bias"]
-        self.w_cls = data["w_cls"]
-        self.b_cls = data["b_cls"]
+        self.has_cls = "w_cls" in data and np.any(data["w_cls"] != 0)
+        if self.has_cls:
+            self.w_cls = data["w_cls"]
+            self.b_cls = data["b_cls"]
+        else:
+            self.w_cls = None
+            self.b_cls = None
 
     @staticmethod
     def _conv1d_same(x, w, b):
@@ -608,5 +613,7 @@ class TinyCNNNumpyEngine:
         flat = x.flatten()
         feat = np.maximum(flat @ self.w_dense + self.b_dense, 0)
         bias_hat = float((feat @ self.w_bias + self.b_bias)[0])
-        probs = self._softmax(feat @ self.w_cls + self.b_cls)
-        return bias_hat, probs
+        if self.has_cls and self.w_cls is not None:
+            probs = self._softmax(feat @ self.w_cls + self.b_cls)
+            return bias_hat, probs
+        return bias_hat, None

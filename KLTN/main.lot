@@ -1,10 +1,10 @@
 \contentsline {table}{\numberline {1.1}{\ignorespaces So sánh đặc trưng điển hình của một số công nghệ định vị trong nhà}}{6}{table.caption.3}%
-\contentsline {table}{\numberline {1.2}{\ignorespaces So sánh định tính các nhóm phương pháp nhận dạng trạng thái kênh truyền UWB}}{13}{table.caption.6}%
-\contentsline {table}{\numberline {2.1}{\ignorespaces Cấu trúc các tầng của mô hình SPaG-Net trong giai đoạn huấn luyện}}{19}{table.caption.7}%
-\contentsline {table}{\numberline {2.2}{\ignorespaces Các bước trong quy trình phát triển và triển khai mô hình}}{23}{table.caption.8}%
-\contentsline {table}{\numberline {3.1}{\ignorespaces Cấu hình phần cứng và tham số vô tuyến của hệ thống thực nghiệm}}{26}{table.caption.9}%
-\contentsline {table}{\numberline {3.2}{\ignorespaces Phân bố số lượng mẫu trong các cấu hình tập dữ liệu đánh giá}}{29}{table.caption.10}%
-\contentsline {table}{\numberline {3.3}{\ignorespaces Cấu hình huấn luyện và lượng hóa mô hình học sâu nhúng}}{30}{table.caption.11}%
-\contentsline {table}{\numberline {3.4}{\ignorespaces Thống kê cự ly đo tĩnh trong 5 điều kiện kênh truyền thực nghiệm}}{32}{table.caption.12}%
-\contentsline {table}{\numberline {3.5}{\ignorespaces Hiệu năng phân loại và chỉ số phần cứng nhúng của mô hình Tiny 1D-CNN}}{33}{table.caption.14}%
-\contentsline {table}{\numberline {3.6}{\ignorespaces So sánh sai số bám quỹ đạo động giữa các thuật toán trên hai quỹ đạo thực tế}}{35}{table.caption.15}%
+\contentsline {table}{\numberline {1.2}{\ignorespaces So sánh định tính các nhóm phương pháp nhận dạng trạng thái kênh truyền UWB}}{12}{table.caption.6}%
+\contentsline {table}{\numberline {2.1}{\ignorespaces Cấu trúc tổng quát mô hình Tiny 1D-CNN đa nhiệm}}{16}{table.caption.7}%
+\contentsline {table}{\numberline {2.2}{\ignorespaces Các bước trong quy trình phát triển và đánh giá}}{21}{table.caption.10}%
+\contentsline {table}{\numberline {3.1}{\ignorespaces Cấu hình phần cứng và tham số vô tuyến của hệ thống thực nghiệm}}{24}{table.caption.12}%
+\contentsline {table}{\numberline {3.2}{\ignorespaces Phân bố số lượng mẫu trong các cấu hình tập dữ liệu đánh giá}}{27}{table.caption.13}%
+\contentsline {table}{\numberline {3.3}{\ignorespaces Cấu hình huấn luyện và lượng hóa mô hình học sâu nhúng}}{28}{table.caption.14}%
+\contentsline {table}{\numberline {3.4}{\ignorespaces Sai số đo cự ly tĩnh theo trạng thái kênh truyền (GT = 3.300 mm, $n = 1.000$)}}{29}{table.caption.16}%
+\contentsline {table}{\numberline {3.5}{\ignorespaces Hiệu năng phân loại và chỉ số nhúng của Tiny 1D-CNN (3 lớp)}}{30}{table.caption.18}%
+\contentsline {table}{\numberline {3.6}{\ignorespaces Sai số bám quỹ đạo động — P2P và Contour (mm)}}{31}{table.caption.20}%

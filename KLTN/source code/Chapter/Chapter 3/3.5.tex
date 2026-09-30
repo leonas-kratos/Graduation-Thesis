@@ -4,11 +4,11 @@
 Chương này đã trình bày hệ thống thực nghiệm, quy trình huấn luyện--lượng hóa Tiny 1D-CNN và kết quả đánh giá trên bài toán phân loại trạng thái kênh cũng như bám quỹ đạo động. Các kết quả chính:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item Hệ thống thực nghiệm trên DWM1001 và xe tự hành thu thập được bộ dữ liệu tĩnh năm trạng thái, bộ dữ liệu động $140.000$ mẫu với vector $57$ đặc trưng, cùng quỹ đạo vuông và chữ nhật phục vụ đánh giá định vị.
+    \item Đo cự ly tĩnh xác nhận Board gây bias ${\sim}562\text{ mm}$ và Table gây bias ${\sim}187\text{ mm}$ so với LOS ($\text{MAE} = 21{,}30\text{ mm}$), khẳng định sự cần thiết của bước nhận diện và bù trước khi đưa vào EKF.
 
-    \item Tiny 1D-CNN đạt Acc INT8 $95{,}23\%$ trên bốn lớp và $89{,}69\%$ trên năm lớp; sau PTQ INT8 kích thước giảm còn khoảng $18\text{ KB}$ với độ trễ suy luận rất nhỏ trên CPU máy tính, trong khi độ chính xác gần như được bảo toàn so với FP32.
+    \item Tiny 1D-CNN ba lớp (LOS / Board / Table) trên toàn bộ $80.000$ mẫu ($14$ phiên) đạt Acc FP32 $= 92{,}79\%$; sau PTQ INT8 kích thước giảm còn $17{,}92\text{ KB}$ với chênh lệch độ chính xác $< 0{,}1\%$.
 
-    \item CC-EKF giảm Contour RMSE khoảng $60{,}3\%$ trên quỹ đạo vuông và $52{,}6\%$ trên quỹ đạo chữ nhật so với Baseline EKF; so với CNN-SF-EKF, tầng đồng thuận ưu tiên LOS tiếp tục giảm sai số cực đoan.
+    \item CC-EKF giảm Contour RMSE khoảng $61\%$ trên quỹ đạo vuông và $52\%$ trên quỹ đạo chữ nhật so với Baseline EKF; tầng đồng thuận ưu tiên LOS tiếp tục giảm sai số cực đoan so với CNN-SF-EKF.
 
-    \item Trên cùng kịch bản đánh giá, CC-EKF cũng cho sai số bám chu vi thấp hơn KalmanNet, phù hợp với hướng tiếp cận kết hợp học đặc trưng kênh từng liên kết và lọc quỹ đạo có kiểm định quan sát.
+    \item Trên kịch bản vật cản Board, CC-EKF đạt P2P MAE tốt nhất cùng KalmanNet và Contour Max nhỏ hơn KalmanNet trên hai quỹ đạo vuông và chữ nhật, khẳng định tính tổng quát của phương pháp đề xuất.
 \end{itemize}

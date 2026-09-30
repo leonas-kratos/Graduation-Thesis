@@ -2,10 +2,15 @@ Quỹ đạo,Method,P2P_MAE_mm,P2P_RMSE_mm,Contour_MAE_mm,Contour_RMSE_mm,Contou
 Square 2400x3618mm,Baseline EKF,282.76,315.03,180.12,216.05,307.27,858.36
 Square 2400x3618mm,EKF + SF,282.06,319.63,181.07,210.27,317.24,638.97
 Square 2400x3618mm,KalmanNet (IEEE TSP 2022),260.06,266.0,172.76,187.16,263.82,371.71
-Square 2400x3618mm,CNN-SF-EKF (Không Consensus),161.8,189.76,80.74,100.42,155.28,373.41
-Square 2400x3618mm,CC-EKF (Đề xuất: Có Consensus),147.52,171.28,70.82,85.85,137.79,222.16
+Square 2400x3618mm,CNN-SF-EKF (Không Consensus),158.31,185.28,78.15,98.08,153.56,376.21
+Square 2400x3618mm,CC-EKF (Đề xuất: Có Consensus),143.35,165.79,69.1,84.29,137.42,221.84
 Rectangle 8294x3609mm,Baseline EKF,270.13,329.89,195.34,265.49,390.91,1112.01
 Rectangle 8294x3609mm,EKF + SF,276.98,343.27,197.86,272.11,389.11,1114.42
 Rectangle 8294x3609mm,KalmanNet (IEEE TSP 2022),175.69,196.07,128.56,159.77,282.05,437.93
-Rectangle 8294x3609mm,CNN-SF-EKF (Không Consensus),157.84,184.81,98.8,132.37,197.04,580.91
-Rectangle 8294x3609mm,CC-EKF (Đề xuất: Có Consensus),146.81,169.63,96.33,125.82,197.2,486.39
+Rectangle 8294x3609mm,CNN-SF-EKF (Không Consensus),156.48,184.99,96.7,133.01,193.52,624.02
+Rectangle 8294x3609mm,CC-EKF (Đề xuất: Có Consensus),145.41,170.25,93.82,127.28,193.46,557.85
+Board Rectangle (Obstacle 3&4),Baseline EKF,202.47,233.6,167.15,205.58,321.22,663.38
+Board Rectangle (Obstacle 3&4),EKF + SF,204.63,234.88,169.65,207.8,328.8,596.75
+Board Rectangle (Obstacle 3&4),KalmanNet (IEEE TSP 2022),154.89,170.55,71.36,85.06,143.63,265.42
+Board Rectangle (Obstacle 3&4),CNN-SF-EKF (Không Consensus),137.91,156.68,125.16,156.87,259.73,426.01
+Board Rectangle (Obstacle 3&4),CC-EKF (Đề xuất: Có Consensus),139.67,157.32,131.47,159.18,257.73,414.69

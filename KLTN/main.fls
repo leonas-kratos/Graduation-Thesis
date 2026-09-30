@@ -1,4 +1,4 @@
-PWD /home/leonas/Documents/Graduation-Thesis/KLTN
+PWD /run/media/leonas/DATA/Graduation-Thesis/KLTN
 INPUT /usr/share/texmf-dist/web2c/texmf.cnf
 INPUT /var/lib/texmf/web2c/xetex/xelatex.fmt
 INPUT main.tex
@@ -399,12 +399,6 @@ INPUT source code/Chapter/Chapter 1/1.1.tex
 INPUT ./source code/Chapter/Chapter 1/1.2.tex
 INPUT ./source code/Chapter/Chapter 1/1.2.tex
 INPUT source code/Chapter/Chapter 1/1.2.tex
-INPUT ./images/cir_all_labels.png
-INPUT ./images/cir_all_labels.png
-INPUT ./images/cir_all_labels.png
-INPUT ./images/cir_fp_window_zoom.png
-INPUT ./images/cir_fp_window_zoom.png
-INPUT ./images/cir_fp_window_zoom.png
 INPUT ./source code/Chapter/Chapter 1/1.3.tex
 INPUT ./source code/Chapter/Chapter 1/1.3.tex
 INPUT source code/Chapter/Chapter 1/1.3.tex
@@ -435,18 +429,21 @@ INPUT source code/Chapter/Chapter 3/3.3.tex
 INPUT ./source code/Chapter/Chapter 3/3.4.tex
 INPUT ./source code/Chapter/Chapter 3/3.4.tex
 INPUT source code/Chapter/Chapter 3/3.4.tex
-INPUT ./images/cm_combined_3files_f32.png
-INPUT ./images/cm_combined_3files_f32.png
-INPUT ./images/cm_combined_3files_f32.png
-INPUT ./images/cm_combined_3files_int8.png
-INPUT ./images/cm_combined_3files_int8.png
-INPUT ./images/cm_combined_3files_int8.png
-INPUT ./images/comparison_chart.png
-INPUT ./images/comparison_chart.png
-INPUT ./images/comparison_chart.png
-INPUT ./images/confusion_matrices_all.png
-INPUT ./images/confusion_matrices_all.png
-INPUT ./images/confusion_matrices_all.png
+INPUT /usr/share/texmf-dist/fonts/tfm/public/cm/cmmi8.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/cm/cmsy8.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/cm/cmex10.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmex8.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmex7.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/amsfonts/symbols/msam10.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/amsfonts/symbols/msam10.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/amsfonts/symbols/msam5.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/amsfonts/symbols/msbm10.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/amsfonts/symbols/msbm10.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/amsfonts/symbols/msbm5.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/cm/cmbx8.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmmib8.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmbsy8.tfm
+INPUT /usr/share/texmf-dist/fonts/tfm/public/cm/cmr8.tfm
 INPUT ./source code/Chapter/Chapter 3/3.5.tex
 INPUT ./source code/Chapter/Chapter 3/3.5.tex
 INPUT source code/Chapter/Chapter 3/3.5.tex
