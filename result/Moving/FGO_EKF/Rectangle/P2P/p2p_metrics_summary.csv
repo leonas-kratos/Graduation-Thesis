@@ -1,0 +1,7 @@
+Quỹ đạo,Method,MAE_mm,RMSE_mm,Max_mm,P90_mm,Median_mm
+Rectangle 8294×3609 mm (Table obstacle),Baseline EKF,270.13,329.89,1113.6,500.78,220.88
+Rectangle 8294×3609 mm (Table obstacle),EKF + SF,276.98,343.28,1167.19,519.46,224.34
+Rectangle 8294×3609 mm (Table obstacle),KalmanNet (IEEE TSP 2022),175.51,196.03,465.18,296.11,166.56
+Rectangle 8294×3609 mm (Table obstacle),CNN-SF-EKF (Không Consensus),156.49,185.0,681.72,265.97,137.82
+Rectangle 8294×3609 mm (Table obstacle),CC-EKF (Đề xuất: Có Consensus),145.42,170.26,567.98,243.61,130.2
+Rectangle 8294×3609 mm (Table obstacle),FGO-EKF (Đề xuất 2: GDOP+Graph),126.01,145.25,474.15,207.71,120.68

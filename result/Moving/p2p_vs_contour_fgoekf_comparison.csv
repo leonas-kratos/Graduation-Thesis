@@ -1,0 +1,19 @@
+Quỹ đạo,Method,P2P_MAE_mm,P2P_RMSE_mm,P2P_P90_mm,Contour_MAE_mm,Contour_RMSE_mm,Contour_P90_mm
+Square 2400×3618 mm,Baseline EKF,282.73,315.01,453.82,180.07,216.01,307.27
+Square 2400×3618 mm,EKF + SF,281.87,319.45,474.57,180.71,209.95,317.24
+Square 2400×3618 mm,KalmanNet (IEEE TSP 2022),303.17,308.45,372.62,190.13,214.27,298.12
+Square 2400×3618 mm,CNN-SF-EKF (Không Consensus),158.33,185.31,277.81,78.11,98.08,153.56
+Square 2400×3618 mm,CC-EKF (Đề xuất: Có Consensus),143.36,165.8,253.64,69.05,84.28,137.42
+Square 2400×3618 mm,FGO-EKF (Đề xuất 2: GDOP+Graph),116.26,136.22,216.94,67.31,78.83,118.54
+Rectangle 8294×3609 mm (Table obstacle),Baseline EKF,270.13,329.89,500.78,195.34,265.49,390.92
+Rectangle 8294×3609 mm (Table obstacle),EKF + SF,276.98,343.28,519.46,197.86,272.12,389.11
+Rectangle 8294×3609 mm (Table obstacle),KalmanNet (IEEE TSP 2022),175.51,196.03,296.11,128.49,159.77,282.4
+Rectangle 8294×3609 mm (Table obstacle),CNN-SF-EKF (Không Consensus),156.49,185.0,265.97,96.71,133.02,193.52
+Rectangle 8294×3609 mm (Table obstacle),CC-EKF (Đề xuất: Có Consensus),145.42,170.26,243.61,93.82,127.29,193.65
+Rectangle 8294×3609 mm (Table obstacle),FGO-EKF (Đề xuất 2: GDOP+Graph),126.01,145.25,207.71,62.6,91.47,140.21
+Board Rectangle (Board 3&4 obstacle),Baseline EKF,202.45,233.57,362.73,167.13,205.56,321.22
+Board Rectangle (Board 3&4 obstacle),EKF + SF,204.45,234.67,355.57,169.51,207.61,328.16
+Board Rectangle (Board 3&4 obstacle),KalmanNet (IEEE TSP 2022),151.61,168.71,265.86,66.53,82.4,149.18
+Board Rectangle (Board 3&4 obstacle),CNN-SF-EKF (Không Consensus),137.86,156.67,246.54,125.08,156.85,259.73
+Board Rectangle (Board 3&4 obstacle),CC-EKF (Đề xuất: Có Consensus),139.15,156.52,242.22,131.02,158.58,255.95
+Board Rectangle (Board 3&4 obstacle),FGO-EKF (Đề xuất 2: GDOP+Graph),90.65,102.4,161.53,88.06,106.42,171.96

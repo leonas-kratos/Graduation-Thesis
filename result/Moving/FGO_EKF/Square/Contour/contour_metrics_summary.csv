@@ -1,0 +1,7 @@
+Quỹ đạo,Method,Contour_MAE_mm,Contour_RMSE_mm,Contour_Max_mm,Contour_P90_mm,Contour_Median_mm
+Square 2400×3618 mm,Baseline EKF,180.07,216.01,858.36,307.27,169.39
+Square 2400×3618 mm,EKF + SF,180.71,209.95,638.97,317.24,173.78
+Square 2400×3618 mm,KalmanNet (IEEE TSP 2022),190.13,214.27,423.71,298.12,198.37
+Square 2400×3618 mm,CNN-SF-EKF (Không Consensus),78.11,98.08,376.21,153.56,68.31
+Square 2400×3618 mm,CC-EKF (Đề xuất: Có Consensus),69.05,84.28,221.84,137.42,58.83
+Square 2400×3618 mm,FGO-EKF (Đề xuất 2: GDOP+Graph),67.31,78.83,202.81,118.54,67.66

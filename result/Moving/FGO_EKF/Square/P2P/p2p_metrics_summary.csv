@@ -1,0 +1,7 @@
+Quỹ đạo,Method,MAE_mm,RMSE_mm,Max_mm,P90_mm,Median_mm
+Square 2400×3618 mm,Baseline EKF,282.73,315.01,885.85,453.82,252.51
+Square 2400×3618 mm,EKF + SF,281.87,319.45,939.09,474.57,254.83
+Square 2400×3618 mm,KalmanNet (IEEE TSP 2022),303.17,308.45,424.73,372.62,302.92
+Square 2400×3618 mm,CNN-SF-EKF (Không Consensus),158.33,185.31,615.48,277.81,135.56
+Square 2400×3618 mm,CC-EKF (Đề xuất: Có Consensus),143.36,165.8,484.05,253.64,126.73
+Square 2400×3618 mm,FGO-EKF (Đề xuất 2: GDOP+Graph),116.26,136.22,305.86,216.94,108.11
