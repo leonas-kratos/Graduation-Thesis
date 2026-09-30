@@ -2,20 +2,16 @@
 """
 run_fgoekf_evaluation.py
 ========================
-Đánh giá hoàn chỉnh FGO-EKF vs CC-EKF và 4 baseline.
+Đánh giá hoàn chỉnh 4 phương pháp:
+  1. SF-EKF: Sensor Fusion EKF (UWB + Odometry/IMU)
+  2. CNN-EKF: Tiny 1D-CNN Range Bias Correction + SF-EKF
+  3. KalmanNet: GRU-KalmanNet (IEEE TSP 2022)
+  4. FGO-EKF: Factor Graph Optimization + EKF (Đề xuất)
 Xuất đầy đủ:
-  - Point-to-Point (P2P Euclidean Error) + timestamp trục thời gian
+  - Point-to-Point (P2P Euclidean Error) + timestamp trục thời gian thực
   - Contour (Cross-Track Error tới chu vi hình học)
   - CSV trajectory_estimates.csv có cột time_sec đệ quy từ timestamp thực
-  - Bảng tổng hợp p2p_vs_contour_comparison.csv
-
-Phương pháp (6 tổng):
-  1. Baseline EKF
-  2. EKF + SF
-  3. KalmanNet (IEEE TSP 2022)
-  4. CNN-SF-EKF (Không Consensus)
-  5. CC-EKF   (Đề xuất: Có Consensus)
-  6. FGO-EKF  (Đề xuất 2: GDOP + Factor Graph)
+  - Bảng tổng hợp p2p_vs_contour_comparison.csv & p2p_vs_contour_fgoekf_comparison.csv
 """
 
 import sys, os
@@ -56,70 +52,101 @@ SEED = 456
 tf.keras.utils.set_random_seed(SEED)
 np.random.seed(SEED)
 
-# ── Style cho 6 phương pháp ─────────────────────────────────────────────────
+# ── Style cho 4 phương pháp ─────────────────────────────────────────────────
 METHOD_STYLES = {
-    "1. Baseline EKF":                      ("#e74c3c", "--",  1.5),
-    "2. EKF + SF":                          ("#3498db", "-.",  1.7),
-    "3. KalmanNet (IEEE TSP 2022)":         ("#9b59b6", ":",   1.9),
-    "4. CNN-SF-EKF (Không Consensus)":      ("#e67e22", "--",  2.0),
-    "5. CC-EKF (Đề xuất: Có Consensus)":    ("#27ae60", "-",   2.5),
-    "6. FGO-EKF (Đề xuất 2: GDOP+Graph)":  ("#c0392b", "-",   2.8),
+    "1. SF-EKF":                    ("#3498db", "-.",  1.8),
+    "2. CNN-EKF":                   ("#e67e22", "--",  2.0),
+    "3. KalmanNet":                 ("#9b59b6", ":",   2.0),
+    "4. FGO-EKF":                   ("#27ae60", "-",   2.5),
+    "SF-EKF":                       ("#3498db", "-.",  1.8),
+    "CNN-EKF":                      ("#e67e22", "--",  2.0),
+    "KalmanNet":                    ("#9b59b6", ":",   2.0),
+    "FGO-EKF":                      ("#27ae60", "-",   2.5),
 }
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# LSE full 4 anchor – khởi tạo vị trí dùng đồng thời tất cả anchor
+# Thuật toán LSE dùng đủ 4 anchor (Linear LSE All-Pairs + Ước lượng phi tuyến LM)
 # ─────────────────────────────────────────────────────────────────────────────
 
-def solve_lse_full(anchor_keys, anchors, ranges_2d):
+def solve_linear_lse_4anchors(anchor_keys, anchors, ranges_2d):
     """
-    Nonlinear LSE dùng đồng thời toàn bộ N anchor (không ưu tiên anchor nào).
-    Warm-start từ centroid có-trọng-số nghịch-đảo-range (điểm gần → tin hơn).
-
-    Hàm gốc solve_linear_lse() chỉ dùng anchor_keys[0] làm điểm tham chiếu
-    (linearization point), các anchor còn lại tính hiệu range so với anchor 0.
-    → Khi anchor 0 bị NLOS hoặc ở góc không thuận lợi, sai số khởi tạo rất lớn.
-
-    Hàm này thay bằng:
-      x* = argmin Σ_i ( ||x - p_i|| - r_i )²
-    tối ưu bằng Levenberg-Marquardt trên toàn bộ anchor.
+    Multilateration tuyến tính (Linear LSE) dùng ĐỦ 4 anchor (hoặc toàn bộ N anchor).
+    Thay vì chỉ dùng 1 anchor cố định làm mốc trừ (như anchor_keys[0] trong solve_linear_lse),
+    hàm này thiết lập hệ phương trình hiệu khoảng cách cho TẤT CẢ các cặp anchor (i, j) với i < j:
+      C(N, 2) = 6 cặp phương trình đối xứng:
+        (x - x_i)^2 + (y - y_i)^2 = r_i^2
+        (x - x_j)^2 + (y - y_j)^2 = r_j^2
+      Trừ hai vế triệt tiêu x^2 + y^2:
+        2*(x_j - x_i)*x + 2*(y_j - y_i)*y = (r_i^2 - r_j^2) + (x_j^2 + y_j^2) - (x_i^2 + y_i^2)
+    Hệ A*x = b gồm 6 phương trình, vai trò của 4 anchor là hoàn toàn bình đẳng và đối xứng,
+    không phụ thuộc hay bị ảnh hưởng xấu nếu 1 anchor cụ thể bị NLOS.
     """
-    # Warm-start: centroid có trọng số 1/r_i (anchor gần → trọng số cao hơn)
-    w = np.array([1.0 / max(1.0, ranges_2d[k]) for k in anchor_keys])
-    w /= w.sum()
-    x0 = sum(w[i] * anchors[k] for i, k in enumerate(anchor_keys))
+    keys = list(anchor_keys)
+    n = len(keys)
+    A = []
+    b = []
+    for i in range(n):
+        for j in range(i + 1, n):
+            ki, kj = keys[i], keys[j]
+            pi, pj = anchors[ki], anchors[kj]
+            ri, rj = ranges_2d[ki], ranges_2d[kj]
+            A.append([2.0 * (pj[0] - pi[0]), 2.0 * (pj[1] - pi[1])])
+            b.append((ri**2 - rj**2) + (pj[0]**2 + pj[1]**2) - (pi[0]**2 + pi[1]**2))
 
+    A = np.array(A, dtype=np.float64)
+    b = np.array(b, dtype=np.float64)
+
+    try:
+        x_lin, _, _, _ = np.linalg.lstsq(A, b, rcond=None)
+        if np.isnan(x_lin).any():
+            raise ValueError("Linear LSE output NaN")
+        return x_lin
+    except Exception:
+        # Fallback: centroid có trọng số 1/r_i
+        w = np.array([1.0 / max(1.0, ranges_2d[k]) for k in keys])
+        w /= w.sum()
+        return sum(w[i] * anchors[k] for i, k in enumerate(keys))
+
+
+def solve_lse_full(anchor_keys, anchors, ranges_2d, init_pos=None):
+    """
+    Quy trình ước lượng định vị LSE hoàn chỉnh:
+      Bước 1: Dùng ĐỦ 4 anchor giải Linear LSE (toàn bộ các cặp anchor, không dùng 1 con cố định)
+              để tìm nghiệm vị trí ban đầu x_linear.
+      Bước 2: Xong từ nghiệm x_linear đó mới ước lượng tối ưu phi tuyến (Nonlinear Least Squares / Levenberg-Marquardt):
+                x* = argmin Σ_i ( ||x - p_i|| - r_i )²
+              với warm-start từ x_linear để đạt độ chính xác tối ưu.
+    """
+    if init_pos is not None and not np.isnan(init_pos).any():
+        x0 = np.array(init_pos, dtype=np.float64)
+    else:
+        # Bước 1: Dùng đủ 4 anchor làm Linear LSE
+        x0 = solve_linear_lse_4anchors(anchor_keys, anchors, ranges_2d)
+
+    # Bước 2: Từ đó mới ước lượng tối ưu hóa phi tuyến Levenberg-Marquardt
     def residuals(p):
         return [np.linalg.norm(p - anchors[k]) - ranges_2d[k] for k in anchor_keys]
 
     try:
         res = scipy_least_squares(residuals, x0, method="lm", max_nfev=200)
-        return res.x
+        if res.success and not np.isnan(res.x).any():
+            return res.x
+        return x0
     except Exception:
-        # Fallback: centroid đơn giản
-        return np.mean([anchors[k] for k in anchor_keys], axis=0)
+        return x0
 
 
 def run_lse_full_tracking(cycles, anchor_keys, anchors):
     """
-    Chạy LSE full 4 anchor cho toàn bộ cycles.
-    Thay thế run_lse_tracking() gốc (vốn dùng solve_linear_lse với 1 anchor tham chiếu).
-    Mỗi cycle: warm-start từ kết quả cycle trước (không phải cold-start từ linear approx).
+    Chạy LSE full 4 anchor cho toàn bộ cycles:
+    Từng cycle đều dùng đủ 4 anchor làm Linear LSE, xong từ đó ước lượng phi tuyến LM.
     """
     positions = []
     prev_pos  = None
     for c in cycles:
-        r2d  = c["ranges_2d"]
-        x0   = prev_pos if prev_pos is not None else solve_lse_full(anchor_keys, anchors, r2d)
-
-        def residuals(p, _r2d=r2d):
-            return [np.linalg.norm(p - anchors[k]) - _r2d[k] for k in anchor_keys]
-
-        try:
-            res      = scipy_least_squares(residuals, x0, method="lm", max_nfev=100)
-            p_est    = res.x
-        except Exception:
-            p_est    = x0
+        r2d   = c["ranges_2d"]
+        p_est = solve_lse_full(anchor_keys, anchors, r2d, init_pos=prev_pos)
         positions.append(p_est)
         prev_pos = p_est
     return np.array(positions)
@@ -435,8 +462,8 @@ def plot_contour_evaluation_6(output_dir: Path, loop_name: str, loop_info: dict,
 
 def main():
     print("=" * 90)
-    print("   FGO-EKF EVALUATION  –  P2P & Contour với 6 phương pháp")
-    print("   (Factor Graph + GDOP + CNN Bias + LOS-Consensus)")
+    print("   EVALUATION  –  P2P & Contour với 4 phương pháp")
+    print("   (SF-EKF, CNN-EKF, KalmanNet, FGO-EKF)")
     print("=" * 90)
 
     if not HAS_ORIGINAL:
@@ -517,42 +544,33 @@ def main():
         # ── Timestamp đệ quy từ timestamp thực ──────────────────────────────
         time_ax = build_time_axis(cycles, loop_idx)
 
-        # Khởi tạo vị trí bằng LSE full 4 anchor tại cycle đầu tiên của quỹ đạo
-        # (không dùng run_lse_tracking gốc vì nó linearize quanh anchor_keys[0])
+        # Khởi tạo vị trí bằng LSE dùng đủ 4 anchor tại cycle đầu tiên của quỹ đạo
+        # (Linear LSE trên đủ 4 anchor, xong từ đó mới ước lượng phi tuyến LM)
         init_pos = solve_lse_full(anchor_keys, anchors,
                                   cycles[loop_idx[0]]["ranges_2d"])
 
-        # ── Chạy 6 phương pháp ───────────────────────────────────────────────
-        print(f"  Đang tính 6 phương pháp...")
-        pos_base   = run_ccekf_tracking(cycles, anchor_keys, anchors, init_pos,
-                                        model=None, scaler=None,
-                                        use_sf=False, use_consensus=False)[loop_idx]
+        # ── Chạy 4 phương pháp ───────────────────────────────────────────────
+        print(f"  Đang tính 4 phương pháp (SF-EKF, CNN-EKF, KalmanNet, FGO-EKF)...")
         pos_sf     = run_ccekf_tracking(cycles, anchor_keys, anchors, init_pos,
                                         model=None, scaler=None,
                                         use_sf=True,  use_consensus=False)[loop_idx]
-        pos_knet   = run_kalmannet_trajectory(knet_model, cycles, anchor_keys,
-                                              anchors, init_pos)[loop_idx]
-        pos_nocons = run_ccekf_tracking(cycles, anchor_keys, anchors, init_pos,
+        pos_cnn    = run_ccekf_tracking(cycles, anchor_keys, anchors, init_pos,
                                         model=ccekf_model, scaler=scaler,
                                         use_sf=True, use_consensus=False,
                                         prioritize_los=False)[loop_idx]
-        pos_ccekf  = run_ccekf_tracking(cycles, anchor_keys, anchors, init_pos,
-                                        model=ccekf_model, scaler=scaler,
-                                        use_sf=True, use_consensus=True,
-                                        prioritize_los=True)[loop_idx]
+        pos_knet   = run_kalmannet_trajectory(knet_model, cycles, anchor_keys,
+                                              anchors, init_pos)[loop_idx]
         pos_fgo    = run_fgoekf_tracking(
                         cycles, anchor_keys, anchors, init_pos,
                         model=ccekf_model, scaler=scaler,
-                        window_size=5, n_gn_iter=4, use_gdop=True,
+                        window_size=2, n_gn_iter=4, use_gdop=True,
                      )[loop_idx]
 
         methods = {
-            "1. Baseline EKF":                     pos_base,
-            "2. EKF + SF":                         pos_sf,
-            "3. KalmanNet (IEEE TSP 2022)":        pos_knet,
-            "4. CNN-SF-EKF (Không Consensus)":     pos_nocons,
-            "5. CC-EKF (Đề xuất: Có Consensus)":   pos_ccekf,
-            "6. FGO-EKF (Đề xuất 2: GDOP+Graph)": pos_fgo,
+            "1. SF-EKF":    pos_sf,
+            "2. CNN-EKF":   pos_cnn,
+            "3. KalmanNet": pos_knet,
+            "4. FGO-EKF":   pos_fgo,
         }
 
         # ── In bảng nhanh ────────────────────────────────────────────────────
@@ -608,6 +626,7 @@ def main():
         })
     comp_df = pd.DataFrame(comp_rows)
     comp_df.to_csv(base_out / "p2p_vs_contour_fgoekf_comparison.csv", index=False)
+    comp_df.to_csv(base_out / "p2p_vs_contour_comparison.csv", index=False)
     comp_df.to_csv(fgo_root  / "fgoekf_p2p_and_contour_summary.csv", index=False)
 
     print("\n" + "=" * 90)

@@ -427,19 +427,27 @@ def export_ccekf_artifacts(model, scaler):
 
 
 def solve_linear_lse(anchor_keys, anchors, ranges_2d):
-    a0 = anchors[anchor_keys[0]]
-    r0 = ranges_2d[anchor_keys[0]]
+    """
+    Multilateration tuyến tính (Linear LSE) dùng đủ 4 anchor (All pairs C(N,2)),
+    thay vì chỉ dùng anchor_keys[0] làm mốc cố định.
+    """
+    keys = list(anchor_keys)
+    n = len(keys)
     A = []
     b = []
-    for k in anchor_keys[1:]:
-        ak = anchors[k]
-        rk = ranges_2d[k]
-        A.append([2.0 * (ak[0] - a0[0]), 2.0 * (ak[1] - a0[1])])
-        b.append((rk**2 - r0**2) - (ak[0]**2 - a0[0]**2) - (ak[1]**2 - a0[1]**2))
-    A = np.array(A)
-    b = np.array(b)
+    for i in range(n):
+        for j in range(i + 1, n):
+            ki, kj = keys[i], keys[j]
+            pi, pj = anchors[ki], anchors[kj]
+            ri, rj = ranges_2d[ki], ranges_2d[kj]
+            A.append([2.0 * (pj[0] - pi[0]), 2.0 * (pj[1] - pi[1])])
+            b.append((ri**2 - rj**2) + (pj[0]**2 + pj[1]**2) - (pi[0]**2 + pi[1]**2))
+    A = np.array(A, dtype=np.float64)
+    b = np.array(b, dtype=np.float64)
     try:
-        sol, _, _, _ = np.linalg.lstsq(A, -b, rcond=None)
+        sol, _, _, _ = np.linalg.lstsq(A, b, rcond=None)
+        if np.isnan(sol).any():
+            raise ValueError("Linear LSE NaN")
         return sol
     except Exception:
         return np.mean([anchors[k] for k in anchor_keys], axis=0)
@@ -1130,4 +1138,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    from run_fgoekf_evaluation import main as eval_main
+    eval_main()
