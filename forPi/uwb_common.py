@@ -543,7 +543,10 @@ class TinyCNNNumpyEngine:
     """Bộ suy luận Pure NumPy Tiny 1D-CNN (không cần TensorFlow)."""
     def __init__(self, npz_path=None):
         if npz_path is None:
-            npz_path = resolve_file("ccekf_weights_numpy.npz")
+            try:
+                npz_path = resolve_file("fgo_ekf_weights_numpy.npz")
+            except Exception:
+                npz_path = resolve_file("ccekf_weights_numpy.npz")
         data = np.load(npz_path)
         self.scaler_mean = data["scaler_mean"]
         self.scaler_scale = data["scaler_scale"]

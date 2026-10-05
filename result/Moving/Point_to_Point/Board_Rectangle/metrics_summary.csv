@@ -2,4 +2,5 @@ Quỹ đạo,Method,MAE_mm,RMSE_mm,Max_mm,P90_mm,Median_mm
 Board Rectangle (Board 3&4 obstacle),SF-EKF,204.45,234.67,661.16,355.57,183.18
 Board Rectangle (Board 3&4 obstacle),CNN-EKF,137.86,156.67,323.31,246.54,130.11
 Board Rectangle (Board 3&4 obstacle),KalmanNet,151.61,168.71,303.64,265.86,134.51
-Board Rectangle (Board 3&4 obstacle),FGO-EKF,94.98,107.94,230.88,170.04,88.7
+Board Rectangle (Board 3&4 obstacle),Pure-FGO (Không EKF),128.74,145.99,282.78,226.07,130.73
+Board Rectangle (Board 3&4 obstacle),FGO-EKF (Đề xuất),94.98,107.94,230.88,170.04,88.7

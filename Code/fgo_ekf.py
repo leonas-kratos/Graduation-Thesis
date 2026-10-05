@@ -3,14 +3,14 @@
 fgo_ekf.py
 ==========
 FGO-EKF: Factor Graph Optimization + Extended Kalman Filter
-Nâng cấp từ CC-EKF (Convolution Consensus EKF) lên kiến trúc đồ thị nhân tố.
+Kiến trúc đồ thị nhân tố kết hợp EKF và học sâu.
 
 Kiến trúc FGO-EKF:
-  1. Tầng CNN (giữ nguyên từ CC-EKF): Tiny 1D-CNN <10k params
+  1. Tầng CNN: Tiny 1D-CNN <10k params
      - Ước lượng Range Bias b̂_i (Huber Loss)
      - Phân loại p_LOS (LOS vs NLOS)
 
-  2. Tầng Factor Graph Optimization (THAY THẾ sequential EKF update):
+  2. Tầng Factor Graph Optimization:
      Xây đồ thị nhân tố qua cửa sổ trượt W bước (mặc định W=5):
      ┌─────────────────────────────────────────────────────────┐
      │  Factor 1 – Prior: p(x_0) từ EKF prediction            │
@@ -31,13 +31,14 @@ Kiến trúc FGO-EKF:
      Dùng để tự động điều chỉnh σ đo lường:
        R_i = σ_i²_base × GDOP² × (1/p_LOS_i) × NLOS_penalty_i
 
-  Ưu điểm so với CC-EKF:
+  Ưu điểm của FGO-EKF:
   - Tối ưu ĐỒNG THỜI W bước thay vì update tuần tự từng anchor
   - Không tích lũy linearization error
   - GDOP weighting đúng nguyên lý trắc địa
   - Robust với NLOS vì NIS gating tác động toàn cục trong window
 """
 
+import sys
 import numpy as np
 import pandas as pd
 from scipy.linalg import solve
@@ -238,9 +239,9 @@ def run_fgoekf_tracking(
     Luồng chính:
       Với mỗi bước k:
         1. EKF Predict (odometry prior)
-        2. CNN inference (batch, như CC-EKF)
+        2. CNN inference (batch)
         3. GDOP tính tại state hiện tại
-        4. NIS/consensus weight (như CC-EKF)
+        4. NIS/consensus weight
         5. Khi đủ W bước → FGO optimize toàn cửa sổ
         6. Lấy pose cuối window làm state mới, cập nhật P_EKF từ FGO covariance
 
@@ -250,7 +251,7 @@ def run_fgoekf_tracking(
     P     = np.eye(2, dtype=np.float64) * 200.0
     Q_base = np.eye(2, dtype=np.float64) * 45.0
 
-    # ── Batch CNN inference (giữ nguyên từ CC-EKF) ──────────────────────────
+    # ── Batch CNN inference ────────────────────────────────────────────────
     ai_bias_dict  = {}
     ai_plos_dict  = {}
     ai_probs_dict = {}
@@ -406,7 +407,7 @@ def run_fgoekf_tracking(
             buf_gdop    = buf_gdop[-(W-1):]
 
         else:
-            # Chưa đủ window: dùng EKF sequential update (như CC-EKF)
+            # Chưa đủ window: dùng EKF sequential update
             state = state_pred.copy()
             P     = P_pred.copy()
             sorted_aids = sorted(anchor_keys, key=lambda a: c_weights[a], reverse=True)
@@ -427,3 +428,10 @@ def run_fgoekf_tracking(
         positions.append(state.copy())
 
     return np.array(positions)
+
+
+if __name__ == "__main__":
+    import subprocess
+    print("[*] Chạy đánh giá FGO-EKF thông qua run_fgoekf_evaluation.py...")
+    subprocess.run([sys.executable, "run_fgoekf_evaluation.py"])
+

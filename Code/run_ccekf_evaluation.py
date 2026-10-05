@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-run_ccekf_evaluation.py
+run_fgo_ekf_evaluation.py
 =======================
 Chương trình đánh giá hoàn chỉnh cho phương pháp đề xuất:
-  CC-EKF (Convolution Consensus Extended Kalman Filter)
+  FGO-EKF & CNN-EKF
 
 Kiến trúc hoàn chỉnh bao gồm 3 tầng:
   1. Tầng Tiny 1D-CNN (<10k tham số):
@@ -285,7 +285,7 @@ def get_static_error_stats(base_data_dir=None):
     return stats
 
 
-def build_ccekf_multitask_model(num_classes: int = 3):
+def build_fgo_ekf_multitask_model(num_classes: int = 3):
     """
     Kiến trúc Tiny 1D-CNN (<10k tham số ~ 39 KB) thực hiện 2 nhiệm vụ:
       - Head 1: Dự đoán Range Bias (Regression - Huber loss)
@@ -314,7 +314,7 @@ def build_ccekf_multitask_model(num_classes: int = 3):
     return model
 
 
-def build_ccekf_regression_model():
+def build_fgo_ekf_regression_model():
     """
     Kiến trúc Tiny 1D-CNN Pure Regression (<9k tham số ~ 35 KB) chuyên biệt:
       - Trích xuất đặc trưng hình thái xung CIR (50 mẫu) + 7 đặc trưng kênh PHY.
@@ -337,13 +337,13 @@ def build_ccekf_regression_model():
     feat = tf.keras.layers.Dense(32, activation="relu", name="dense_shared")(x)
     out_bias = tf.keras.layers.Dense(1, activation="linear", name="bias_regression")(feat)
 
-    model = tf.keras.Model(inputs=inp, outputs=out_bias, name="CC_EKF_TinyCNN_PureRegression")
+    model = tf.keras.Model(inputs=inp, outputs=out_bias, name="FGO_EKF_TinyCNN_PureRegression")
     return model
 
 
-def train_ccekf_model(X_train, y_train, scaler):
-    print("  [*] Huấn luyện mô hình CC-EKF Tiny 1D-CNN thuần Hồi quy Range Bias (<10k tham số: 9,201 params)...")
-    model = build_ccekf_regression_model()
+def train_fgo_ekf_model(X_train, y_train, scaler):
+    print("  [*] Huấn luyện mô hình FGO-EKF Tiny 1D-CNN thuần Hồi quy Range Bias (<10k tham số: 9,201 params)...")
+    model = build_fgo_ekf_regression_model()
     model.compile(
         optimizer=tf.keras.optimizers.Adam(learning_rate=1e-3),
         loss=tf.keras.losses.Huber(delta=100.0)
@@ -355,7 +355,7 @@ def train_ccekf_model(X_train, y_train, scaler):
     return model
 
 
-def export_ccekf_artifacts(model, scaler):
+def export_fgo_ekf_artifacts(model, scaler):
     """Xuất đồng bộ 4 file trọng số (.keras, .tflite, .npz, .pkl) vào các thư mục models/."""
     export_dirs = [
         Path("models"),
@@ -367,13 +367,16 @@ def export_ccekf_artifacts(model, scaler):
 
     # 1. Keras model
     for d in export_dirs:
-        model.save(d / "ccekf_tiny_cnn.keras")
+        model.save(d / "fgo_ekf_tiny_cnn.keras")
+        model.save(d / "fgo_ekf_tiny_cnn.keras")
 
     # 2. TFLite model
     converter = tf.lite.TFLiteConverter.from_keras_model(model)
     tflite_model = converter.convert()
     for d in export_dirs:
-        with open(d / "ccekf_tiny_cnn.tflite", "wb") as f:
+        with open(d / "fgo_ekf_tiny_cnn.tflite", "wb") as f:
+            f.write(tflite_model)
+        with open(d / "fgo_ekf_tiny_cnn.tflite", "wb") as f:
             f.write(tflite_model)
 
     # 3. Scaler pkl
@@ -422,8 +425,9 @@ def export_ccekf_artifacts(model, scaler):
         "b_cls": b_cls
     }
     for d in export_dirs:
-        np.savez_compressed(d / "ccekf_weights_numpy.npz", **weights_dict)
-    print("  [+] Đã xuất đầy đủ 4 artifact (.keras, .tflite, .npz, .pkl) vào models/, Code/CAR/models/, forPi/models/")
+        np.savez_compressed(d / "fgo_ekf_weights_numpy.npz", **weights_dict)
+        np.savez_compressed(d / "fgo_ekf_weights_numpy.npz", **weights_dict)
+    print("  [+] Đã xuất đầy đủ các artifact (.keras, .tflite, .npz, .pkl) vào models/, Code/CAR/models/, forPi/models/")
 
 
 def solve_linear_lse(anchor_keys, anchors, ranges_2d):
@@ -483,7 +487,7 @@ def compute_los_prioritized_consensus(state, P_cov, anchor_keys, anchors, correc
     return c_weights
 
 
-def run_ccekf_tracking(cycles, anchor_keys, anchors, init_pos, model=None, scaler=None, use_sf=True, use_consensus=True, prioritize_los=True):
+def run_cnn_ekf_tracking(cycles, anchor_keys, anchors, init_pos, model=None, scaler=None, use_sf=True, use_consensus=True, prioritize_los=True):
     state = np.array(init_pos, dtype=np.float64)
     P = np.eye(2, dtype=np.float64) * 200.0
     Q_base = np.eye(2, dtype=np.float64) * 45.0
@@ -695,7 +699,7 @@ def plot_p2p_evaluation(output_dir: Path, loop_name: str, loop_info: dict, ancho
         "2. EKF + SF": ("#3498db", "-.", 1.7),
         "3. KalmanNet (IEEE TSP 2022)": ("#9b59b6", ":", 1.9),
         "4. CNN-SF-EKF (Không Consensus)": ("#e67e22", "--", 2.0),
-        "5. CC-EKF (Đề xuất: Có Consensus)": ("#27ae60", "-", 2.5)
+        "5. FGO-EKF (Đề xuất: Có Consensus)": ("#27ae60", "-", 2.5)
     }
 
     p2p_errors = {}
@@ -843,7 +847,7 @@ def plot_contour_evaluation(output_dir: Path, loop_name: str, loop_info: dict, a
         "2. EKF + SF": ("#3498db", "-.", 1.7),
         "3. KalmanNet (IEEE TSP 2022)": ("#9b59b6", ":", 1.9),
         "4. CNN-SF-EKF (Không Consensus)": ("#e67e22", "--", 2.0),
-        "5. CC-EKF (Đề xuất: Có Consensus)": ("#27ae60", "-", 2.5)
+        "5. FGO-EKF (Đề xuất: Có Consensus)": ("#27ae60", "-", 2.5)
     }
 
     contour_errors = {}
@@ -949,7 +953,7 @@ def plot_contour_evaluation(output_dir: Path, loop_name: str, loop_info: dict, a
 def main():
     print("=" * 82)
     print("   XUẤT ĐỒ THỊ & BẢNG SỐ LIỆU: BÁM ĐƯỜNG (CONTOUR) & POINT-TO-POINT (P2P)")
-    print("   (Hệ thống CC-EKF đề xuất: Tiny 1D-CNN <10k params + LOS-Consensus + SF)")
+    print("   (Hệ thống FGO-EKF đề xuất: Tiny 1D-CNN <10k params + LOS-Consensus + SF)")
     print("=" * 82)
 
     base_moving_out = Path("result/Moving")
@@ -968,7 +972,7 @@ def main():
     anchors, straight_info, square_info, rect_info, board_info = parse_setup_file(setup_path, return_board=True)
 
     # 1. Huấn luyện Tiny 1D-CNN thuần Hồi quy (<10k tham số)
-    print("\n[1/5] Huấn luyện mạng CC-EKF Tiny 1D-CNN thuần Hồi quy Range Bias (<10k params: 9,201 params)...")
+    print("\n[1/5] Huấn luyện mạng FGO-EKF Tiny 1D-CNN thuần Hồi quy Range Bias (<10k params: 9,201 params)...")
     cycles_straight, anchor_keys = load_cycles_with_features(get_path("Data/Moving/315G2_forward_6163mm.csv"), anchors)
     X_tr_raw, y_tr_raw = build_straight_training_data(cycles_straight, anchor_keys, anchors, straight_info)
 
@@ -981,16 +985,16 @@ def main():
     else:
         X_tr = scaler.fit_transform(X_tr_raw).astype(np.float32)
 
-    ccekf_model = train_ccekf_model(X_tr, y_tr_raw, scaler)
-    print(f"  -> Đã huấn luyện xong mô hình CC-EKF ({ccekf_model.count_params():,} tham số, ~{ccekf_model.count_params() * 4 / 1024:.1f} KB).")
-    export_ccekf_artifacts(ccekf_model, scaler)
+    fgo_ekf_cnn_model = train_fgo_ekf_model(X_tr, y_tr_raw, scaler)
+    print(f"  -> Đã huấn luyện xong mô hình FGO-EKF ({fgo_ekf_cnn_model.count_params():,} tham số, ~{fgo_ekf_cnn_model.count_params() * 4 / 1024:.1f} KB).")
+    export_fgo_ekf_artifacts(fgo_ekf_cnn_model, scaler)
 
-    if "class_prediction" in [l.name for l in ccekf_model.layers] and split_path.exists():
+    if "class_prediction" in [l.name for l in fgo_ekf_cnn_model.layers] and split_path.exists():
         mask_te = np.isin(split_data["y_te"], [0, 1, 4])
         remap = {0: 0, 1: 1, 4: 2}
         y_te_sub = np.array([remap[val] for val in split_data["y_te"][mask_te]], dtype=np.int32)
         X_te_scaled = scaler.transform(split_data["X_te"][mask_te]).astype(np.float32)
-        preds = ccekf_model.predict(X_te_scaled, batch_size=512, verbose=0)
+        preds = fgo_ekf_cnn_model.predict(X_te_scaled, batch_size=512, verbose=0)
         preds_cls = preds[1] if isinstance(preds, (list, tuple)) else preds
         preds_lbl = np.argmax(preds_cls, axis=1)
         test_acc = np.mean(preds_lbl == y_te_sub)
@@ -1018,18 +1022,18 @@ def main():
     lse_sq_all = run_lse_tracking(cycles_sq, anchor_keys, anchors)
     init_pos_sq = lse_sq_all[0]
 
-    pos_base_sq = run_ccekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=None, scaler=None, use_sf=False, use_consensus=False)[loop_sq_idx]
-    pos_sf_sq   = run_ccekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=None, scaler=None, use_sf=True, use_consensus=False)[loop_sq_idx]
+    pos_base_sq = run_cnn_ekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=None, scaler=None, use_sf=False, use_consensus=False)[loop_sq_idx]
+    pos_sf_sq   = run_cnn_ekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=None, scaler=None, use_sf=True, use_consensus=False)[loop_sq_idx]
     pos_knet_sq = run_kalmannet_trajectory(knet_model, cycles_sq, anchor_keys, anchors, init_pos_sq)[loop_sq_idx]
-    pos_nocons_sq = run_ccekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=ccekf_model, scaler=scaler, use_sf=True, use_consensus=False, prioritize_los=False)[loop_sq_idx]
-    pos_ccekf_sq = run_ccekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=ccekf_model, scaler=scaler, use_sf=True, use_consensus=True, prioritize_los=True)[loop_sq_idx]
+    pos_nocons_sq = run_cnn_ekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=False, prioritize_los=False)[loop_sq_idx]
+    pos_fgo_ekf_sq = run_cnn_ekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=True, prioritize_los=True)[loop_sq_idx]
 
     methods_sq = {
         "1. Baseline EKF": pos_base_sq,
         "2. EKF + SF": pos_sf_sq,
         "3. KalmanNet (IEEE TSP 2022)": pos_knet_sq,
         "4. CNN-SF-EKF (Không Consensus)": pos_nocons_sq,
-        "5. CC-EKF (Đề xuất: Có Consensus)": pos_ccekf_sq
+        "5. FGO-EKF (Đề xuất: Có Consensus)": pos_fgo_ekf_sq
     }
 
     # Xuất P2P và Contour cho Square
@@ -1049,18 +1053,18 @@ def main():
     lse_rect_all = run_lse_tracking(cycles_rect, anchor_keys, anchors)
     init_pos_rect = lse_rect_all[0]
 
-    pos_base_rect = run_ccekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=None, scaler=None, use_sf=False, use_consensus=False)[loop_rect_idx]
-    pos_sf_rect   = run_ccekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=None, scaler=None, use_sf=True, use_consensus=False)[loop_rect_idx]
+    pos_base_rect = run_cnn_ekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=None, scaler=None, use_sf=False, use_consensus=False)[loop_rect_idx]
+    pos_sf_rect   = run_cnn_ekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=None, scaler=None, use_sf=True, use_consensus=False)[loop_rect_idx]
     pos_knet_rect = run_kalmannet_trajectory(knet_model, cycles_rect, anchor_keys, anchors, init_pos_rect)[loop_rect_idx]
-    pos_nocons_rect = run_ccekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=ccekf_model, scaler=scaler, use_sf=True, use_consensus=False, prioritize_los=False)[loop_rect_idx]
-    pos_ccekf_rect = run_ccekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=ccekf_model, scaler=scaler, use_sf=True, use_consensus=True, prioritize_los=True)[loop_rect_idx]
+    pos_nocons_rect = run_cnn_ekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=False, prioritize_los=False)[loop_rect_idx]
+    pos_fgo_ekf_rect = run_cnn_ekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=True, prioritize_los=True)[loop_rect_idx]
 
     methods_rect = {
         "1. Baseline EKF": pos_base_rect,
         "2. EKF + SF": pos_sf_rect,
         "3. KalmanNet (IEEE TSP 2022)": pos_knet_rect,
         "4. CNN-SF-EKF (Không Consensus)": pos_nocons_rect,
-        "5. CC-EKF (Đề xuất: Có Consensus)": pos_ccekf_rect
+        "5. FGO-EKF (Đề xuất: Có Consensus)": pos_fgo_ekf_rect
     }
 
     # Xuất P2P và Contour cho Rectangle
@@ -1080,18 +1084,18 @@ def main():
     lse_board_all = run_lse_tracking(cycles_board, anchor_keys, anchors)
     init_pos_board = lse_board_all[0]
 
-    pos_base_board = run_ccekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=None, scaler=None, use_sf=False, use_consensus=False)[loop_board_idx]
-    pos_sf_board   = run_ccekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=None, scaler=None, use_sf=True, use_consensus=False)[loop_board_idx]
+    pos_base_board = run_cnn_ekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=None, scaler=None, use_sf=False, use_consensus=False)[loop_board_idx]
+    pos_sf_board   = run_cnn_ekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=None, scaler=None, use_sf=True, use_consensus=False)[loop_board_idx]
     pos_knet_board = run_kalmannet_trajectory(knet_model, cycles_board, anchor_keys, anchors, init_pos_board)[loop_board_idx]
-    pos_nocons_board = run_ccekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=ccekf_model, scaler=scaler, use_sf=True, use_consensus=False, prioritize_los=False)[loop_board_idx]
-    pos_ccekf_board = run_ccekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=ccekf_model, scaler=scaler, use_sf=True, use_consensus=True, prioritize_los=True)[loop_board_idx]
+    pos_nocons_board = run_cnn_ekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=False, prioritize_los=False)[loop_board_idx]
+    pos_fgo_ekf_board = run_cnn_ekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=True, prioritize_los=True)[loop_board_idx]
 
     methods_board = {
         "1. Baseline EKF": pos_base_board,
         "2. EKF + SF": pos_sf_board,
         "3. KalmanNet (IEEE TSP 2022)": pos_knet_board,
         "4. CNN-SF-EKF (Không Consensus)": pos_nocons_board,
-        "5. CC-EKF (Đề xuất: Có Consensus)": pos_ccekf_board
+        "5. FGO-EKF (Đề xuất: Có Consensus)": pos_fgo_ekf_board
     }
 
     # Xuất P2P và Contour cho Board Rectangle
@@ -1103,8 +1107,8 @@ def main():
     p2p_all = rec_sq_p2p + rec_rect_p2p + rec_board_p2p
     p2p_df = pd.DataFrame(p2p_all)
     p2p_df.to_csv(p2p_root / "p2p_overall_summary.csv", index=False)
-    p2p_df.to_csv(legacy_root / "ccekf_overall_summary.csv", index=False)
-    p2p_df.to_csv(legacy_root / "ccekf_comparison.csv", index=False)
+    p2p_df.to_csv(legacy_root / "fgo_ekf_overall_summary.csv", index=False)
+    p2p_df.to_csv(legacy_root / "fgo_ekf_comparison.csv", index=False)
 
     contour_all = rec_sq_contour + rec_rect_contour + rec_board_contour
     contour_df = pd.DataFrame(contour_all)
@@ -1125,7 +1129,7 @@ def main():
         })
     comp_df = pd.DataFrame(comparison_records)
     comp_df.to_csv(base_moving_out / "p2p_vs_contour_comparison.csv", index=False)
-    comp_df.to_csv(legacy_root / "ccekf_p2p_and_contour_summary.csv", index=False)
+    comp_df.to_csv(legacy_root / "fgo_ekf_p2p_and_contour_summary.csv", index=False)
 
     print("\n" + "=" * 90)
     print("BẢNG TỔNG HỢP SO SÁNH HIỆU NĂNG: POINT-TO-POINT (P2P) VÀ BÁM ĐƯỜNG (CONTOUR):")
@@ -1140,3 +1144,11 @@ def main():
 if __name__ == "__main__":
     from run_fgoekf_evaluation import main as eval_main
     eval_main()
+
+
+# Aliases for backward compatibility
+train_ccekf_model = train_fgo_ekf_model
+run_ccekf_tracking = run_cnn_ekf_tracking
+build_ccekf_regression_model = build_fgo_ekf_regression_model
+build_ccekf_multitask_model = build_fgo_ekf_multitask_model
+export_ccekf_artifacts = export_fgo_ekf_artifacts

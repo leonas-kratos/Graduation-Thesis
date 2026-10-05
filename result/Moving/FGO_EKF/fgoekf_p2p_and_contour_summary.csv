@@ -2,12 +2,15 @@ Quỹ đạo,Method,P2P_MAE_mm,P2P_RMSE_mm,P2P_P90_mm,Contour_MAE_mm,Contour_RMS
 Square 2400×3618 mm,SF-EKF,281.87,319.45,474.57,180.71,209.95,317.24
 Square 2400×3618 mm,CNN-EKF,158.33,185.31,277.81,78.11,98.08,153.56
 Square 2400×3618 mm,KalmanNet,303.17,308.45,372.62,190.13,214.27,298.12
-Square 2400×3618 mm,FGO-EKF,116.01,133.75,211.18,65.34,75.37,111.06
+Square 2400×3618 mm,Pure-FGO (Không EKF),135.14,155.23,234.15,66.91,82.17,131.79
+Square 2400×3618 mm,FGO-EKF (Đề xuất),116.01,133.75,211.18,65.34,75.37,111.06
 Rectangle 8294×3609 mm (Table obstacle),SF-EKF,276.98,343.28,519.46,197.86,272.12,389.11
 Rectangle 8294×3609 mm (Table obstacle),CNN-EKF,156.49,185.0,265.97,96.71,133.02,193.52
 Rectangle 8294×3609 mm (Table obstacle),KalmanNet,175.51,196.03,296.11,128.49,159.77,282.4
-Rectangle 8294×3609 mm (Table obstacle),FGO-EKF,125.56,143.25,207.81,64.4,92.22,138.61
+Rectangle 8294×3609 mm (Table obstacle),Pure-FGO (Không EKF),136.55,160.03,219.8,86.87,118.39,184.81
+Rectangle 8294×3609 mm (Table obstacle),FGO-EKF (Đề xuất),125.56,143.25,207.81,64.4,92.22,138.61
 Board Rectangle (Board 3&4 obstacle),SF-EKF,204.45,234.67,355.57,169.51,207.61,328.16
 Board Rectangle (Board 3&4 obstacle),CNN-EKF,137.86,156.67,246.54,125.08,156.85,259.73
 Board Rectangle (Board 3&4 obstacle),KalmanNet,151.61,168.71,265.86,66.53,82.4,149.18
-Board Rectangle (Board 3&4 obstacle),FGO-EKF,94.98,107.94,170.04,91.58,110.93,181.12
+Board Rectangle (Board 3&4 obstacle),Pure-FGO (Không EKF),128.74,145.99,226.07,123.42,150.67,249.61
+Board Rectangle (Board 3&4 obstacle),FGO-EKF (Đề xuất),94.98,107.94,170.04,91.58,110.93,181.12

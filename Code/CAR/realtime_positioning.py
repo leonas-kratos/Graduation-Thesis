@@ -194,8 +194,12 @@ def load_ai_engine(model_arg: str, scaler_arg: str):
     Ưu tiên 2: TFLite Runtime (.tflite)
     Ưu tiên 3: TensorFlow / Keras (.keras)
     """
-    npz_candidate = resolve_file_path("ccekf_weights_numpy.npz")
-    tflite_candidate = resolve_file_path("ccekf_tiny_cnn.tflite")
+    npz_candidate = resolve_file_path("fgo_ekf_weights_numpy.npz")
+    if not npz_candidate.exists():
+        npz_candidate = resolve_file_path("ccekf_weights_numpy.npz")
+    tflite_candidate = resolve_file_path("fgo_ekf_tiny_cnn.tflite")
+    if not tflite_candidate.exists():
+        tflite_candidate = resolve_file_path("ccekf_tiny_cnn.tflite")
     keras_candidate = resolve_file_path(model_arg)
 
     # 1. Thử NumPy Engine (Lựa chọn tối ưu nhất cho Pi 4)
@@ -801,7 +805,7 @@ def solve_nonlinear_lse(anchor_keys, anchors, ranges, init_pos=None):
         return init_pos
 
 
-class OnlineCCEKF:
+class OnlineFGOEKF:
     """CC-EKF Sensor Fusion thời gian thực (tích hợp Odometry V và IMU deg)."""
     def __init__(self, anchors, init_pos=None):
         self.anchors = anchors
@@ -874,7 +878,7 @@ class RealtimeGUI:
             self.ax.text(p[0] + 150, p[1] + 150, f"{aid}\n({p[0]:.0f}, {p[1]:.0f})",
                          fontsize=9, weight="bold", color="darkred")
 
-        self.tag_scatter, = self.ax.plot([], [], "bo", markersize=10, label="Tag (CC-EKF + Robot SF)")
+        self.tag_scatter, = self.ax.plot([], [], "bo", markersize=10, label="Tag (FGO-EKF + Robot SF)")
         self.tag_lse, = self.ax.plot([], [], "mx", markersize=8, label="Tag (AI-LSE)")
         self.traj_line, = self.ax.plot([], [], "b-", linewidth=1.5, alpha=0.6, label="Quỹ đạo CC-EKF")
         self.heading_line, = self.ax.plot([], [], "g-", linewidth=2.5, label="Hướng Robot (Deg)")
@@ -952,7 +956,7 @@ def main():
                         help="Không đọc cổng Robot (chỉ dùng UWB định vị độc lập)")
     parser.add_argument("--kp", type=float, default=None,
                         help="Hệ số KP_HEADING gửi xe robot (khuyên dùng 3.5 - 4.5)")
-    parser.add_argument("--model", type=str, default="ccekf_weights_numpy.npz",
+    parser.add_argument("--model", type=str, default="fgo_ekf_weights_numpy.npz",
                         help="Tên file mô hình (mặc định: ccekf_weights_numpy.npz)")
     parser.add_argument("--scaler", type=str, default="scaler_57d.pkl",
                         help="Tên file StandardScaler")
@@ -1062,21 +1066,21 @@ def main():
              "STDEV_NOISE", "CIR_PWR", "MAX_NOISE"]
             + [f"CIR{i}" for i in range(N_CIR)]
             + ["bias_hat", "range_corr", "class_pred", "p_los",
-               "x_lse_raw", "y_lse_raw", "x_lse_ai", "y_lse_ai", "x_ccekf", "y_ccekf"]
+               "x_lse_raw", "y_lse_raw", "x_lse_ai", "y_lse_ai", "x_fgo_ekf", "y_fgo_ekf"]
         )
         csv_writer.writerow(csv_header)
         log_file.flush()
         print(f"[*] Đang ghi log ra file: {out_path.resolve()}\n")
 
     # Khởi tạo CC-EKF và GUI
-    ccekf = OnlineCCEKF(anchors)
+    fgo_ekf = OnlineFGOEKF(anchors)
     gui = RealtimeGUI(anchors) if args.gui else None
 
     latest_raw_ranges = {}
     latest_corr_ranges = {}
     pos_lse_raw = None
     pos_lse_ai = None
-    pos_ccekf = None
+    pos_fgo_ekf = None
 
     packet_count = 0
     cycle_count = 0
@@ -1098,7 +1102,7 @@ def main():
             except Empty:
                 if gui:
                     cur_v, cur_deg, _ = robot_reader.get_latest() if robot_reader else (sim_reader.get_latest() if sim_reader else (0, 0, None))
-                    gui.update(pos_ccekf, pos_lse_ai, latest_corr_ranges, cur_deg)
+                    gui.update(pos_fgo_ekf, pos_lse_ai, latest_corr_ranges, cur_deg)
                 continue
 
             clean_line = raw_line.rstrip("|").strip()
@@ -1167,8 +1171,8 @@ def main():
 
             # Tầng CC-EKF Sensor Fusion
             if aid in anchors:
-                ccekf.predict(cur_v, cur_deg, now=recv_time)
-                pos_ccekf, _ = ccekf.update(aid, range_corr, probs)
+                fgo_ekf.predict(cur_v, cur_deg, now=recv_time)
+                pos_fgo_ekf, _ = fgo_ekf.update(aid, range_corr, probs)
 
             # In dòng dữ liệu anchor
             t_str = datetime.fromtimestamp(recv_time).strftime("%H:%M:%S.%f")[:-4]
@@ -1194,9 +1198,9 @@ def main():
                         print(f"   • LSE Thô (Chưa bù AI) : X = {pos_lse_raw[0]:7.1f} mm ({pos_lse_raw[0]/1000:5.2f}m) | Y = {pos_lse_raw[1]:7.1f} mm ({pos_lse_raw[1]/1000:5.2f}m)")
                     if pos_lse_ai is not None:
                         print(f"   • LSE Hiệu chỉnh AI    : X = {pos_lse_ai[0]:7.1f} mm ({pos_lse_ai[0]/1000:5.2f}m) | Y = {pos_lse_ai[1]:7.1f} mm ({pos_lse_ai[1]/1000:5.2f}m)")
-                    if pos_ccekf is not None:
-                        print(f"   • CC-EKF + Robot SF    : X = {pos_ccekf[0]:7.1f} mm ({pos_ccekf[0]/1000:5.2f}m) | Y = {pos_ccekf[1]:7.1f} mm ({pos_ccekf[1]/1000:5.2f}m)")
-                        dist_str = " | ".join([f"{a}: {np.linalg.norm(pos_ccekf - anchors[a]):.0f}mm" for a in valid_aids])
+                    if pos_fgo_ekf is not None:
+                        print(f"   • FGO-EKF + Robot SF    : X = {pos_fgo_ekf[0]:7.1f} mm ({pos_fgo_ekf[0]/1000:5.2f}m) | Y = {pos_fgo_ekf[1]:7.1f} mm ({pos_fgo_ekf[1]/1000:5.2f}m)")
+                        dist_str = " | ".join([f"{a}: {np.linalg.norm(pos_fgo_ekf - anchors[a]):.0f}mm" for a in valid_aids])
                         print(f"   • Khoảng cách Tag->Anchor: {dist_str}")
                     print("-" * 88)
 
@@ -1206,8 +1210,8 @@ def main():
                 yl_raw = pos_lse_raw[1] if pos_lse_raw is not None else ""
                 xl_ai = pos_lse_ai[0] if pos_lse_ai is not None else ""
                 yl_ai = pos_lse_ai[1] if pos_lse_ai is not None else ""
-                xc = pos_ccekf[0] if pos_ccekf is not None else ""
-                yc = pos_ccekf[1] if pos_ccekf is not None else ""
+                xc = pos_fgo_ekf[0] if pos_fgo_ekf is not None else ""
+                yc = pos_fgo_ekf[1] if pos_fgo_ekf is not None else ""
                 row_log = [
                     t_str, cur_v, cur_deg,
                     aid, range_raw, fp_idx, fp_amp1, fp_amp2, fp_amp3,
@@ -1221,7 +1225,7 @@ def main():
                     log_file.flush()
 
             if gui:
-                gui.update(pos_ccekf, pos_lse_ai, latest_corr_ranges, cur_deg)
+                gui.update(pos_fgo_ekf, pos_lse_ai, latest_corr_ranges, cur_deg)
 
     except (KeyboardInterrupt, SystemExit):
         print("\n\n[!] Dừng khẩn cấp từ người dùng (Ctrl+C). Đang đóng các kết nối...")

@@ -2,4 +2,5 @@ Quỹ đạo,Method,Contour_MAE_mm,Contour_RMSE_mm,Contour_Max_mm,Contour_P90_mm
 Rectangle 8294×3609 mm (Table obstacle),SF-EKF,197.86,272.12,1114.42,389.11,152.01
 Rectangle 8294×3609 mm (Table obstacle),CNN-EKF,96.71,133.02,624.02,193.52,77.35
 Rectangle 8294×3609 mm (Table obstacle),KalmanNet,128.49,159.77,439.39,282.4,101.88
-Rectangle 8294×3609 mm (Table obstacle),FGO-EKF,64.4,92.22,423.5,138.61,44.23
+Rectangle 8294×3609 mm (Table obstacle),Pure-FGO (Không EKF),86.87,118.39,498.45,184.81,64.54
+Rectangle 8294×3609 mm (Table obstacle),FGO-EKF (Đề xuất),64.4,92.22,423.5,138.61,44.23

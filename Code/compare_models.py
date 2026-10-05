@@ -3,7 +3,7 @@ compare_models.py
 =================
 So sánh hiệu năng giữa 5 mô hình kích thước Tiny (<11k tham số):
   1. MLP (~10.7k tham số)
-  2. CNN (Tiny 1D-CNN, ~9.8k tham số - chuẩn từ run_ccekf_evaluation.py)
+  2. CNN (Tiny 1D-CNN, ~9.8k tham số - chuẩn từ run_fgoekf_evaluation.py)
   3. Depthwise_CNN (Tiny Depthwise Separable 1D-CNN, ~8.7k tham số)
   4. LSTM (~7.8k tham số)
   5. GRU (~6.1k tham số)
@@ -110,7 +110,7 @@ def build_mlp(input_dim=N_IN, num_classes=None):
     out = tf.keras.layers.Dense(num_classes, activation="softmax", kernel_regularizer=reg, name="mlp_output")(x)
     return tf.keras.Model(inp, out, name="MLP")
 
-# 2. CNN (~9.8k tham số - chuẩn từ run_ccekf_evaluation.py)
+# 2. CNN (~9.8k tham số - chuẩn từ run_fgoekf_evaluation.py)
 def build_cnn(input_dim=N_IN, num_classes=None):
     """Tiny 1D-CNN chuẩn từ eval moving track."""
     num_classes = NUM_CLASSES if num_classes is None else num_classes

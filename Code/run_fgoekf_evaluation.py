@@ -32,10 +32,10 @@ try:
         get_path, parse_setup_file,
         load_cycles_with_features,
         build_straight_training_data,
-        train_ccekf_model,
+        train_fgo_ekf_model,
         build_loop_ground_truth,
         run_lse_tracking,
-        run_ccekf_tracking,
+        run_cnn_ekf_tracking,
         dist_to_rect,
         PHY_COLS, CIR_COLS, FEATURE_COLS, N_IN,
     )
@@ -46,21 +46,25 @@ except ImportError as e:
     print(f"[WARN] Import lỗi: {e}")
 
 from fgo_ekf import run_fgoekf_tracking, compute_gdop
+from pure_fgo import run_pure_fgo_tracking
 from scipy.optimize import least_squares as scipy_least_squares
 
 SEED = 456
 tf.keras.utils.set_random_seed(SEED)
 np.random.seed(SEED)
 
-# ── Style cho 4 phương pháp ─────────────────────────────────────────────────
+# ── Style cho các phương pháp ────────────────────────────────────────────────
 METHOD_STYLES = {
     "1. SF-EKF":                    ("#3498db", "-.",  1.8),
     "2. CNN-EKF":                   ("#e67e22", "--",  2.0),
     "3. KalmanNet":                 ("#9b59b6", ":",   2.0),
-    "4. FGO-EKF":                   ("#27ae60", "-",   2.5),
+    "4. Pure-FGO (Không EKF)":      ("#e74c3c", "--",  2.2),
+    "5. FGO-EKF (Đề xuất)":         ("#27ae60", "-",   2.5),
     "SF-EKF":                       ("#3498db", "-.",  1.8),
     "CNN-EKF":                      ("#e67e22", "--",  2.0),
     "KalmanNet":                    ("#9b59b6", ":",   2.0),
+    "Pure-FGO (Không EKF)":         ("#e74c3c", "--",  2.2),
+    "FGO-EKF (Đề xuất)":            ("#27ae60", "-",   2.5),
     "FGO-EKF":                      ("#27ae60", "-",   2.5),
 }
 
@@ -509,8 +513,8 @@ def main():
     else:
         X_tr = scaler.fit_transform(X_tr_raw).astype(np.float32)
 
-    ccekf_model = train_ccekf_model(X_tr, y_tr_raw, scaler)
-    print(f"  -> CNN: {ccekf_model.count_params():,} params")
+    fgo_cnn_model = train_fgo_ekf_model(X_tr, y_tr_raw, scaler)
+    print(f"  -> CNN: {fgo_cnn_model.count_params():,} params")
 
     # ── [2/5] KalmanNet ─────────────────────────────────────────────────────
     print("\n[2/5] Huấn luyện GRU-KalmanNet (IEEE TSP 2022)...")
@@ -549,28 +553,34 @@ def main():
         init_pos = solve_lse_full(anchor_keys, anchors,
                                   cycles[loop_idx[0]]["ranges_2d"])
 
-        # ── Chạy 4 phương pháp ───────────────────────────────────────────────
-        print(f"  Đang tính 4 phương pháp (SF-EKF, CNN-EKF, KalmanNet, FGO-EKF)...")
-        pos_sf     = run_ccekf_tracking(cycles, anchor_keys, anchors, init_pos,
-                                        model=None, scaler=None,
-                                        use_sf=True,  use_consensus=False)[loop_idx]
-        pos_cnn    = run_ccekf_tracking(cycles, anchor_keys, anchors, init_pos,
-                                        model=ccekf_model, scaler=scaler,
-                                        use_sf=True, use_consensus=False,
-                                        prioritize_los=False)[loop_idx]
+        # ── Chạy các phương pháp ─────────────────────────────────────────────
+        print(f"  Đang tính các phương pháp (SF-EKF, CNN-EKF, KalmanNet, Pure-FGO, FGO-EKF)...")
+        pos_sf     = run_cnn_ekf_tracking(cycles, anchor_keys, anchors, init_pos,
+                                          model=None, scaler=None,
+                                          use_sf=True,  use_consensus=False)[loop_idx]
+        pos_cnn    = run_cnn_ekf_tracking(cycles, anchor_keys, anchors, init_pos,
+                                          model=fgo_cnn_model, scaler=scaler,
+                                          use_sf=True, use_consensus=False,
+                                          prioritize_los=False)[loop_idx]
         pos_knet   = run_kalmannet_trajectory(knet_model, cycles, anchor_keys,
                                               anchors, init_pos)[loop_idx]
+        pos_pure_fgo = run_pure_fgo_tracking(
+                        cycles, anchor_keys, anchors, init_pos,
+                        model=fgo_cnn_model, scaler=scaler,
+                        window_size=5, n_gn_iter=5, use_gdop=True,
+                     )[loop_idx]
         pos_fgo    = run_fgoekf_tracking(
                         cycles, anchor_keys, anchors, init_pos,
-                        model=ccekf_model, scaler=scaler,
+                        model=fgo_cnn_model, scaler=scaler,
                         window_size=2, n_gn_iter=4, use_gdop=True,
                      )[loop_idx]
 
         methods = {
-            "1. SF-EKF":    pos_sf,
-            "2. CNN-EKF":   pos_cnn,
-            "3. KalmanNet": pos_knet,
-            "4. FGO-EKF":   pos_fgo,
+            "1. SF-EKF":               pos_sf,
+            "2. CNN-EKF":              pos_cnn,
+            "3. KalmanNet":            pos_knet,
+            "4. Pure-FGO (Không EKF)": pos_pure_fgo,
+            "5. FGO-EKF (Đề xuất)":    pos_fgo,
         }
 
         # ── In bảng nhanh ────────────────────────────────────────────────────

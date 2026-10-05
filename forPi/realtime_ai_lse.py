@@ -38,7 +38,7 @@ def main():
     parser.add_argument("--robot-port", type=str, default=None, help="Cổng Robot STM32 (mặc định: tự động nhận diện hoặc /dev/ttyACM0)")
     parser.add_argument("--robot-baud", type=int, default=DEFAULT_ROBOT_BAUD, help=f"Baudrate Robot ({DEFAULT_ROBOT_BAUD})")
     parser.add_argument("--no-robot", action="store_true", help="Không kết nối cổng Robot")
-    parser.add_argument("--model", type=str, default="ccekf_weights_numpy.npz", help="File trọng số Tiny CNN (.npz)")
+    parser.add_argument("--model", type=str, default="fgo_ekf_weights_numpy.npz", help="File trọng số Tiny CNN (.npz)")
     parser.add_argument("--setup", type=str, default="setup.txt", help="File tọa độ Anchor (setup.txt)")
     parser.add_argument("--height", type=float, default=0.0, help="Chênh lệch độ cao Anchor và Tag H (mm)")
     parser.add_argument("--no-save", action="store_true", help="Tắt tự động lưu CSV")
