@@ -32,7 +32,7 @@
 \contentsline {subsubsection}{\numberline {2.2.2}Cấu trúc mạng dùng chung và các nhánh đầu ra}{16}{subsubsection.2.2.2}%
 \contentsline {subsubsection}{\numberline {2.2.3}Hàm mất mát và chiến lược huấn luyện}{17}{subsubsection.2.2.3}%
 \contentsline {subsubsection}{\numberline {2.2.4}Lượng hóa INT8 và ý nghĩa triển khai nhúng}{18}{subsubsection.2.2.4}%
-\contentsline {subsection}{\numberline {2.3}Thuật toán định vị CC-EKF đề xuất}{18}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.3}Thuật toán định vị FGO-EKF đề xuất}{18}{subsection.2.3}%
 \contentsline {subsubsection}{\numberline {2.3.1}Tổng quan kiến trúc ba tầng}{18}{subsubsection.2.3.1}%
 \contentsline {subsubsection}{\numberline {2.3.2}Bù sai lệch cự ly từ mô hình học sâu}{19}{subsubsection.2.3.2}%
 \contentsline {subsubsection}{\numberline {2.3.3}Đồng thuận ưu tiên Anchor LOS}{19}{subsubsection.2.3.3}%
@@ -50,15 +50,15 @@
 \contentsline {subsubsection}{\numberline {3.2.1}Trích xuất vector đặc trưng kết hợp 57 chiều}{26}{subsubsection.3.2.1}%
 \contentsline {subsubsection}{\numberline {3.2.2}Chuẩn hóa dữ liệu}{27}{subsubsection.3.2.2}%
 \contentsline {subsubsection}{\numberline {3.2.3}Phân chia tập dữ liệu}{27}{subsubsection.3.2.3}%
-\contentsline {subsection}{\numberline {3.3}Huấn luyện mô hình, lượng hóa số nguyên và tích hợp CC-EKF}{28}{subsection.3.3}%
+\contentsline {subsection}{\numberline {3.3}Huấn luyện mô hình, lượng hóa số nguyên và tích hợp FGO-EKF}{28}{subsection.3.3}%
 \contentsline {subsubsection}{\numberline {3.3.1}Cấu hình huấn luyện Tiny 1D-CNN}{28}{subsubsection.3.3.1}%
 \contentsline {subsubsection}{\numberline {3.3.2}Lượng hóa số nguyên 8-bit (INT8)}{29}{subsubsection.3.3.2}%
-\contentsline {subsubsection}{\numberline {3.3.3}Tích hợp đầu ra Tiny 1D-CNN vào CC-EKF}{29}{subsubsection.3.3.3}%
+\contentsline {subsubsection}{\numberline {3.3.3}Tích hợp đầu ra Tiny 1D-CNN vào FGO-EKF}{29}{subsubsection.3.3.3}%
 \contentsline {subsection}{\numberline {3.4}Kết quả thực nghiệm và thảo luận}{29}{subsection.3.4}%
 \contentsline {subsubsection}{\numberline {3.4.1}Sai số đo cự ly tĩnh}{29}{subsubsection.3.4.1}%
 \contentsline {subsubsection}{\numberline {3.4.2}Kết quả phân loại trạng thái kênh}{30}{subsubsection.3.4.2}%
 \contentsline {subsubsection}{\numberline {3.4.3}Kết quả định vị bám quỹ đạo động}{31}{subsubsection.3.4.3}%
 \contentsline {subsubsection}{\numberline {3.4.4}Thảo luận}{32}{subsubsection.3.4.4}%
-\contentsline {subsection}{\numberline {3.5}Kết luận chương III}{32}{subsection.3.5}%
+\contentsline {subsection}{\numberline {3.5}Kết luận chương III}{33}{subsection.3.5}%
 \contentsline {section}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}{34}{subsection.3.5}%
-\contentsline {section}{TÀI LIỆU THAM KHẢO}{36}{Item.22}%
+\contentsline {section}{TÀI LIỆU THAM KHẢO}{36}{Item.23}%

@@ -3,7 +3,7 @@
 realtime_fgoekf.py
 =================
 Chương trình định vị thời gian thực bằng thuật toán đề xuất FGO-EKF:
-  (Convolution Consensus Extended Kalman Filter)
+  (Factor Graph Optimization + Extended Kalman Filter)
   - Đầu vào: Đặc trưng 57D (50 CIR + 7 PHY) từ DWM1001 + dữ liệu xe ($IMU từ STM32).
   - Tầng AI: Pure NumPy Tiny 1D-CNN ước lượng Range Bias b̂_i và phân loại trạng thái kênh (LOS/NLOS).
   - Tầng Consensus: Kiểm định Chi-bình phương (NIS Gating) thích nghi ma trận R_k + ưu tiên LOS.

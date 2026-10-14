@@ -54,7 +54,7 @@ Luồng xử lý có thể mô tả ngắn gọn như sau:
 
 \subsubsection{Hàm mất mát và chiến lược huấn luyện}
 
-Với bài toán phân loại thuần, hàm mất mát là entropy chéo categorical. Với cấu hình đa nhiệm phục vụ CC-EKF, khóa luận kết hợp:
+Với bài toán phân loại thuần, hàm mất mát là entropy chéo categorical. Với cấu hình đa nhiệm phục vụ FGO-EKF, khóa luận kết hợp:
 \begin{equation}
 \mathcal{L} = \lambda_{\text{cls}}\,\mathcal{L}_{\text{CE}}(y,\hat{y}) + \lambda_{\text{reg}}\,\mathcal{L}_{\text{Huber}}(b,\hat{b})
 \label{eq:multitask_loss}

@@ -4,14 +4,14 @@
 
 \subsection*{1. Kết luận}
 
-Khóa luận nghiên cứu cải thiện định vị UWB trong nhà dưới tác động của NLOS bằng cách kết hợp mô hình học sâu siêu nhẹ Tiny 1D-CNN với thuật toán bám quỹ đạo CC-EKF. Các kết quả chính:
+Khóa luận nghiên cứu cải thiện định vị UWB trong nhà dưới tác động của NLOS bằng cách kết hợp mô hình học sâu siêu nhẹ Tiny 1D-CNN với thuật toán bám quỹ đạo FGO-EKF. Các kết quả chính:
 
 \begin{enumerate}[leftmargin=1.5cm]
     \item \textbf{Hệ thống và dữ liệu thực nghiệm:} Triển khai trên DecaWave DWM1001 (DW1000 + nRF52832) gắn xe tự hành có Odometry và IMU. Dữ liệu gồm đo tĩnh năm trạng thái kênh (làm rõ sự tăng mạnh phương sai ở NLOS xuyên tường), $140.000$ mẫu động với vector $57$ đặc trưng (50 mẫu CIR quanh First Path + 7 đặc trưng PHY), và hai quỹ đạo đánh giá (vuông $2400\times 3618\text{ mm}$, chữ nhật $8294\times 3609\text{ mm}$).
 
     \item \textbf{Tiny 1D-CNN và lượng hóa INT8:} Mô hình dưới khoảng $10.000$ tham số đạt Acc INT8 $95{,}23\%$ (bốn lớp) và $89{,}69\%$ (năm lớp). Sau PTQ INT8, kích thước giảm từ khoảng $42{,}5\text{ KB}$ xuống khoảng $18\text{ KB}$, độ trễ suy luận trên CPU máy tính khoảng $0{,}003\text{ ms}$, chênh lệch độ chính xác so với FP32 nhỏ.
 
-    \item \textbf{Thuật toán CC-EKF:} Kết hợp ba tầng -- Tiny 1D-CNN ước lượng bias và độ tin cậy LOS, đồng thuận kiểm định $\chi^2$ ưu tiên Anchor LOS, và EKF tích hợp Odometry/IMU với phương sai đo thích nghi.
+    \item \textbf{Thuật toán FGO-EKF:} Kết hợp ba tầng -- Tiny 1D-CNN ước lượng bias và độ tin cậy LOS, đồng thuận kiểm định $\chi^2$ ưu tiên Anchor LOS, và EKF tích hợp Odometry/IMU với phương sai đo thích nghi.
 
     \item \textbf{Hiệu năng bám quỹ đạo:} So với Baseline EKF, Contour RMSE giảm khoảng $60{,}3\%$ trên quỹ đạo vuông ($216{,}05\rightarrow 85{,}85\text{ mm}$) và khoảng $52{,}6\%$ trên quỹ đạo chữ nhật ($265{,}49\rightarrow 125{,}82\text{ mm}$). Tầng đồng thuận giúp giảm thêm sai số cực đoan so với biến thể chỉ bù bias; trên cùng tập đánh giá, kết quả cũng tốt hơn KalmanNet về chỉ số Contour RMSE.
 \end{enumerate}
@@ -19,7 +19,7 @@ Khóa luận nghiên cứu cải thiện định vị UWB trong nhà dưới tá
 \subsection*{2. Hướng phát triển}
 
 \begin{enumerate}[leftmargin=1.5cm]
-    \item Triển khai suy luận INT8 và CC-EKF thời gian thực trên robot (CMSIS-NN / máy tính biên), đo độ trễ và tiêu thụ năng lượng trên phần cứng đích.
+    \item Triển khai suy luận INT8 và FGO-EKF thời gian thực trên robot (CMSIS-NN / máy tính biên), đo độ trễ và tiêu thụ năng lượng trên phần cứng đích.
 
     \item Mở rộng sang kịch bản người mang Tag di chuyển (không có Odometry bánh xe), thích nghi mô hình động và cơ chế đồng thuận.
 

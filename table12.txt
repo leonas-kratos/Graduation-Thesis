@@ -1,0 +1,48 @@
+  43582                                                                                IEEE INTERNET OF THINGS JOURNAL, VOL. 12, NO. 20, 15 OCTOBER 2025
+
+
+                                                                         TABLE IV
+                                                    VARIATIONS IN F EATURE E XTRACTION ACROSS M ODELS
+
+
+
+
+                                 TABLE V                                                                          TABLE VI
+                  F EATURE AND DATA U TILIZATION IN NLOS                                         A SSESSMENT OF VARIOUS T ECHNIQUES IN NLOS
+                      M ULTICLASSIFICATION T ECHNIQUES                                                   M ULTICLASS C LASSIFICATION
+
+
+
+
+                                                                                     feature extraction, while the latter, using CIR coefficients
+                                                                                     images, attains 83.64%, possibly constrained by the CNN’s
+  the glass doors (0.2 m) in Fig. 8(a), with each class accounting                   feature extraction capacity. In contrast, PSTFFN, PSTFFN-
+  for 1/6 of the total. For evaluation, we tested the model using                    W, and MIL employ multifeature input network architectures,
+  7884 CIR samples from the hallway scene in Fig. 8(a), which                        thereby achieving superior multiclass performance over the
+  included a human (1.68 m, 53 kg), glass doors and windows                          aforementioned single-input approaches. Notably, PSTFFN
+  (0.012 m), a wooden door I (0.03 m), metal plates (0.08 m),                        further improves upon PSTFFN-W, with increases of 2.88% in
+  tiled walls, and glass curtain walls. This separation of training                  accuracy, 2.68% in recall, 2.11% in precision, and 2.3% in F1.
+  and testing sets ensures a proper assessment of the model’s                        These results demonstrate that incorporating five handcrafted
+  performance in multiclass classification.                                          features improves the model’s ability to distinguish scenarios
+     In the multiclassification experiments, both LSTM [15] and                      with similar CIR characteristics, thereby enhancing PSTFFN’s
+  CNN+LSTM [23] use normalized CIR. CNN-A utilizes the                               accuracy and generalization in multiclass tasks across different
+  wavelet envelope decomposition method in [14] to generate a                        environments. Additionally, in multiclass tasks, the number of
+  128×128 coefficients image from the CIR. Among the other                           learnable parameters in PSTFFN remains nearly unchanged
+  comparison methods, MIL and PSTFFN-W use normalized                                compared to binary classification, and the classification time
+  CIR and TFDOCIR images derived from CWT-transformed                                is consistent with Table IV.
+  data, as shown in Table V. For a fair comparison, the                                 The confusion matrix offers additional insights into how
+  hyperparameters and training configuration of the LSTM and                         different approaches perform in the multiclass classification
+  CNN+LSTM follow those in [15] and [23]. Since [14] and [25]                        task. As shown in Fig. 9(a) to (d), Sec.1 to Sec.6 represent
+  do not specify training parameters for CNN-A and MIL, we                           LOS, glass, human, wooden door, metal plate, and wall
+  adopted the same settings used for CNN-A, MIL, PSTFFN-W,                           occlusion scenarios, respectively. Among the methods com-
+  and PSTFFN follow the settings from Section IV-A.                                  pared, PSTFFN-W and MIL demonstrated some capability for
+     Table VI compares the NLOS multiclass identification                            multiscenario recognition. The addition of five handcrafted
+  performance of various methods. Among them, the LSTM                               features notably enhanced PSTFFN’s accuracy in Sec.1, Sec.2,
+  achieves the lowest accuracy, mainly due to its limited ability                    and Sec.4. Fig. 9(d) and (f) highlight that both MIL and
+  to extract complex spatial features from CIR for distinguishing                    PSTFFN-W utilized CIR and TFDOCIR images as inputs,
+  different NLOS conditions. Both CNN+LSTM and CNN-A                                 employing similar CNN and RNN architectures. While MIL
+  achieve comparable performance. The former achieves slightly                       outperformed PSTFFN in Sec.6, its performance in Sec.1,
+  higher accuracy (83.95%) owing to its deep spatiotemporal                          Sec.2, and Sec.4 was slightly lower due to errors in these
+
+Authorized licensed use limited to: Viet Nam National University Ho Chi Minh City. Downloaded on January 05,2026 at 00:45:05 UTC from IEEE Xplore. Restrictions apply.
+

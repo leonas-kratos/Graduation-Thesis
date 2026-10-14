@@ -1,17 +1,17 @@
-\subsection{Thuật toán định vị CC-EKF đề xuất}
-\label{sec:ccekf}
+\subsection{Thuật toán định vị FGO-EKF đề xuất}
+\label{sec:fgoekf}
 
 \subsubsection{Tổng quan kiến trúc ba tầng}
 
-Thuật toán \textbf{CC-EKF} (\textit{Convolution Consensus Extended Kalman Filter}) chuyển đầu ra của Tiny 1D-CNN thành ước lượng vị trí robot theo thời gian. Kiến trúc gồm ba tầng nối tiếp:
+Thuật toán \textbf{FGO-EKF} (\textit{Factor Graph Optimization Extended Kalman Filter}) chuyển đầu ra của Tiny 1D-CNN thành ước lượng vị trí robot theo thời gian. Kiến trúc gồm ba tầng nối tiếp:
 
 \begin{enumerate}[leftmargin=1.5cm]
     \item Tầng Tiny 1D-CNN: với mỗi liên kết Tag--Anchor thứ $i$, ước lượng $\hat{b}_i$ và $p_{\text{LOS},i}$ (hoặc nhãn trạng thái kênh tương đương).
-    \item Tầng đồng thuận ưu tiên LOS: chọn mốc tham chiếu tin cậy và loại bỏ quan sát ngoại lai bằng kiểm định độ dư $\chi^2$.
+    \item Tầng đồng thuận ưu tiên LOS và tối ưu đồ thị nhân tố: chọn mốc tham chiếu tin cậy, loại bỏ quan sát ngoại lai bằng kiểm định độ dư $\chi^2$ và giải tối ưu hóa đồ thị nhân tố (Factor Graph Optimization).
     \item Tầng EKF thích nghi: dự báo bằng Odometry+IMU, cập nhật bằng khoảng cách đã bù với ma trận đo $R_k$ phụ thuộc độ tin cậy kênh.
 \end{enumerate}
 
-\figplaceholder{fig:ccekf_pipeline}{Sơ đồ tổng quan thuật toán CC-EKF: Tiny 1D-CNN, đồng thuận ưu tiên LOS và EKF tích hợp cảm biến}{Vẽ pipeline: CIR/PHY → Tiny CNN → bù bias / pLOS → χ² consensus → EKF (Odom+IMU)}
+\figplaceholder{fig:fgoekf_pipeline}{Sơ đồ tổng quan thuật toán FGO-EKF: Tiny 1D-CNN, tối ưu hóa đồ thị nhân tố và EKF tích hợp cảm biến}{Vẽ pipeline: CIR/PHY → Tiny CNN → bù bias / pLOS → Factor Graph Optimization → EKF (Odom+IMU)}
 
 \subsubsection{Bù sai lệch cự ly từ mô hình học sâu}
 
@@ -24,7 +24,7 @@ Việc bù $\hat{b}_i$ nhằm kéo quan sát NLOS gần hơn với khoảng các
 
 \subsubsection{Đồng thuận ưu tiên Anchor LOS}
 
-Trong môi trường trong nhà, nhiều Anchor có thể đồng thời bị che bởi cùng một nhóm vật cản. Nếu chỉ lấy ``số đông'' quan sát gần nhau về mặt khoảng cách dư, nhóm NLOS có thể lấn át một Anchor LOS còn lại. CC-EKF ưu tiên Anchor có $p_{\text{LOS},i}$ cao nhất làm mốc tham chiếu, rồi đánh giá các liên kết còn lại qua thống kê độ dư chuẩn hóa:
+Trong môi trường trong nhà, nhiều Anchor có thể đồng thời bị che bởi cùng một nhóm vật cản. Nếu chỉ lấy ``số đông'' quan sát gần nhau về mặt khoảng cách dư, nhóm NLOS có thể lấn át một Anchor LOS còn lại. FGO-EKF ưu tiên Anchor có $p_{\text{LOS},i}$ cao nhất làm mốc tham chiếu, rồi đánh giá các liên kết còn lại qua thống kê độ dư chuẩn hóa:
 \begin{equation}
 \gamma_i = \frac{\big(\tilde{d}_i - \lVert \hat{\mathbf{p}}_k^- - \mathbf{a}_i \rVert\big)^2}{\sigma_i^2}
 \label{eq:chi2_residual}
@@ -42,7 +42,7 @@ Anchor có $p_{\text{LOS}}$ cao nhận phương sai nhỏ (trọng số lớn h�
 
 \subsubsection{Các phương pháp đối chuẩn}
 
-Để đánh giá đóng góp của từng thành phần, khóa luận so sánh CC-EKF với:
+Để đánh giá đóng góp của từng thành phần, khóa luận so sánh FGO-EKF với:
 \begin{itemize}[leftmargin=1.5cm]
     \item Baseline EKF chỉ dùng khoảng cách UWB;
     \item EKF + SF: có Odometry/IMU ở pha dự báo nhưng chưa bù NLOS bằng Tiny CNN;

@@ -28,7 +28,7 @@ from sklearn.preprocessing import StandardScaler
 
 # ── Import từ file gốc ──────────────────────────────────────────────────────
 try:
-    from run_ccekf_evaluation import (
+    from eval_pipeline import (
         get_path, parse_setup_file,
         load_cycles_with_features,
         build_straight_training_data,
@@ -194,6 +194,7 @@ def plot_p2p_evaluation_6(output_dir: Path, loop_name: str, loop_info: dict,
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     P1, P2, P3, P4 = loop_info["p1"], loop_info["p2"], loop_info["p3"], loop_info["p4"]
+    P5 = loop_info.get("p5", None)
     labels = list(methods_dict.keys())
 
     p2p_errors = {name: np.linalg.norm(pos - gt_loop, axis=1)
@@ -208,12 +209,14 @@ def plot_p2p_evaluation_6(output_dir: Path, loop_name: str, loop_info: dict,
                     edgecolors="black", zorder=5)
         plt.text(pa[0]+100, pa[1]+100, aid.upper(),
                  fontsize=9, weight="bold", color="darkred")
-    closed = loop_info.get("closed", True)
-    rect_x = [P1[0], P2[0], P3[0], P4[0]] + ([P1[0]] if closed else [])
-    rect_y = [P1[1], P2[1], P3[1], P4[1]] + ([P1[1]] if closed else [])
+    if P5 is not None:
+        rect_x = [P1[0], P2[0], P3[0], P4[0], P5[0]]
+        rect_y = [P1[1], P2[1], P3[1], P4[1], P5[1]]
+    else:
+        closed = loop_info.get("closed", True)
+        rect_x = [P1[0], P2[0], P3[0], P4[0]] + ([P1[0]] if closed else [])
+        rect_y = [P1[1], P2[1], P3[1], P4[1]] + ([P1[1]] if closed else [])
     gt_label = f"Ground Truth ({int(loop_info['dim_x'])}×{int(loop_info['dim_y'])} mm)"
-    if not closed:
-        gt_label += " [hở]"
     plt.plot(rect_x, rect_y, "k-", linewidth=3.2, label=gt_label, zorder=4)
     for name, pos in methods_dict.items():
         col, ls, lw = METHOD_STYLES.get(name, ("#1abc9c", "-", 1.5))
@@ -354,10 +357,11 @@ def plot_contour_evaluation_6(output_dir: Path, loop_name: str, loop_info: dict,
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     P1, P2, P3, P4 = loop_info["p1"], loop_info["p2"], loop_info["p3"], loop_info["p4"]
+    P5 = loop_info.get("p5", None)
     labels = list(methods_dict.keys())
 
     contour_errors = {
-        name: np.array([dist_to_rect(p, P1, P2, P3, P4) for p in pos])
+        name: np.array([dist_to_rect(p, P1, P2, P3, P4, P5) for p in pos])
         for name, pos in methods_dict.items()
     }
 
@@ -370,12 +374,14 @@ def plot_contour_evaluation_6(output_dir: Path, loop_name: str, loop_info: dict,
                     edgecolors="black", zorder=5)
         plt.text(pa[0]+100, pa[1]+100, aid.upper(),
                  fontsize=9, weight="bold", color="darkred")
-    closed = loop_info.get("closed", True)
-    rect_x = [P1[0], P2[0], P3[0], P4[0]] + ([P1[0]] if closed else [])
-    rect_y = [P1[1], P2[1], P3[1], P4[1]] + ([P1[1]] if closed else [])
+    if P5 is not None:
+        rect_x = [P1[0], P2[0], P3[0], P4[0], P5[0]]
+        rect_y = [P1[1], P2[1], P3[1], P4[1], P5[1]]
+    else:
+        closed = loop_info.get("closed", True)
+        rect_x = [P1[0], P2[0], P3[0], P4[0]] + ([P1[0]] if closed else [])
+        rect_y = [P1[1], P2[1], P3[1], P4[1]] + ([P1[1]] if closed else [])
     ct_label = f"Đường bao danh định ({int(loop_info['dim_x'])}×{int(loop_info['dim_y'])} mm)"
-    if not closed:
-        ct_label += " [hở]"
     plt.plot(rect_x, rect_y, "k-", linewidth=3.5, label=ct_label, zorder=4)
     for name, pos in methods_dict.items():
         col, ls, lw = METHOD_STYLES.get(name, ("#1abc9c", "-", 1.5))
@@ -471,7 +477,7 @@ def main():
     print("=" * 90)
 
     if not HAS_ORIGINAL:
-        print("[ERROR] Thiếu run_ccekf_evaluation.py hoặc exp_kalmannet.py.")
+        print("[ERROR] Thiếu eval_pipeline.py hoặc exp_kalmannet.py.")
         return
 
     # ── Thư mục output ──────────────────────────────────────────────────────
@@ -491,11 +497,10 @@ def main():
         parse_setup_file(setup_path, return_board=True)
     anchor_keys = sorted(list(anchors.keys()))
 
-    # Đánh dấu quỹ đạo nào khép kín (closed=True) hay hở (closed=False).
-    # Board Rectangle: robot đi p1→p2→p3→p4 rồi dừng, KHÔNG quay về p1.
+    # Đánh dấu quỹ đạo khép kín (closed=True).
     square_info["closed"] = True
     rect_info["closed"]   = True
-    board_info["closed"]  = False   # ← hình thang hở, không nối p4→p1
+    board_info["closed"]  = True
 
     # ── [1/5] Huấn luyện CNN ────────────────────────────────────────────────
     print("\n[1/5] Huấn luyện Tiny 1D-CNN range bias (<10k params)...")
@@ -587,9 +592,10 @@ def main():
         print(f"  {'Method':<46} {'P2P MAE':>9} {'P2P RMSE':>9} {'CTR MAE':>9} {'CTR RMSE':>9}")
         print(f"  {'-'*84}")
         P1c, P2c, P3c, P4c = loop_info["p1"], loop_info["p2"], loop_info["p3"], loop_info["p4"]
+        P5c = loop_info.get("p5", None)
         for name, pos in methods.items():
             e_p2p = np.linalg.norm(pos - gt_loop, axis=1)
-            e_ctr = np.array([dist_to_rect(p, P1c, P2c, P3c, P4c) for p in pos])
+            e_ctr = np.array([dist_to_rect(p, P1c, P2c, P3c, P4c, P5c) for p in pos])
             print(f"  {name:<46} "
                   f"{np.mean(e_p2p):>8.1f}  {np.sqrt(np.mean(e_p2p**2)):>8.1f}  "
                   f"{np.mean(e_ctr):>8.1f}  {np.sqrt(np.mean(e_ctr**2)):>8.1f}  mm")

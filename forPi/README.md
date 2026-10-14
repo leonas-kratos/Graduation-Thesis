@@ -15,7 +15,7 @@ Thư mục này đã được chia tách thành **từng file script độc lậ
 | **`realtime_lse.py`** | **LSE Multilateration** | Định vị hình học thuần từ cự ly UWB thô (chưa bù AI). | `lse_online_*.csv` |
 | **`realtime_ai_lse.py`** | **AI-Corrected LSE** | Tiny 1D-CNN (57D) bù trừ Range Bias $\hat{b}_i$ $\rightarrow$ giải LSE. | `ai_lse_online_*.csv` |
 | **`realtime_ekf.py`** | **Baseline EKF** | Bộ lọc EKF tích hợp Odometry ($V$) + IMU ($\theta$) trên cự ly thô. | `ekf_online_*.csv` |
-| **`realtime_ccekf.py`** | **CC-EKF (Đề xuất)** | Tiny 1D-CNN (57D) + Consensus Chi-square ($\chi^2$) + EKF Sensor Fusion. | `ccekf_online_*.csv` |
+| **`realtime_fgoekf.py`** | **FGO-EKF (Đề xuất)** | Tiny 1D-CNN (57D) + Factor Graph Optimization + EKF Sensor Fusion. | `fgoekf_online_*.csv` |
 
 ---
 
@@ -62,13 +62,13 @@ python realtime_ekf.py
 
 ---
 
-### 4) Chạy thuật toán đề xuất hoàn chỉnh CC-EKF:
+### 4) Chạy thuật toán đề xuất hoàn chỉnh FGO-EKF:
 ```bash
-python realtime_ccekf.py
+python realtime_fgoekf.py
 ```
 *Đầu ra console mẫu:*
 ```text
-[18:08:28.75] [CC-EKF #1 - 48.4Hz]  X:  6263.3 mm ( 6.26 m)  |  Y:  1133.7 mm ( 1.13 m)
+[18:08:28.75] [FGO-EKF #1 - 48.4Hz]  X:  6263.3 mm ( 6.26 m)  |  Y:  1133.7 mm ( 1.13 m)
       Khoảng cách ước lượng Tag->Anchor: 0x1001: 6365mm | 0x1002: 7876mm | 0x1003: 6212mm | 0x1004: 4131mm
 ```
 
@@ -88,17 +88,17 @@ Mọi script trên đều hỗ trợ điều khiển xe trực tiếp bằng bà
 ## 4. Tùy chọn dòng lệnh hữu ích (dùng chung cho cả 4 script)
 - Đặt tên file CSV riêng:
   ```bash
-  python realtime_ccekf.py -o ket_qua_ccekf_lan1.csv
+  python realtime_fgoekf.py -o ket_qua_fgoekf_lan1.csv
   ```
 - Chỉ định cổng COM thủ công:
   ```bash
-  python realtime_ccekf.py --cir-port /dev/ttyACM1 --robot-port /dev/ttyACM0
+  python realtime_fgoekf.py --cir-port /dev/ttyACM1 --robot-port /dev/ttyACM0
   ```
 - Chạy không có xe robot (chế độ UWB độc lập):
   ```bash
-  python realtime_ccekf.py --no-robot
+  python realtime_fgoekf.py --no-robot
   ```
 - Replay giả lập từ file đo có sẵn (không cần cắm phần cứng):
   ```bash
-  python realtime_ccekf.py --sim ../Data/Moving/Square_315G2_2400x3618mm.csv
+  python realtime_fgoekf.py --sim ../Data/Moving/Square_315G2_2400x3618mm.csv
   ```

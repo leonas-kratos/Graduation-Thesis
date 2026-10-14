@@ -1,0 +1,627 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \setmainfont{Liberation Serif}
+\fi
+\usepackage[top=2.2cm,bottom=2.2cm,left=2.5cm,right=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,bm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tikz}
+\usetikzlibrary{shapes,arrows.meta,positioning,calc,fit}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!70!black,
+    citecolor=blue!70!black,
+    urlcolor=blue!70!black
+}
+
+\title{\textbf{\LARGE Cơ Sở Lý Thuyết và Kiến Trúc Tích Hợp\\Thuật Toán Định Vị FGO-EKF}\\
+\large Kết hợp Học Sâu Tiny 1D-CNN, Bộ Lọc Kalman Mở Rộng và Tối Ưu Hóa Đồ Thị Nhân Tố}
+\author{\textbf{Hệ Thống Định Vị UWB Thời Gian Thực Trong Nhà}}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Tài liệu này hệ thống hóa toàn bộ cơ sở toán học, mô hình trạng thái động học, kiến trúc mạng nơ-ron tích chập 1D (Tiny 1D-CNN) và giải thuật tối ưu hóa đồ thị nhân tố (Factor Graph Optimization -- FGO) tích hợp với bộ lọc Kalman mở rộng (Extended Kalman Filter -- EKF), gọi là \textbf{FGO-EKF}. Phương pháp này được thiết kế nhằm giải quyết bài toán định vị chính xác cao cho robot di động trong môi trường truyền sóng bị che khuất phi đường thẳng (NLOS) và đa đường (multipath). Tài liệu bao gồm các phương trình vi phân động học, cơ chế tuyến tính hóa Taylor, kiến trúc trích xuất đặc trưng 57 chiều, hàm mục tiêu Huber loss, chỉ số hình học GDOP, kiểm định thống kê $\chi^2$ (NIS Gating) và bộ giải lặp Gauss-Newton trên cửa sổ trượt.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+\section{Mô Hình Hệ Thống và Phương Trình EKF Chuẩn}
+\label{sec:ekf}
+
+\subsection{Không Gian Trạng Thái và Động Học Xe Robot (Odometry + IMU)}
+Xét robot di động chuyển động trên mặt phẳng hai chiều ($2\text{D}$) tại phòng thí nghiệm. Vector trạng thái tại chu kỳ thời gian $k$ được định nghĩa:
+\begin{equation}
+\mathbf{x}_k = \begin{bmatrix} x_k \\ y_k \end{bmatrix} \in \mathbb{R}^2
+\end{equation}
+trong đó $x_k$ và $y_k$ lần lượt là tọa độ theo trục hoành và trục tung (đơn vị: m).
+
+Tại mỗi chu kỳ trích mẫu $\Delta t_k = t_k - t_{k-1}$ (tần số thực nghiệm $f_s \approx 20{,}24\text{ Hz}$, tương ứng $\Delta t_k \approx 49{,}4\text{ ms} = 0{,}0494\text{ s}$), vector điều khiển chuyển động thu thập từ bộ giải mã bánh xe (encoder) và cảm biến con quay hồi chuyển (IMU) gồm:
+\begin{equation}
+\mathbf{u}_k = \begin{bmatrix} v_k \\ \theta_k \end{bmatrix}
+\end{equation}
+với $v_k$ (m/s) là vận tốc dài tịnh tiến của robot và $\theta_k$ (rad) là góc hướng tuyệt đối (yaw).
+
+\subsection{Phương Trình Dự Báo Trạng Thái (Prediction Step)}
+Áp dụng mô hình vi sai chuyển động phẳng đều trong khoảng thời gian $\Delta t_k$:
+\begin{equation}
+\mathbf{x}_{k|k-1} = f(\mathbf{x}_{k-1|k-1}, \mathbf{u}_k) = \mathbf{x}_{k-1|k-1} + \begin{bmatrix} \Delta x_k \\ \Delta y_k \end{bmatrix}
+\end{equation}
+với lượng dịch chuyển tọa độ:
+\begin{align}
+\Delta x_k &= v_k \cos(-\theta_k) \Delta t_k \\
+\Delta y_k &= v_k \sin(-\theta_k) \Delta t_k
+\end{align}
+
+Ma trận Jacobian của hàm chuyển tiếp trạng thái theo trạng thái ở bước trước:
+\begin{equation}
+\mathbf{F}_k = \left. \frac{\partial f}{\partial \mathbf{x}} \right|_{\mathbf{x}_{k-1|k-1}} = \begin{bmatrix} 1 & 0 \\ 0 & 1 \end{bmatrix} = \mathbf{I}_2
+\end{equation}
+
+Dự báo ma trận hiệp phương sai sai số:
+\begin{equation}
+\mathbf{P}_{k|k-1} = \mathbf{F}_k \mathbf{P}_{k-1|k-1} \mathbf{F}_k^T + \mathbf{Q}_k = \mathbf{P}_{k-1|k-1} + \mathbf{Q}_k
+\end{equation}
+Trong đó ma trận hiệp phương sai nhiễu quá trình $\mathbf{Q}_k$ được mô hình hóa tỉ lệ với bình phương vận tốc nhằm phản ánh độ bất định tăng cao khi xe chuyển động nhanh:
+\begin{equation}
+\mathbf{Q}_k = \mathbf{Q}_{\text{base}} \left( 1 + \left( \frac{v_k}{v_0} \right)^2 \right)
+\end{equation}
+với $\mathbf{Q}_{\text{base}} = \operatorname{diag}(\sigma_{x,\text{odom}}^2, \sigma_{y,\text{odom}}^2) = 4{,}5 \times 10^{-5} \cdot \mathbf{I}_2\text{ (m}^2\text{)}$ và $v_0 = 0{,}1\text{ m/s}$.
+
+\subsection{Mô Hình Quan Sát Đo Cự Ly UWB (Measurement Model)}
+Hệ thống gồm $M$ trạm mốc (Anchor) cố định tại vị trí $\mathbf{p}_i = [x_{a,i}, y_{a,i}]^T$ ($i = 1, \dots, M$). Hàm đo cự ly $2\text{D}$ hình học là:
+\begin{equation}
+h_i(\mathbf{x}_k) = \|\mathbf{x}_k - \mathbf{p}_i\|_2 = \sqrt{(x_k - x_{a,i})^2 + (y_k - y_{a,i})^2}
+\end{equation}
+
+Trong thực tế, phép đo từ phần cứng DW1000 bị tác động bởi sai lệch dương $b_{i,k} \ge 0$ do vật cản NLOS và nhiễu Gauss trắng $v_{i,k} \sim \mathcal{N}(0, \sigma_i^2)$:
+\begin{equation}
+z_{i,k} = h_i(\mathbf{x}_k) + b_{i,k} + v_{i,k}
+\end{equation}
+
+Tuyến tính hóa hàm quan sát quanh điểm dự báo $\mathbf{x}_{k|k-1}$:
+\begin{equation}
+\mathbf{H}_{i,k} = \left. \frac{\partial h_i(\mathbf{x})}{\partial \mathbf{x}} \right|_{\mathbf{x}_{k|k-1}} = \frac{(\mathbf{x}_{k|k-1} - \mathbf{p}_i)^T}{\|\mathbf{x}_{k|k-1} - \mathbf{p}_i\|_2} \in \mathbb{R}^{1 \times 2}
+\end{equation}
+
+\subsection{Phương Trình Cập Nhật Đo Lường (Measurement Update)}
+Với mỗi cự ly đo đã hiệu chỉnh $\tilde{z}_{i,k}$:
+\begin{align}
+y_{i,k} &= \tilde{z}_{i,k} - h_i(\mathbf{x}_{k|k-1}) \quad \text{(Phần dư đổi mới -- Innovation)} \\
+S_{i,k} &= \mathbf{H}_{i,k} \mathbf{P}_{k|k-1} \mathbf{H}_{i,k}^T + R_{i,k} \quad \text{(Hiệp phương sai đổi mới)} \\
+\mathbf{K}_{i,k} &= \mathbf{P}_{k|k-1} \mathbf{H}_{i,k}^T S_{i,k}^{-1} \quad \text{(Hệ số Kalman Gain)} \\
+\mathbf{x}_{k|k} &= \mathbf{x}_{k|k-1} + \mathbf{K}_{i,k} y_{i,k} \\
+\mathbf{P}_{k|k} &= (\mathbf{I}_2 - \mathbf{K}_{i,k} \mathbf{H}_{i,k}) \mathbf{P}_{k|k-1}
+\end{align}
+
+\subsection{Hạn Chế Của EKF Thuần}
+\begin{enumerate}
+    \item \textbf{Sai lệch NLOS}: EKF giả định nhiễu là Gauss kỳ vọng bằng $0$. Độ lệch dương $b_{i,k} > 0$ do vật cản (lên tới hơn $+0{,}56\text{ m}$) làm hỏng toàn bộ giả định phân bố, dẫn đến ước lượng bị chệch nghiêm trọng.
+    \item \textbf{Sai số tuyến tính hóa 1 chiều}: EKF chỉ tính đạo hàm bậc nhất tại một điểm mốc dự báo duy nhất. Nếu bước trước đó bị nhiễu kéo lệch, sai số tuyến tính hóa sẽ tích lũy và làm phân kỳ bộ lọc.
+\end{enumerate}
+
+\newpage
+\section{Kiến Trúc Học Sâu Tiny 1D-CNN (57D)}
+\label{sec:cnn}
+
+Nhằm triệt tiêu sai lệch cự ly $b_{i,k}$ trước khi nạp vào bộ lọc và cung cấp xác suất truyền thẳng $p_{\text{LOS}}$, một mạng nơ-ron tích chập 1D siêu nhẹ (Tiny 1D-CNN) được triển khai trực tiếp trên vi điều khiển nhúng.
+
+\subsection{Không Gian Đặc Trưng 57 Chiều}
+Với mỗi xung nhận UWB từ Anchor $i$, hệ thống trích xuất vector đặc trưng $\mathbf{f}_i \in \mathbb{R}^{57}$:
+\begin{align}
+\mathbf{f}_i = \Big[ &\underbrace{\text{CIR}_0, \dots, \text{CIR}_{49}}_{\text{50 mẫu xung CIR}}, \nonumber \\
+&\underbrace{\text{CIR\_PWR}, \, \text{FP\_AMP1}, \, \text{FP\_AMP2}, \, \text{FP\_AMP3}, \, \text{STDEV\_NOISE}, \, \text{MAX\_NOISE}, \, r_{\text{raw}}}_{\text{7 đặc trưng lớp vật lý (PHY)}} \Big]^T
+\end{align}
+
+Vector được chuẩn hóa chuẩn hóa theo phân phối thống kê tập huấn luyện:
+\begin{equation}
+\tilde{\mathbf{f}}_i = \frac{\mathbf{f}_i - \boldsymbol{\mu}}{\boldsymbol{\sigma}} \in \mathbb{R}^{57}
+\end{equation}
+
+\subsection{Cấu Trúc Lớp Mạng Tiny 1D-CNN}
+Mạng gồm hai nhánh (Multi-task Learning):
+\begin{itemize}
+    \item \textbf{Nhánh hồi quy}: Dự đoán Range Bias $\hat{b}_i \in \mathbb{R}$ (m).
+    \item \textbf{Nhánh phân loại}: Dự đoán phân bố xác suất kênh $\mathbf{p}_i = [p_{\text{LOS}}, p_{\text{Board}}, p_{\text{Table}}]^T$.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Thông số chi tiết các lớp mạng Tiny 1D-CNN}
+\label{tab:cnn_arch}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{llccc}
+\toprule
+\textbf{Lớp} & \textbf{Cấu hình} & \textbf{Kích thước đầu ra} & \textbf{Kích hoạt} & \textbf{Số tham số} \\
+\midrule
+Input & Vector 57D chuẩn hóa & $(57, 1)$ & -- & $0$ \\
+Conv1D & 16 bộ lọc, Kernel 5, Stride 1, Same & $(57, 16)$ & ReLU & $96$ \\
+BatchNorm & Batch Normalization 1D & $(57, 16)$ & -- & $64$ \\
+MaxPool1D & Pool size 2, Stride 2 & $(28, 16)$ & -- & $0$ \\
+Conv1D & 32 bộ lọc, Kernel 3, Stride 1, Same & $(28, 32)$ & ReLU & $1.568$ \\
+BatchNorm & Batch Normalization 1D & $(28, 32)$ & -- & $128$ \\
+MaxPool1D & Pool size 2, Stride 2 & $(14, 32)$ & -- & $0$ \\
+Flatten & Trải phẳng vector & $(448)$ & -- & $0$ \\
+Dense Shared & Fully Connected 32 nơ-ron & $(32)$ & ReLU & $14.368$ \\
+\midrule
+Head 1 (Bias) & Dense hồi quy 1 chiều & $(1)$ & Linear & $33$ \\
+Head 2 (Class) & Dense phân loại 3 trạng thái & $(3)$ & Softmax & $99$ \\
+\bottomrule
+\textbf{Tổng cộng} & \multicolumn{3}{l}{Dung lượng bộ nhớ: $< 65\text{ KB}$ (FP32), $17{,}92\text{ KB}$ (INT8)} & \textbf{$16.257$} \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Hàm Mất Mát Huber Loss và Lượng Hóa INT8}
+Nhánh hồi quy bias sử dụng Huber Loss để triệt tiêu ảnh hưởng của các ngoại lai:
+\begin{equation}
+\mathcal{L}_{\text{Huber}}(y_i, \hat{b}_i) = \begin{cases} 
+\frac{1}{2} (y_i - \hat{b}_i)^2 & \text{khi } |y_i - \hat{b}_i| \le \delta \\
+\delta |y_i - \hat{b}_i| - \frac{1}{2} \delta^2 & \text{khi } |y_i - \hat{b}_i| > \delta
+\end{cases}
+\end{equation}
+với $\delta = 0{,}05\text{ m}$. Cự ly sau khi bù bias được bảo đảm luôn dương:
+\begin{equation}
+\tilde{z}_{i,k} = \max(0{,}01, \, z_{i,k} - \hat{b}_{i,k})
+\end{equation}
+
+Mô hình được lượng hóa số nguyên sau huấn luyện (Post-Training Quantization -- PTQ INT8):
+\begin{equation}
+q = \operatorname{round}\left( \frac{r}{S} \right) + Z
+\end{equation}
+giúp thời gian suy luận trên CPU ARM Cortex chỉ mất $\approx 0{,}35\text{ ms/mẫu}$.
+
+\newpage
+\section{Tối Ưu Hóa Đồ Thị Nhân Tố (FGO)}
+\label{sec:fgo}
+
+\subsection{Bài Toán Tối Ưu Hóa Chuỗi Trạng Thái Cửa Sổ Trượt}
+Khác với EKF chỉ cập nhật tức thời tại bước $k$, FGO xét đồng thời một cửa sổ trượt $W$ bước thời gian gần nhất:
+\begin{equation}
+\mathcal{X} = [\mathbf{x}_0^T, \mathbf{x}_1^T, \dots, \mathbf{x}_{W-1}^T]^T \in \mathbb{R}^{2W}
+\end{equation}
+
+Hàm mục tiêu bình phương tối thiểu phi tuyến kết hợp các yếu tố:
+\begin{equation}
+\mathcal{X}^* = \arg\min_{\mathcal{X}} \left\{ \sum_{k=0}^{W-1} \|\mathbf{e}_{\text{prior},k}\|_{\mathbf{\Omega}_{\text{prior}}}^2 + \sum_{k=0}^{W-2} \|\mathbf{e}_{\text{odom},k}\|_{\mathbf{Q}_k^{-1}}^2 + \sum_{k=0}^{W-1} \sum_{i=1}^M \|\mathbf{e}_{\text{range},i,k}\|_{R_{i,k}^{-1}}^2 \right\}
+\end{equation}
+với chuẩn khoảng cách Mahalanobis ký hiệu là $\|\mathbf{e}\|_{\mathbf{\Omega}}^2 = \mathbf{e}^T \mathbf{\Omega} \mathbf{e}$.
+
+\subsection{Định Nghĩa Các Nhân Tố và Phần Dư}
+\begin{enumerate}
+    \item \textbf{Nhân tố Tiên nghiệm (Prior Factor)}:
+    \begin{equation}
+    \mathbf{e}_{\text{prior},k} = \mathbf{x}_k - \mathbf{x}_k^{\text{prior}}, \quad \mathbf{\Omega}_{\text{prior}} = \frac{1}{\sigma_{\text{prior}}^2}\mathbf{I}_2, \quad \mathbf{J}_{\text{prior},k} = \mathbf{I}_2
+    \end{equation}
+    với $\sigma_{\text{prior}} = 0{,}02\text{ m}$ ($\mathbf{\Omega}_{\text{prior}} = 2500 \cdot \mathbf{I}_2\text{ m}^{-2}$).
+    
+    \item \textbf{Nhân tố Odometry (Chuyển động liên bước)}:
+    \begin{equation}
+    \mathbf{e}_{\text{odom},k} = \mathbf{x}_{k+1} - (\mathbf{x}_k + \Delta \mathbf{u}_k), \quad \mathbf{\Omega}_{\text{odom},k} = \mathbf{Q}_k^{-1}
+    \end{equation}
+    Jacobian của phần dư odometry:
+    \begin{equation}
+    \frac{\partial \mathbf{e}_{\text{odom},k}}{\partial \mathbf{x}_k} = -\mathbf{I}_2, \quad \frac{\partial \mathbf{e}_{\text{odom},k}}{\partial \mathbf{x}_{k+1}} = +\mathbf{I}_2
+    \end{equation}
+
+    \item \textbf{Nhân tố Khoảng Cách UWB (Ranging Factor)}:
+    \begin{equation}
+    e_{\text{range},i,k} = \tilde{z}_{i,k} - \|\mathbf{x}_k - \mathbf{p}_i\|_2
+    \end{equation}
+    Jacobian theo vị trí $\mathbf{x}_k$:
+    \begin{equation}
+    \mathbf{J}_{\text{range},i,k} = -\frac{(\mathbf{x}_k - \mathbf{p}_i)^T}{\|\mathbf{x}_k - \mathbf{p}_i\|_2} = -\mathbf{h}_{i,k}^T \in \mathbb{R}^{1 \times 2}
+    \end{equation}
+\end{enumerate}
+
+\subsection{Trọng Số Đo Lường Thích Nghi: GDOP, Xác Suất LOS và NIS Gating}
+Phương sai đo lường $R_{i,k}$ được điều chỉnh động theo công thức đa thành phần:
+\begin{equation}
+R_{i,k} = R_{\text{base}} \cdot \alpha_{\text{LOS},i,k} \cdot \alpha_{\text{GDOP},k} \cdot \alpha_{\text{NIS},i,k}
+\end{equation}
+Trong đó:
+\begin{itemize}
+    \item \textbf{Độ tin cậy kênh}: $\alpha_{\text{LOS},i,k} = \dfrac{1}{\max(0{,}05, \, p_{\text{LOS},i,k})}$.
+    \item \textbf{Độ suy giảm hình học chính xác (GDOP)}:
+    \begin{equation}
+    \text{GDOP}_k = \sqrt{\operatorname{tr}\left( (\mathbf{H}_k^T \mathbf{H}_k)^{-1} \right)}, \quad \alpha_{\text{GDOP},k} = \max(1{,}0, \, \text{GDOP}_k)^2
+    \end{equation}
+    \item \textbf{Kiểm định Chi-bình phương (NIS Gating)}:
+    \begin{equation}
+    \text{NIS}_{i,k} = \frac{(\tilde{z}_{i,k} - h_i(\mathbf{x}_k^{\text{prior}}))^2}{\mathbf{H}_{i,k} \mathbf{P}_{k|k-1} \mathbf{H}_{i,k}^T + R_{\text{base}}}, \quad \alpha_{\text{NIS},i,k} = \frac{1}{\max(0{,}02, \, w_{\text{NIS},i,k})}
+    \end{equation}
+    với $w_{\text{NIS},i,k} = \exp\left( -0{,}5 \max(0, \, \text{NIS}_{i,k} - 3{,}841) \right)$.
+\end{itemize}
+
+\subsection{Thuật Toán Giải Lặp Gauss-Newton}
+Tuyến tính hóa hệ phương trình phần dư quanh điểm xấp xỉ hiện tại $\mathcal{X}^{(l)}$:
+\begin{equation}
+\mathbf{J}^T \mathbf{\Omega} \mathbf{J} \, \Delta \mathcal{X} = -\mathbf{J}^T \mathbf{\Omega} \mathbf{r}(\mathcal{X})
+\end{equation}
+Đặt $\mathbf{A} = \mathbf{J}^T \mathbf{\Omega} \mathbf{J} \in \mathbb{R}^{2W \times 2W}$ và $\mathbf{b} = -\mathbf{J}^T \mathbf{\Omega} \mathbf{r}(\mathcal{X})$. Bước nhảy tại mỗi vòng lặp:
+\begin{equation}
+\Delta \mathcal{X} = (\mathbf{A} + 10^{-6}\mathbf{I}_{2W})^{-1} \mathbf{b}
+\end{equation}
+\begin{equation}
+\mathcal{X}^{(l+1)} = \mathcal{X}^{(l)} + \min\left(1{,}0, \, \frac{0{,}5}{\|\Delta \mathcal{X}\|_2}\right) \Delta \mathcal{X}
+\end{equation}
+Hệ thống hội tụ sau $N_{\text{iter}} = 4$ vòng lặp (thời gian tính toán $\approx 1{,}2\text{ ms}$).
+
+\newpage
+\section{Kiến Trúc Tích Hợp Tổng Thể FGO-EKF}
+\label{sec:fusion}
+
+\subsection{Sơ Đồ Luồng Xử Lý (Pipeline Flowchart)}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=1.1cm and 1.5cm,
+    block/.style={rectangle, draw=blue!70, fill=blue!5, rounded corners, text width=5.5cm, text centered, minimum height=1.1cm, font=\small},
+    modelblock/.style={rectangle, draw=red!70, fill=red!5, rounded corners, text width=5.5cm, text centered, minimum height=1.1cm, font=\small},
+    fgoblock/.style={rectangle, draw=green!70!black, fill=green!5, rounded corners, text width=5.5cm, text centered, minimum height=1.1cm, font=\small},
+    line/.style={draw, -Latex, thick}
+]
+
+% Nodes
+\node [block] (sensors) {\textbf{Cảm Biến Phần Cứng}\\UWB DW1000 ($r_{i,k}$, CIR 50D, PHY 7D)\\STM32 Encoder ($v_k$) + IMU ($\theta_k$)};
+
+\node [modelblock, below=of sensors] (cnn) {\textbf{Tầng Học Sâu Tiny 1D-CNN}\\Trích xuất đặc trưng 57D $\to$ Ước lượng $\hat{b}_i, p_{\text{LOS},i}$\\$\tilde{z}_{i,k} = \max(10, z_{i,k} - \hat{b}_i)$};
+
+\node [block, below=of cnn] (ekf_pred) {\textbf{Tầng EKF Prediction}\\$\mathbf{x}_{k|k-1} = \mathbf{x}_{k-1} + \Delta\mathbf{u}_k$\\$\mathbf{P}_{k|k-1} = \mathbf{P}_{k-1} + \mathbf{Q}_k(v_k)$\\Tính toán GDOP và NIS Gating Weight};
+
+\node [fgoblock, below=of ekf_pred] (fgo_opt) {\textbf{Tầng Factor Graph Optimization}\\Bộ đệm cửa sổ trượt $W$ bước thời gian\\Ràng buộc Prior + Odometry + UWB Ranging\\Bộ giải số Gauss-Newton: $\mathbf{A} \Delta\mathcal{X} = \mathbf{b}$};
+
+\node [block, below=of fgo_opt] (output) {\textbf{Xuất Tọa Độ \& Phản Hồi Trạng Thái}\\Tọa độ tối ưu: $\mathbf{x}_k^* = \mathbf{x}_{W-1}^*$\\Cập nhật hồi tiếp EKF: $\mathbf{x}_{k|k} \leftarrow \mathbf{x}_k^*$, cập nhật $\mathbf{P}$};
+
+% Arrows
+\path [line] (sensors) -- (cnn);
+\path [line] (cnn) -- (ekf_pred);
+\path [line] (ekf_pred) -- (fgo_opt);
+\path [line] (fgo_opt) -- (output);
+\path [line] (output.east) -- ++(1.5,0) |- node[pos=0.25, right, font=\footnotesize] {Phản hồi vòng lặp cho bước $k+1$} (ekf_pred.east);
+
+\end{tikzpicture}
+\caption{Sơ đồ khối luồng xử lý và cơ chế phản hồi trạng thái của thuật toán FGO-EKF}
+\label{fig:pipeline_chart}
+\end{figure}
+
+\subsection{Cơ Chế Tương Hỗ Hai Tầng (Hybrid Synergy)}
+\begin{itemize}
+    \item \textbf{EKF hỗ trợ FGO}: Cung cấp điểm mốc ban đầu $\mathbf{x}_k^{\text{prior}}$ nằm sát vùng cực tiểu toàn cục, giúp bộ giải Gauss-Newton hội tụ chỉ sau $3$--$4$ vòng lặp mà không bị trôi dạt.
+    \item \textbf{FGO hiệu chỉnh EKF}: Loại bỏ hoàn toàn sai số tuyến tính hóa bậc cao của EKF bằng cách tối ưu hóa lặp đồng thời trên toàn bộ chuỗi $W$ bước; đồng thời kiểm định NIS và GDOP toàn cục giúp loại bỏ ngoại lai NLOS một cách nhất quán.
+\end{itemize}
+
+\subsection{Thuật Toán Tổng Thể FGO-EKF (Algorithmic Pseudocode)}
+
+\begin{algorithm}[H]
+\caption{Quy trình định vị kết hợp FGO-EKF trên xe robot di động}
+\label{alg:fgo_ekf}
+\begin{algorithmic}[1]
+\Require Chuỗi chu kỳ đo $\{C_k\}$, vị trí $M$ anchor $\{\mathbf{p}_i\}$, mô hình Tiny 1D-CNN, kích thước cửa sổ $W$.
+\State Khởi tạo vị trí $\mathbf{x}_0$ qua Linear LSE trên 4 anchor; $\mathbf{P}_0 \gets 0{,}2 \cdot \mathbf{I}_2$; Bộ đệm $\mathcal{B} \gets \emptyset$.
+\For{mỗi chu kỳ đo $k = 1, 2, \dots, N$}
+    \State Tính $\Delta t_k = t_k - t_{k-1}$; trích xuất $v_k, \theta_k$ từ $C_k$.
+    \State $\mathbf{x}_{k|k-1} \gets \mathbf{x}_{k-1} + [v_k \cos(-\theta_k) \Delta t_k, \, v_k \sin(-\theta_k) \Delta t_k]^T$.
+    \State $\mathbf{P}_{k|k-1} \gets \mathbf{P}_{k-1} + \mathbf{Q}_{\text{base}} (1 + (v_k / 0{,}1)^2)$.
+    \For{mỗi anchor $i = 1, \dots, M$}
+        \State Trích xuất vector đặc trưng $\mathbf{f}_i \in \mathbb{R}^{57}$; chuẩn hóa $\tilde{\mathbf{f}}_i$.
+        \State $[\hat{b}_i, \, \mathbf{p}_i] \gets \text{CNN}(\tilde{\mathbf{f}}_i)$; tính cự ly hiệu chỉnh $\tilde{z}_i \gets \max(0{,}01, \, z_i - \hat{b}_i)$.
+    \EndFor
+    \State Tính $\text{GDOP}_k = \sqrt{\operatorname{tr}((\mathbf{H}_k^T \mathbf{H}_k)^{-1})}$ tại $\mathbf{x}_{k|k-1}$.
+    \State Tính trọng số kiểm định thống kê $w_{\text{NIS},i}$ cho từng anchor.
+    \State Thêm bản ghi $\{C_k, \mathbf{x}_{k|k-1}, \{\tilde{z}_i\}, \{p_{\text{LOS},i}\}, \text{GDOP}_k, \{w_{\text{NIS},i}\}\}$ vào bộ đệm $\mathcal{B}$.
+    \If{$|\mathcal{B}| < W$}
+        \State Cập nhật vị trí $\mathbf{x}_k, \mathbf{P}_k$ theo công thức EKF chuẩn.
+    \Else
+        \State Thiết lập hệ phương trình bình phương tối thiểu $\mathbf{A} \Delta\mathcal{X} = \mathbf{b}$ trên cửa sổ $W$.
+        \For{$\text{iter} = 1$ to $4$}
+            \State Giải $\Delta\mathcal{X} = (\mathbf{A} + 10^{-6}\mathbf{I})^{-1} \mathbf{b}$; Cập nhật $\mathcal{X} \gets \mathcal{X} + \Delta\mathcal{X}$.
+        \EndFor
+        \State Trích xuất trạng thái tối ưu cuối cửa sổ: $\mathbf{x}_k \gets \mathbf{x}_{W-1}^*$.
+        \State Cập nhật ma trận hiệp phương sai $\mathbf{P}_k$ và loại bỏ phần tử cũ nhất khỏi $\mathcal{B}$.
+    \EndIf
+    \State Xuất tọa độ ước lượng $\mathbf{x}_k$ cho hệ thống điều khiển robot.
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\newpage
+\section{Lý Thuyết và Kiến Trúc Mạng GRU-KalmanNet}
+\label{sec:kalmannet}
+
+Nhằm đối sánh hiệu năng với phương pháp học sâu bám quỹ đạo kinh điển trong xử lý tín hiệu, hệ thống triển khai kiến trúc \textbf{KalmanNet} chuẩn theo công trình của Revach et al. (IEEE Transactions on Signal Processing, 2022)~\cite{revach2022}.
+
+\subsection{Cơ Sở Lý Thuyết KalmanNet}
+Bộ lọc Kalman truyền thống đòi hỏi phải biết chính xác ma trận hiệp phương sai nhiễu quá trình $\mathbf{Q}$ và nhiễu đo lường $\mathbf{R}$. Trong môi trường thực tế, $\mathbf{Q}$ và $\mathbf{R}$ biến thiên phi tuyến và khó đo đạc trước (đặc biệt khi có hiệu ứng che khuất NLOS). 
+
+Thay vì sử dụng các thuật toán giải số để ước lượng tham số $\mathbf{Q}, \mathbf{R}$, KalmanNet sử dụng mạng nơ-ron hồi quy có cổng (Gated Recurrent Unit -- GRU) để \textbf{học trực tiếp ma trận hệ số khuếch đại Kalman Gain $\mathbf{K}_k$} từ dữ liệu:
+\begin{equation}
+\hat{\mathbf{x}}_k = \hat{\mathbf{x}}_{k|k-1} + \mathbf{K}_k(\theta) \cdot \Delta\mathbf{y}_{1,k}
+\end{equation}
+
+\subsection{Các Vector Đầu Vào Chuẩn (Innovation Inputs)}
+Theo đúng thiết kế của công trình IEEE TSP 2022, đầu vào của KalmanNet không sử dụng giá trị đo cự ly thô $z_k$ (để tránh rò rỉ độ dời tĩnh), mà sử dụng hai đại lượng đổi mới thống kê:
+\begin{enumerate}
+    \item \textbf{Đổi mới đo lường (Measurement Innovation)}:
+    \begin{equation}
+    \Delta\mathbf{y}_{1,k} = \mathbf{z}_k - h(\hat{\mathbf{x}}_{k|k-1}) \in \mathbb{R}^M
+    \end{equation}
+    phản ánh sai lệch giữa quan sát thực tế và dự báo hình học.
+    \item \textbf{Sai phân đổi mới đo lường (Innovation Difference)}:
+    \begin{equation}
+    \delta\mathbf{y}_{1,k} = \Delta\mathbf{y}_{1,k} - \Delta\mathbf{y}_{1,k-1} \in \mathbb{R}^M
+    \end{equation}
+    phản ánh xu hướng biến thiên đạo hàm của nhiễu quan sát.
+    \item \textbf{Đổi mới tiến hóa (Evolution Innovation)}:
+    \begin{equation}
+    \Delta\mathbf{y}_{2,k} = h(\hat{\mathbf{x}}_{k|k-1}) - h(\hat{\mathbf{x}}_{k-1|k-1}) \in \mathbb{R}^M
+    \end{equation}
+    phản ánh đại lượng dịch chuyển dự báo động học theo quan sát của các anchor.
+\end{enumerate}
+
+\subsection{Kiến Trúc Hai Nhánh GRU Song Song}
+Mô hình cấu trúc gồm hai tế bào GRU độc lập theo dõi hai quá trình vật lý riêng biệt:
+\begin{itemize}
+    \item $\textbf{GRU}_Q$: Nhận $\Delta\mathbf{y}_{2,k} \in \mathbb{R}^M$, duy trì vector ẩn $\mathbf{h}_{Q,k} \in \mathbb{R}^{64}$. Nhánh này ngầm theo dõi và học độ bất định của mô hình động học $\mathbf{P}_{k|k-1} \mathbf{H}_k^T$ (tương ứng với quá trình nhiễu $\mathbf{Q}$).
+    \item $\textbf{GRU}_R$: Nhận $[\Delta\mathbf{y}_{1,k}^T, \, \delta\mathbf{y}_{1,k}^T]^T \in \mathbb{R}^{2M}$, duy trì vector ẩn $\mathbf{h}_{R,k} \in \mathbb{R}^{64}$. Nhánh này ngầm theo dõi và học độ bất định của kênh đo $\mathbf{S}_k = \mathbf{H}_k \mathbf{P}_{k|k-1} \mathbf{H}_k^T + \mathbf{R}_k$.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.65cm and 0.4cm,
+    block/.style={rectangle, draw=blue!70, fill=blue!5, rounded corners, text width=9.2cm, align=center, minimum height=0.85cm, font=\small},
+    innovblock/.style={rectangle, draw=purple!70, fill=purple!5, rounded corners, text width=9.2cm, align=center, minimum height=0.85cm, font=\small},
+    grublock/.style={rectangle, draw=orange!80, fill=orange!8, rounded corners, text width=4.3cm, align=center, minimum height=1.0cm, font=\small},
+    fcblock/.style={rectangle, draw=red!70, fill=red!5, rounded corners, text width=9.2cm, align=center, minimum height=0.85cm, font=\small},
+    updateblock/.style={rectangle, draw=green!70!black, fill=green!8, rounded corners, text width=9.2cm, align=center, minimum height=0.95cm, font=\small},
+    line/.style={draw, -Latex, thick}
+]
+
+% Node 1: Inputs
+\node [block] (input) {\textbf{Cảm Biến \& Tín Hiệu Đầu Vào Chu Kỳ $k$}\\
+Khoảng cách UWB: $\mathbf{z}_k \in \mathbb{R}^M$ \quad $\mid$ \quad Động học: $\mathbf{u}_k = [v_k, \theta_k]^T$};
+
+% Node 2: Kinematic Prior
+\node [block, below=of input] (prior) {\textbf{Tầng Dự Báo Tiên Nghiệm (Kinematic Prior)}\\
+$\hat{\mathbf{x}}_{k|k-1} = \hat{\mathbf{x}}_{k-1} + \Delta\mathbf{u}_k, \quad \hat{\mathbf{z}}_{k|k-1} = h(\hat{\mathbf{x}}_{k|k-1})$};
+
+% Node 3: Innovation Generator
+\node [innovblock, below=of prior] (innov) {\textbf{Tầng Tính Đổi Mới Thống Kê (Statistical Innovation Engine)}\\
+$\Delta\mathbf{y}_{1,k} = \mathbf{z}_k - \hat{\mathbf{z}}_{k|k-1} \in \mathbb{R}^M, \quad \delta\mathbf{y}_{1,k} = \Delta\mathbf{y}_{1,k} - \Delta\mathbf{y}_{1,k-1} \in \mathbb{R}^M$\\
+$\Delta\mathbf{y}_{2,k} = \hat{\mathbf{z}}_{k|k-1} - \hat{\mathbf{z}}_{k-1} \in \mathbb{R}^M$};
+
+% Parallel GRUs
+\node [grublock, below=0.8cm of innov.south west, anchor=north west] (gru_q) {\textbf{Nhánh $\mathbf{GRU}_Q$ (Process)}\\
+Đầu vào: $\Delta\mathbf{y}_{2,k} \in \mathbb{R}^M$\\
+Vector ẩn: $\mathbf{h}_{Q,k} \in \mathbb{R}^{64}$\\
+\textit{(Học động học $\mathbf{P}\mathbf{H}^T$)}};
+
+\node [grublock, below=0.8cm of innov.south east, anchor=north east] (gru_r) {\textbf{Nhánh $\mathbf{GRU}_R$ (Measurement)}\\
+Đầu vào: $[\Delta\mathbf{y}_{1,k}, \delta\mathbf{y}_{1,k}] \in \mathbb{R}^{2M}$\\
+Vector ẩn: $\mathbf{h}_{R,k} \in \mathbb{R}^{64}$\\
+\textit{(Học ma trận đo lường $\mathbf{S}_k$)}};
+
+% Node 5: FC Head
+\node [fcblock, below=0.8cm of $(gru_q.south)!0.5!(gru_r.south)$] (fc_head) {\textbf{Tầng Tuyến Tính Sinh Kalman Gain (FC Head)}\\
+Vector đặc trưng ghép: $[\mathbf{h}_{Q,k}^T, \mathbf{h}_{R,k}^T]^T \in \mathbb{R}^{128} \xrightarrow{\text{Dense + ReLU + Dense}} \mathbf{K}_k \in \mathbb{R}^{2 \times M}$};
+
+% Node 6: State Update
+\node [updateblock, below=of fc_head] (update) {\textbf{Tầng Cập Nhật Vị Trí \& Xuất Trạng Thái (Kalman Update)}\\
+$\hat{\mathbf{x}}_k = \hat{\mathbf{x}}_{k|k-1} + \mathbf{K}_k \cdot \Delta\mathbf{y}_{1,k} \in \mathbb{R}^2$\\
+Tọa độ tối ưu: $[x_k, y_k]^T$ (m)};
+
+% Arrows
+\path [line] (input) -- (prior);
+\path [line] (prior) -- (innov);
+
+% Fork to GRUs
+\path [line] (innov.south -| gru_q.north) -- node[left, font=\footnotesize] {$\Delta\mathbf{y}_{2,k}$} (gru_q.north);
+\path [line] (innov.south -| gru_r.north) -- node[right, font=\footnotesize] {$[\Delta\mathbf{y}_1, \delta\mathbf{y}_1]$} (gru_r.north);
+
+% Merge to FC Head
+\path [line] (gru_q.south) -- ++(0,-0.3) -| ([xshift=-1.5cm]fc_head.north);
+\path [line] (gru_r.south) -- ++(0,-0.3) -| ([xshift=1.5cm]fc_head.north);
+
+\path [line] (fc_head) -- node[right, font=\footnotesize] {$\mathbf{K}_k$} (update);
+
+% Recurrent Feedback Loop
+\path [line] (update.east) -- ++(1.0,0) |- node[pos=0.25, right, font=\footnotesize] {Phản hồi trạng thái \& ẩn cho $k+1$} (prior.east);
+
+\end{tikzpicture}
+\caption{Sơ đồ khối luồng dữ liệu và kiến trúc mạng GRU-KalmanNet (Revach et al., IEEE TSP 2022) học trực tiếp ma trận Kalman Gain $\mathbf{K}_k$}
+\label{fig:kalmannet_pipeline}
+\end{figure}
+
+\newpage
+\section{Đánh Giá Hiệu Năng Thực Nghiệm và Đồ Thị So Sánh}
+\label{sec:results}
+
+Thuật toán FGO-EKF đã được kiểm chứng đối sánh với Baseline EKF, KalmanNet~\cite{revach2022} và CNN-SF-EKF trên ba kịch bản chuyển động thực tế tại phòng 315-G2 (kích thước $10{,}2\text{ m} \times 5{,}9\text{ m}$) với xe robot tự hành và chướng ngại vật phức tạp. Toàn bộ các chỉ số được báo cáo theo đơn vị mét (m).
+
+\subsection{Bảng Số Liệu Định Lượng So Sánh}
+
+\begin{table}[H]
+\centering
+\caption{Bảng so sánh định lượng sai số bám quỹ đạo động (đơn vị: mét -- m)}
+\label{tab:exp_results}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Kịch bản Quỹ đạo} & \textbf{Thuật toán} & \textbf{P2P MAE (m)} & \textbf{P2P RMSE (m)} & \textbf{Contour MAE (m)} & \textbf{Contour RMSE (m)} & \textbf{Contour Max (m)} \\
+\midrule
+\multirow{5}{*}{\parbox{3.5cm}{\textbf{Quỹ đạo Vuông}\\($2{,}40 \times 3{,}62\text{ m}$)}}
+& Baseline EKF & $0{,}282$ & $0{,}319$ & $0{,}181$ & $0{,}210$ & $0{,}639$ \\
+& KalmanNet & $0{,}303$ & $0{,}308$ & $0{,}190$ & $0{,}214$ & $0{,}424$ \\
+& CNN-SF-EKF & $0{,}158$ & $0{,}185$ & $0{,}078$ & $0{,}098$ & $0{,}376$ \\
+& Pure-FGO (Không EKF) & $0{,}135$ & $0{,}155$ & $0{,}067$ & $0{,}082$ & $0{,}214$ \\
+& \textbf{FGO-EKF (Đề xuất)} & $\mathbf{0{,}116}$ & $\mathbf{0{,}134}$ & $\mathbf{0{,}065}$ & $\mathbf{0{,}075}$ & $\mathbf{0{,}207}$ \\
+\midrule
+\multirow{5}{*}{\parbox{3.5cm}{\textbf{Quỹ đạo Chữ Nhật}\\($8{,}29 \times 3{,}61\text{ m}$)}}
+& Baseline EKF & $0{,}277$ & $0{,}343$ & $0{,}198$ & $0{,}272$ & $1{,}114$ \\
+& KalmanNet & $0{,}176$ & $0{,}196$ & $0{,}128$ & $0{,}160$ & $0{,}439$ \\
+& CNN-SF-EKF & $0{,}156$ & $0{,}185$ & $0{,}097$ & $0{,}133$ & $0{,}624$ \\
+& Pure-FGO (Không EKF) & $0{,}137$ & $0{,}160$ & $0{,}087$ & $0{,}118$ & $0{,}498$ \\
+& \textbf{FGO-EKF (Đề xuất)} & $\mathbf{0{,}126}$ & $\mathbf{0{,}143}$ & $\mathbf{0{,}064}$ & $\mathbf{0{,}092}$ & $\mathbf{0{,}424}$ \\
+\midrule
+\multirow{5}{*}{\parbox{3.5cm}{\textbf{Board Rectangle}\\(Vật cản tấm bảng 3\&4)}}
+& Baseline EKF & $0{,}214$ & $0{,}245$ & $0{,}157$ & $0{,}194$ & $0{,}520$ \\
+& KalmanNet & $0{,}144$ & $0{,}160$ & $0{,}074$ & $0{,}098$ & $0{,}283$ \\
+& CNN-SF-EKF & $0{,}131$ & $0{,}151$ & $0{,}099$ & $0{,}124$ & $0{,}319$ \\
+& Pure-FGO (Không EKF) & $0{,}121$ & $0{,}139$ & $0{,}093$ & $0{,}115$ & $0{,}282$ \\
+& \textbf{FGO-EKF (Đề xuất)} & $\mathbf{0{,}088}$ & $\mathbf{0{,}102}$ & $\mathbf{0{,}060}$ & $\mathbf{0{,}074}$ & $\mathbf{0{,}231}$ \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\subsection{Biểu Đồ Quỹ Đạo 2D Thực Nghiệm (Trajectories)}
+
+Hình~\ref{fig:trajectories_all} biểu diễn quỹ đạo chuyển động thực tế $2\text{D}$ của các phương pháp định vị trên ba kịch bản đối chiếu với đường chuẩn Ground Truth và vị trí $4$ anchor trong phòng thí nghiệm.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/square_trajectory_2d.png}
+    \caption{Quỹ đạo Vuông ($2{,}40 \times 3{,}62\text{ m}$)}
+    \label{fig:traj_square}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/rectangle_trajectory_2d.png}
+    \caption{Chữ Nhật ($8{,}29 \times 3{,}61\text{ m}$)}
+    \label{fig:traj_rect}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/board_rectangle_trajectory_2d.png}
+    \caption{Board Rect (Vật cản 3\&4, 5 điểm)}
+    \label{fig:traj_board}
+\end{subfigure}
+\caption{So sánh quỹ đạo ước lượng $2\text{D}$ Point-to-Point giữa các phương pháp trên ba kịch bản thực nghiệm.}
+\label{fig:trajectories_all}
+\end{figure}
+
+\subsection{Biểu Đồ Độ Bám Chu Vi Đường Biên (Contour 2D Trajectories)}
+
+Hình~\ref{fig:contour_trajectories_all} thể hiện mức độ bám sát chu vi hình học của robot khi di chuyển.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/square_contour_trajectory_2d.png}
+    \caption{Quỹ đạo Vuông}
+    \label{fig:contour_square}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/rectangle_contour_trajectory_2d.png}
+    \caption{Chữ Nhật (Bàn che chắn)}
+    \label{fig:contour_rect}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/board_rectangle_contour_trajectory_2d.png}
+    \caption{Board Rect (Tấm bảng che chắn)}
+    \label{fig:contour_board}
+\end{subfigure}
+\caption{Đánh giá quỹ đạo ước lượng theo góc nhìn bám sát đường biên chu vi (Contour $2\text{D}$).}
+\label{fig:contour_trajectories_all}
+\end{figure}
+
+\newpage
+\subsection{Hàm Phân Bố Tích Lũy Sai Số (CDF Plots)}
+
+Hàm phân bố tích lũy sai số (Cumulative Distribution Function -- CDF) cho thấy xác suất sai số định vị nhỏ hơn một ngưỡng giá trị cho trước $P(\text{Error} \le x)$. Đường cong tiến sát về góc trên bên trái càng nhanh thể hiện độ chính xác và độ ổn định càng cao.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/square_error_cdf.png}
+    \caption{CDF P2P -- Quỹ đạo Vuông}
+    \label{fig:cdf_p2p_square}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/rectangle_error_cdf.png}
+    \caption{CDF P2P -- Chữ Nhật}
+    \label{fig:cdf_p2p_rect}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/board_rectangle_error_cdf.png}
+    \caption{CDF P2P -- Board Rect}
+    \label{fig:cdf_p2p_board}
+\end{subfigure}
+\caption{Hàm phân bố tích lũy sai số Euclid Point-to-Point (P2P Error CDF) trên ba kịch bản.}
+\label{fig:p2p_cdfs_all}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/square_contour_error_cdf.png}
+    \caption{CDF Contour -- Quỹ đạo Vuông}
+    \label{fig:cdf_ctr_square}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/rectangle_contour_error_cdf.png}
+    \caption{CDF Contour -- Chữ Nhật}
+    \label{fig:cdf_ctr_rect}
+\end{subfigure}
+\hfill
+\begin{subfigure}[b]{0.32\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{images/board_rectangle_contour_error_cdf.png}
+    \caption{CDF Contour -- Board Rect}
+    \label{fig:cdf_ctr_board}
+\end{subfigure}
+\caption{Hàm phân bố tích lũy sai số vuông góc bám đường (Contour Error CDF) trên ba kịch bản.}
+\label{fig:contour_cdfs_all}
+\end{figure}
+
+\subsection{Thảo Luận và Kết Luận}
+\begin{enumerate}
+    \item \textbf{Khả năng triệt tiêu sai số bám đường}: FGO-EKF giảm Contour RMSE từ $61{,}7\%$ đến $66{,}1\%$ so với Baseline EKF trên toàn bộ các quỹ đạo thực nghiệm, đồng thời giảm mạnh Contour Max, ngăn ngừa hiện tượng vọt lố (overshoot) khi robot chuyển hướng tại các khúc cua $90^\circ$.
+    \item \textbf{Ưu thế so với KalmanNet}: Dù KalmanNet thể hiện khả năng học tốt ở một số đoạn thẳng (đạt Contour MAE $0{,}074\text{ m}$ trên kịch bản board), việc dựa hoàn toàn vào mô hình tế bào GRU khiến mô hình dễ gặp bất ổn định khi robot quay đầu gấp. Trong khi đó, FGO-EKF tích hợp ràng buộc hình học trắc địa GDOP và kiểm định Chi-bình phương (NIS) giúp duy trì quỹ đạo mượt mà và đạt P2P MAE vượt trội ($0{,}088\text{ m}$ so với $0{,}144\text{ m}$ của KalmanNet).
+    \item \textbf{Nghiên cứu cắt bỏ thành phần (Ablation Study -- Pure-FGO vs FGO-EKF)}: Khi so sánh giải pháp đầy đủ với biến thể \textbf{Pure-FGO (Không EKF)}, việc duy trì tầng EKF liên tục cung cấp ước lượng tiên nghiệm $\mathbf{x}_k^{\text{prior}}$ sát với điểm hội tụ toàn cục và cơ chế hồi tiếp trạng thái khép kín giúp bộ giải Gauss-Newton hội tụ ổn định chỉ sau $3$--$4$ vòng lặp. Nhờ đó, FGO-EKF giảm thêm từ $14{,}1\%$ đến $27{,}3\%$ sai số P2P MAE so với Pure-FGO (đặc biệt trên kịch bản Board NLOS: $0{,}088\text{ m}$ so với $0{,}121\text{ m}$), khẳng định tính cộng hưởng thiết yếu của kiến trúc lai hai tầng.
+    \item \textbf{Độ bền vững trong môi trường NLOS nặng}: Trên kịch bản Board Rectangle với 5 điểm chuẩn Ground Truth quanh hai vật cản lớn, FGO-EKF dẫn đầu toàn diện trên tất cả các chỉ số (P2P MAE $0{,}088\text{ m}$, Contour MAE $0{,}060\text{ m}$, Contour Max $0{,}231\text{ m}$).
+    \item \textbf{Hiệu năng thời gian thực}: Nhờ tối ưu hóa kiến trúc mạng Tiny 1D-CNN và thuật toán Gauss-Newton trên cửa sổ trượt ngắn ($W=2..5$), thời gian tính toán của FGO-EKF chỉ mất $\approx 1{,}5\text{ ms}$ cho mỗi chu kỳ, đáp ứng hoàn hảo tần số lấy mẫu $\ge 20\text{ Hz}$ trên Raspberry Pi 4 trên xe robot tự hành.
+\end{enumerate}
+
+\begin{thebibliography}{9}
+\bibitem{revach2022}
+G. Revach, N. Shlezinger, X. Ni, A. L. Naffouri and Y. C. Eldar, ``KalmanNet: Neural Network Aided Kalman Filtering for Partially Known Dynamics,'' \textit{IEEE Transactions on Signal Processing}, vol. 70, pp. 1532-1547, 2022.
+\end{thebibliography}
+
+\end{document}

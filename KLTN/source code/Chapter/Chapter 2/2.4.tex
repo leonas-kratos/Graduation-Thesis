@@ -5,9 +5,9 @@
 
 Quy trình được tổ chức thành hai giai đoạn tách biệt về thời điểm và môi trường thực thi.
 
-\textbf{Giai đoạn ngoại tuyến (máy tính):} Thu thập CIR/PHY và dữ liệu chuyển động; trích xuất vector $57$ chiều; chuẩn hóa; huấn luyện Tiny 1D-CNN (phân loại và/hoặc đa nhiệm); lượng hóa INT8; đánh giá phân loại và chạy mô phỏng/đánh giá quỹ động CC-EKF trên dữ liệu ghi sẵn.
+\textbf{Giai đoạn ngoại tuyến (máy tính):} Thu thập CIR/PHY và dữ liệu chuyển động; trích xuất vector $57$ chiều; chuẩn hóa; huấn luyện Tiny 1D-CNN (phân loại và/hoặc đa nhiệm); lượng hóa INT8; đánh giá phân loại và chạy mô phỏng/đánh giá quỹ động FGO-EKF trên dữ liệu ghi sẵn.
 
-\textbf{Giai đoạn tại biên (thiết bị nhúng -- hướng triển khai):} Nạp mô hình INT8 lên Flash MCU hoặc máy tính biên gắn robot; suy luận theo từng chu kỳ đo; đưa $\hat{b}_i$, $p_{\text{LOS},i}$ vào CC-EKF thời gian thực cùng Odometry/IMU.
+\textbf{Giai đoạn tại biên (thiết bị nhúng -- hướng triển khai):} Nạp mô hình INT8 lên Flash MCU hoặc máy tính biên gắn robot; suy luận theo từng chu kỳ đo; đưa $\hat{b}_i$, $p_{\text{LOS},i}$ vào FGO-EKF thời gian thực cùng Odometry/IMU.
 
 Các bước chính được tóm tắt trong Bảng~\ref{tab:pipeline_steps}.
 
@@ -26,14 +26,14 @@ Các bước chính được tóm tắt trong Bảng~\ref{tab:pipeline_steps}.
         4 & Huấn luyện Tiny 1D-CNN (phân loại / đa nhiệm) & Máy tính & Trọng số FP32 & Đã thực hiện \\
         5 & Lượng hóa PTQ INT8 (TFLite) & Máy tính & Mô hình $\sim 18\text{ KB}$ & Đã thực hiện \\
         6 & Đánh giá phân loại FP32/INT8 & Máy tính & Acc, F1, latency & Đã thực hiện \\
-        7 & Hiện thực và đánh giá CC-EKF trên quỹ đạo ghi sẵn & Máy tính & P2P/Contour error & Đã thực hiện \\
-        8 & Nhúng suy luận INT8 + CC-EKF thời gian thực trên robot & MCU / máy tính biên & Định vị online & Hướng phát triển \\
+        7 & Hiện thực và đánh giá FGO-EKF trên quỹ đạo ghi sẵn & Máy tính & P2P/Contour error & Đã thực hiện \\
+        8 & Nhúng suy luận INT8 + FGO-EKF thời gian thực trên robot & MCU / máy tính biên & Định vị online & Hướng phát triển \\
         \bottomrule
     \end{tabular}%
     }
 \end{table}
 
-\figplaceholder{fig:pipeline_overview}{Sơ đồ quy trình từ thu thập dữ liệu đến đánh giá CC-EKF và hướng triển khai nhúng}{Vẽ flowchart 8 bước tương ứng bảng quy trình}
+\figplaceholder{fig:pipeline_overview}{Sơ đồ quy trình từ thu thập dữ liệu đến đánh giá FGO-EKF và hướng triển khai nhúng}{Vẽ flowchart 8 bước tương ứng bảng quy trình}
 
 Trong phạm vi khóa luận, các bước 1--7 đã được thực hiện và báo cáo ở Chương~III. Bước 8 là hướng phát triển tiếp theo; các số liệu độ trễ suy luận hiện tại chủ yếu đo trên CPU máy tính với runtime TensorFlow Lite, chưa phải đo đầy đủ trên MCU đích.
 
@@ -46,7 +46,7 @@ Chương này đã trình bày phương pháp đề xuất với các điểm ch
 
     \item Kiến trúc Tiny 1D-CNN dùng xương sống Conv1D siêu nhẹ (dưới khoảng $10.000$ tham số), có thể mở rộng thành đa nhiệm với nhánh phân loại trạng thái kênh và nhánh hồi quy Range Bias; mô hình được lượng hóa INT8 để hướng tới triển khai nhúng.
 
-    \item Thuật toán CC-EKF kết hợp ba tầng: bù khoảng cách bằng Tiny 1D-CNN, đồng thuận kiểm định $\chi^2$ ưu tiên Anchor LOS, và EKF tích hợp Odometry/IMU với phương sai đo thích nghi.
+    \item Thuật toán FGO-EKF kết hợp ba tầng: bù khoảng cách bằng Tiny 1D-CNN, đồng thuận kiểm định $\chi^2$ ưu tiên Anchor LOS, và EKF tích hợp Odometry/IMU với phương sai đo thích nghi.
 
     \item Quy trình phát triển tách rõ phần đã đánh giá ngoại tuyến và phần triển khai thời gian thực còn lại, bảo đảm các kết luận ở Chương~III gắn với số liệu đã kiểm chứng.
 \end{itemize}

@@ -405,7 +405,7 @@ def run_kalmannet_trajectory(
 # ─────────────────────────────────────────────────────────────────────────────
 
 def main():
-    from run_ccekf_evaluation import (
+    from eval_pipeline import (
         parse_setup_file, load_cycles_with_features, build_straight_training_data,
         run_lse_tracking, N_CIR
     )

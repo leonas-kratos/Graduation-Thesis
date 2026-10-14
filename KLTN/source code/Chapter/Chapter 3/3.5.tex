@@ -8,7 +8,7 @@ Chương này đã trình bày hệ thống thực nghiệm, quy trình huấn l
 
     \item Tiny 1D-CNN ba lớp (LOS / Board / Table) trên toàn bộ $80.000$ mẫu ($14$ phiên) đạt Acc FP32 $= 92{,}79\%$; sau PTQ INT8 kích thước giảm còn $17{,}92\text{ KB}$ với chênh lệch độ chính xác $< 0{,}1\%$.
 
-    \item CC-EKF giảm Contour RMSE khoảng $61\%$ trên quỹ đạo vuông và $52\%$ trên quỹ đạo chữ nhật so với Baseline EKF; tầng đồng thuận ưu tiên LOS tiếp tục giảm sai số cực đoan so với CNN-SF-EKF.
+    \item FGO-EKF giảm Contour RMSE từ $61{,}7\%$ đến $66{,}1\%$ trên cả ba kịch bản quỹ đạo so với Baseline EKF; việc kết hợp đồ thị nhân tố và tầng đồng thuận ưu tiên LOS tiếp tục giảm mạnh sai số cực đoan so với CNN-SF-EKF.
 
-    \item Trên kịch bản vật cản Board, CC-EKF đạt P2P MAE tốt nhất cùng KalmanNet và Contour Max nhỏ hơn KalmanNet trên hai quỹ đạo vuông và chữ nhật, khẳng định tính tổng quát của phương pháp đề xuất.
+    \item Trên kịch bản vật cản Board (với Ground Truth 5 điểm khép vòng di chuyển quanh hai vật cản), FGO-EKF đạt độ chính xác dẫn đầu toàn diện với $\text{P2P MAE} = 87{,}99\text{ mm}$ và $\text{Contour MAE} = 60{,}46\text{ mm}$, vượt trội so với KalmanNet ($74{,}18\text{ mm}$) và CNN-SF-EKF ($98{,}62\text{ mm}$), khẳng định tính tổng quát và khả năng thích ứng cao của phương pháp đề xuất.
 \end{itemize}

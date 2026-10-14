@@ -23,7 +23,7 @@ Mục tiêu tổng thể của đề tài là cải thiện độ chính xác đ
 
     \item Lượng hóa mô hình sang định dạng số nguyên 8-bit (INT8) phù hợp ràng buộc bộ nhớ và tính toán của vi điều khiển trên nút UWB.
 
-    \item Đề xuất và hiện thực hóa thuật toán định vị bám quỹ đạo \textbf{CC-EKF} (\textit{Convolution Consensus Extended Kalman Filter}) tích hợp Odometry, IMU và cơ chế đồng thuận kiểm định $\chi^2$ ưu tiên Anchor LOS nhằm giảm ảnh hưởng của quan sát ngoại lai.
+    \item Đề xuất và hiện thực hóa thuật toán định vị bám quỹ đạo \textbf{FGO-EKF} (\textit{Factor Graph Optimization Extended Kalman Filter}) tích hợp Odometry, IMU và tối ưu hóa đồ thị nhân tố kết hợp EKF nhằm giảm thiểu sai số trong điều kiện NLOS.
 
     \item Đánh giá thực nghiệm trên nền tảng robot xe tự hành với hai quỹ đạo chuyển động (vuông và chữ nhật), đối chuẩn với Baseline EKF, EKF kết hợp cảm biến và KalmanNet.
 \end{itemize}
@@ -35,7 +35,7 @@ Khóa luận kết hợp nghiên cứu lý thuyết và thực nghiệm:
 \begin{itemize}[leftmargin=1.5cm]
     \item \textit{Nghiên cứu lý thuyết:} Phân tích mô hình toán học của kênh truyền UWB và nguồn gốc sai số NLOS; lý thuyết lọc Kalman mở rộng (EKF) tích hợp động học robot; nguyên lý kiểm định độ dư $\chi^2$; nguyên lý lượng hóa affine và suy luận số nguyên 8-bit.
 
-    \item \textit{Nghiên cứu thực nghiệm:} Xây dựng hệ thống thu thập dữ liệu trên phần cứng UWB DWM1001 và nền tảng xe tự hành; xây dựng luồng tiền xử lý đặc trưng $57$ chiều; huấn luyện và lượng hóa mô hình INT8; hiện thực hóa thuật toán CC-EKF và đánh giá sai số bám quỹ đạo trên tập kiểm tra độc lập.
+    \item \textit{Nghiên cứu thực nghiệm:} Xây dựng hệ thống thu thập dữ liệu trên phần cứng UWB DWM1001 và nền tảng xe tự hành; xây dựng luồng tiền xử lý đặc trưng $57$ chiều; huấn luyện và lượng hóa mô hình INT8; hiện thực hóa thuật toán FGO-EKF và đánh giá sai số bám quỹ đạo trên tập kiểm tra độc lập.
 \end{itemize}
 
 \subsection*{Đối tượng và phạm vi nghiên cứu}
@@ -53,7 +53,7 @@ Ngoài phần lời mở đầu, tóm tắt, kết luận và tài liệu tham k
 \begin{itemize}[leftmargin=1.5cm]
     \item \textit{Chương I -- Tổng quan về định vị trong nhà bằng công nghệ UWB và bài toán NLOS:} Trình bày nguyên lý định vị UWB, mô hình toán học của chuỗi CIR, nguồn gốc và ảnh hưởng của sai số NLOS, các nhóm phương pháp nhận dạng trạng thái kênh truyền, cùng ràng buộc khi triển khai tính toán tại nút mạng.
 
-    \item \textit{Chương II -- Cơ sở lý thuyết và phương pháp đề xuất:} Trình bày cơ sở lượng hóa số nguyên 8-bit, kiến trúc Tiny 1D-CNN đa nhiệm, khung lọc EKF tích hợp đa cảm biến và thuật toán CC-EKF đề xuất.
+    \item \textit{Chương II -- Cơ sở lý thuyết và phương pháp đề xuất:} Trình bày cơ sở lượng hóa số nguyên 8-bit, kiến trúc Tiny 1D-CNN đa nhiệm, khung lọc EKF tích hợp đa cảm biến và thuật toán FGO-EKF đề xuất.
 
     \item \textit{Chương III -- Hệ thống thực nghiệm và kết quả đánh giá:} Trình bày cấu hình phần cứng và xe tự hành, kịch bản thu thập dữ liệu, quy trình trích xuất đặc trưng $57$ chiều, huấn luyện và lượng hóa mô hình, cùng kết quả đánh giá về sai số cự ly tĩnh, hiệu năng phân loại và độ chính xác bám quỹ đạo động.
 \end{itemize}

@@ -2,7 +2,7 @@
 """
 realtime_positioning.py
 =======================
-Hệ thống định vị UWB thời gian thực trực tiếp trên Robot (Online CC-EKF & Tiny 1D-CNN):
+Hệ thống định vị UWB thời gian thực trực tiếp trên Robot (Online FGO-EKF & Tiny 1D-CNN):
   - Tối ưu hóa đặc biệt cho Raspberry Pi 4 / ARM Linux:
       • Không yêu cầu cài đặt TensorFlow (tránh lỗi cồng kềnh, thiếu driver, tốn RAM).
       • Sử dụng Pure NumPy Inference Engine (khởi động 0.05s, chạy siêu nhẹ, RAM < 20MB).
@@ -19,16 +19,16 @@ Hệ thống định vị UWB thời gian thực trực tiếp trên Robot (Onli
       • [k]       : Reset TRIM về 0
   - Xử lý Deep Learning Online (57D):
       • Vector 57 đặc trưng: 50 CIR + 7 PHY (CIR_PWR, FP_AMP1..3, STDEV_NOISE, MAX_NOISE, range)
-      • Tiny 1D-CNN (<10k tham số, models/ccekf_weights_numpy.npz):
+      • Tiny 1D-CNN (<10k tham số, models/fgo_ekf_weights_numpy.npz):
           - Ước lượng Range Bias b̂_i theo thời gian thực (Huber loss)
           - Phân loại trạng thái kênh (LOS, NLOS Board, NLOS Table) & trích xuất p_LOS
-  - Tầng ước lượng tọa độ CC-EKF (Sensor Fusion):
+  - Tầng ước lượng tọa độ FGO-EKF (Sensor Fusion):
       • Prediction: Tích hợp Odometry bánh xe (robot_V) + IMU (robot_deg)
       • Update: Cập nhật cự ly hiệu chỉnh d_corr = max(10, d_raw - b̂_i) kết hợp kiểm định Chi-bình phương (NIS Gating)
   - Lưu trữ CSV trực tuyến chuẩn hóa:
       timestamp, robot_V, robot_deg, anchor_id, range, FP_IDX, FP_AMP1..3,
       STDEV_NOISE, CIR_PWR, MAX_NOISE, CIR0..CIR49, bias_hat, range_corr,
-      class_pred, p_los, x_lse_raw, y_lse_raw, x_lse_ai, y_lse_ai, x_ccekf, y_ccekf
+      class_pred, p_los, x_lse_raw, y_lse_raw, x_lse_ai, y_lse_ai, x_fgo_ekf, y_fgo_ekf
 """
 
 import argparse
@@ -195,11 +195,7 @@ def load_ai_engine(model_arg: str, scaler_arg: str):
     Ưu tiên 3: TensorFlow / Keras (.keras)
     """
     npz_candidate = resolve_file_path("fgo_ekf_weights_numpy.npz")
-    if not npz_candidate.exists():
-        npz_candidate = resolve_file_path("ccekf_weights_numpy.npz")
     tflite_candidate = resolve_file_path("fgo_ekf_tiny_cnn.tflite")
-    if not tflite_candidate.exists():
-        tflite_candidate = resolve_file_path("ccekf_tiny_cnn.tflite")
     keras_candidate = resolve_file_path(model_arg)
 
     # 1. Thử NumPy Engine (Lựa chọn tối ưu nhất cho Pi 4)
@@ -268,8 +264,8 @@ def load_ai_engine(model_arg: str, scaler_arg: str):
             pass
 
     raise FileNotFoundError(
-        "[-] Không tìm thấy mô hình! Đã tìm: ccekf_weights_numpy.npz, ccekf_tiny_cnn.tflite, ccekf_tiny_cnn.keras\n"
-        "    Hãy chắc chắn thư mục 'models/' có chứa file ccekf_weights_numpy.npz"
+        "[-] Không tìm thấy mô hình! Đã tìm: fgo_ekf_weights_numpy.npz, fgo_ekf_tiny_cnn.tflite, fgo_ekf_tiny_cnn.keras\n"
+        "    Hãy chắc chắn thư mục 'models/' có chứa file fgo_ekf_weights_numpy.npz"
     )
 
 
@@ -765,7 +761,7 @@ class SimReaderThread(threading.Thread):
 
 
 # ---------------------------------------------------------------------------
-# Thuật toán định vị LSE & CC-EKF
+# Thuật toán định vị LSE & FGO-EKF
 # ---------------------------------------------------------------------------
 def solve_linear_lse(anchor_keys, anchors, ranges):
     a0 = anchors[anchor_keys[0]]
@@ -806,7 +802,7 @@ def solve_nonlinear_lse(anchor_keys, anchors, ranges, init_pos=None):
 
 
 class OnlineFGOEKF:
-    """CC-EKF Sensor Fusion thời gian thực (tích hợp Odometry V và IMU deg)."""
+    """FGO-EKF Sensor Fusion thời gian thực (tích hợp Odometry V và IMU deg)."""
     def __init__(self, anchors, init_pos=None):
         self.anchors = anchors
         if init_pos is None:
@@ -869,7 +865,7 @@ class RealtimeGUI:
         self.anchors = anchors
         plt.ion()
         self.fig, self.ax = plt.subplots(figsize=(10, 6.5))
-        self.fig.canvas.manager.set_window_title("Realtime UWB + Robot Sensor Fusion (CC-EKF)")
+        self.fig.canvas.manager.set_window_title("Realtime UWB + Robot Sensor Fusion (FGO-EKF)")
 
         xs = [p[0] for p in anchors.values()]
         ys = [p[1] for p in anchors.values()]
@@ -880,7 +876,7 @@ class RealtimeGUI:
 
         self.tag_scatter, = self.ax.plot([], [], "bo", markersize=10, label="Tag (FGO-EKF + Robot SF)")
         self.tag_lse, = self.ax.plot([], [], "mx", markersize=8, label="Tag (AI-LSE)")
-        self.traj_line, = self.ax.plot([], [], "b-", linewidth=1.5, alpha=0.6, label="Quỹ đạo CC-EKF")
+        self.traj_line, = self.ax.plot([], [], "b-", linewidth=1.5, alpha=0.6, label="Quỹ đạo FGO-EKF")
         self.heading_line, = self.ax.plot([], [], "g-", linewidth=2.5, label="Hướng Robot (Deg)")
 
         self.circles = {}
@@ -957,7 +953,7 @@ def main():
     parser.add_argument("--kp", type=float, default=None,
                         help="Hệ số KP_HEADING gửi xe robot (khuyên dùng 3.5 - 4.5)")
     parser.add_argument("--model", type=str, default="fgo_ekf_weights_numpy.npz",
-                        help="Tên file mô hình (mặc định: ccekf_weights_numpy.npz)")
+                        help="Tên file mô hình (mặc định: fgo_ekf_weights_numpy.npz)")
     parser.add_argument("--scaler", type=str, default="scaler_57d.pkl",
                         help="Tên file StandardScaler")
     parser.add_argument("--setup", type=str, default="setup.txt",
@@ -983,7 +979,7 @@ def main():
     signal.signal(signal.SIGINT, sig_handler)
 
     print("=" * 80)
-    print("      HỆ THỐNG ĐỊNH VỊ REALTIME: ROBOT SENSOR FUSION + UWB 57D (CC-EKF)")
+    print("      HỆ THỐNG ĐỊNH VỊ REALTIME: ROBOT SENSOR FUSION + UWB 57D (FGO-EKF)")
     print("      (Tương thích tối ưu Raspberry Pi 4 - Pure NumPy Engine)")
     print("=" * 80)
 
@@ -1072,7 +1068,7 @@ def main():
         log_file.flush()
         print(f"[*] Đang ghi log ra file: {out_path.resolve()}\n")
 
-    # Khởi tạo CC-EKF và GUI
+    # Khởi tạo FGO-EKF và GUI
     fgo_ekf = OnlineFGOEKF(anchors)
     gui = RealtimeGUI(anchors) if args.gui else None
 
@@ -1155,7 +1151,7 @@ def main():
             else:
                 p_los = None
                 cls_idx = 0
-                state_str = "CC-EKF Reg"
+                state_str = "FGO-EKF Reg"
 
             # Hiệu chỉnh cự ly
             range_corr_3d = max(10.0, range_raw - bias_hat)
@@ -1169,7 +1165,7 @@ def main():
             latest_corr_ranges[aid] = range_corr
             packet_count += 1
 
-            # Tầng CC-EKF Sensor Fusion
+            # Tầng FGO-EKF Sensor Fusion
             if aid in anchors:
                 fgo_ekf.predict(cur_v, cur_deg, now=recv_time)
                 pos_fgo_ekf, _ = fgo_ekf.update(aid, range_corr, probs)

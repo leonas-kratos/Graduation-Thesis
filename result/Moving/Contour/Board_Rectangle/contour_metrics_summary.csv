@@ -1,6 +1,6 @@
 Quỹ đạo,Method,Contour_MAE_mm,Contour_RMSE_mm,Contour_Max_mm,Contour_P90_mm,Contour_Median_mm
-Board Rectangle (Board 3&4 obstacle),SF-EKF,169.51,207.61,596.75,328.16,154.42
-Board Rectangle (Board 3&4 obstacle),CNN-EKF,125.08,156.85,426.01,259.73,101.95
-Board Rectangle (Board 3&4 obstacle),KalmanNet,66.53,82.4,214.34,149.18,57.04
-Board Rectangle (Board 3&4 obstacle),Pure-FGO (Không EKF),123.42,150.67,395.45,249.61,113.18
-Board Rectangle (Board 3&4 obstacle),FGO-EKF (Đề xuất),91.58,110.93,264.4,181.12,94.76
+Board Rectangle (Board 3&4 obstacle),SF-EKF,157.39,194.45,519.64,317.67,136.03
+Board Rectangle (Board 3&4 obstacle),CNN-EKF,98.62,123.73,319.24,221.81,82.39
+Board Rectangle (Board 3&4 obstacle),KalmanNet,74.18,97.97,282.72,171.29,51.98
+Board Rectangle (Board 3&4 obstacle),Pure-FGO (Không EKF),93.46,114.77,281.95,206.36,78.54
+Board Rectangle (Board 3&4 obstacle),FGO-EKF (Đề xuất),60.46,74.45,230.88,119.76,53.28

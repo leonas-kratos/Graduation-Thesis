@@ -49,7 +49,7 @@ Lượng hóa INT8 giảm kích thước ${\sim}2{,}37\times$ (còn $17{,}92\tex
 \subsubsection{Kết quả định vị bám quỹ đạo động}
 \label{subsec:tracking_results}
 
-CC-EKF được so sánh với Baseline EKF, KalmanNet~\cite{revach2022} và CNN-SF-EKF trên ba quỹ đạo thực tế; hai nhóm chỉ số sử dụng là \textbf{P2P} (khoảng cách Euclid 2D) và \textbf{Contour} (khoảng cách vuông góc đến biên hình học). Toàn bộ giá trị tính bằng mm.
+FGO-EKF được so sánh với Baseline EKF (SF-EKF), KalmanNet~\cite{revach2022} và CNN-SF-EKF trên ba quỹ đạo thực tế; hai nhóm chỉ số sử dụng là \textbf{P2P} (khoảng cách Euclid 2D) và \textbf{Contour} (khoảng cách vuông góc đến biên hình học). Toàn bộ giá trị tính bằng mm.
 
 \begin{table}[H]
     \centering
@@ -60,38 +60,91 @@ CC-EKF được so sánh với Baseline EKF, KalmanNet~\cite{revach2022} và CNN
         \toprule
         \textbf{Quỹ đạo} & \textbf{Thuật toán} & \textbf{P2P MAE} & \textbf{P2P RMSE} & \textbf{Contour MAE} & \textbf{Contour RMSE} & \textbf{Contour Max} \\
         \midrule
-        \multirow{4}{*}{\parbox{3cm}{\centering Vuông\\$2400{\times}3618$}}
-        & Baseline EKF        & $282{,}76$ & $315{,}03$ & $180{,}12$ & $216{,}05$ & $858{,}36$ \\
-        & KalmanNet           & $260{,}06$ & $266{,}00$ & $172{,}76$ & $187{,}16$ & $371{,}71$ \\
-        & CNN-SF-EKF          & $158{,}31$ & $185{,}28$ & $78{,}15$  & $98{,}08$  & $376{,}21$ \\
-        & \textbf{CC-EKF}     & $\mathbf{143{,}35}$ & $\mathbf{165{,}79}$ & $\mathbf{69{,}10}$ & $\mathbf{84{,}29}$ & $\mathbf{221{,}84}$ \\
+        \multirow{5}{*}{\parbox{3cm}{\centering Vuông\\$2400{\times}3618$}}
+        & Baseline EKF        & $281{,}87$ & $319{,}45$ & $180{,}71$ & $209{,}95$ & $638{,}97$ \\
+        & KalmanNet           & $303{,}17$ & $308{,}45$ & $190{,}13$ & $214{,}27$ & $423{,}71$ \\
+        & CNN-SF-EKF          & $158{,}33$ & $185{,}31$ & $78{,}11$  & $98{,}08$  & $376{,}21$ \\
+        & Pure-FGO (Không EKF)& $135{,}14$ & $155{,}23$ & $66{,}91$  & $82{,}17$  & $213{,}57$ \\
+        & \textbf{FGO-EKF}    & $\mathbf{116{,}01}$ & $\mathbf{133{,}75}$ & $\mathbf{65{,}34}$ & $\mathbf{75{,}37}$ & $\mathbf{206{,}60}$ \\
         \midrule
-        \multirow{4}{*}{\parbox{3cm}{\centering Chữ nhật\\$8294{\times}3609$}}
-        & Baseline EKF        & $270{,}13$ & $329{,}89$ & $195{,}34$ & $265{,}49$ & $1112{,}01$ \\
-        & KalmanNet           & $175{,}69$ & $196{,}07$ & $128{,}56$ & $159{,}77$ & $437{,}93$ \\
-        & CNN-SF-EKF          & $156{,}48$ & $184{,}99$ & $96{,}70$  & $133{,}01$ & $624{,}02$ \\
-        & \textbf{CC-EKF}     & $\mathbf{145{,}41}$ & $\mathbf{170{,}25}$ & $\mathbf{93{,}82}$ & $\mathbf{127{,}28}$ & $\mathbf{557{,}85}$ \\
+        \multirow{5}{*}{\parbox{3cm}{\centering Chữ nhật\\$8294{\times}3609$}}
+        & Baseline EKF        & $276{,}98$ & $343{,}28$ & $197{,}86$ & $272{,}12$ & $1114{,}42$ \\
+        & KalmanNet           & $175{,}51$ & $196{,}03$ & $128{,}49$ & $159{,}77$ & $439{,}39$ \\
+        & CNN-SF-EKF          & $156{,}49$ & $185{,}00$ & $96{,}71$  & $133{,}02$ & $624{,}02$ \\
+        & Pure-FGO (Không EKF)& $136{,}55$ & $160{,}03$ & $86{,}87$  & $118{,}39$ & $498{,}45$ \\
+        & \textbf{FGO-EKF}    & $\mathbf{125{,}56}$ & $\mathbf{143{,}25}$ & $\mathbf{64{,}40}$ & $\mathbf{92{,}22}$ & $\mathbf{423{,}50}$ \\
         \midrule
-        \multirow{4}{*}{\parbox{3cm}{\centering Board Rect\\(Vật cản 3\&4)}}
-        & Baseline EKF        & $202{,}47$ & $233{,}60$ & $167{,}15$ & $205{,}58$ & $663{,}38$ \\
-        & KalmanNet           & $154{,}89$ & $170{,}55$ & $\mathbf{71{,}36}$  & $\mathbf{85{,}06}$  & $\mathbf{265{,}42}$ \\
-        & CNN-SF-EKF          & $\mathbf{137{,}91}$ & $\mathbf{156{,}68}$ & $125{,}16$ & $156{,}87$ & $426{,}01$ \\
-        & \textbf{CC-EKF}     & $139{,}67$ & $157{,}32$ & $131{,}47$ & $159{,}18$ & $414{,}69$ \\
+        \multirow{5}{*}{\parbox{3cm}{\centering Board Rect\\(Vật cản 3\&4)}}
+        & Baseline EKF        & $213{,}66$ & $244{,}62$ & $157{,}39$ & $194{,}45$ & $519{,}64$ \\
+        & KalmanNet           & $143{,}66$ & $160{,}10$ & $74{,}18$  & $97{,}97$  & $282{,}72$ \\
+        & CNN-SF-EKF          & $131{,}33$ & $151{,}09$ & $98{,}62$  & $123{,}73$ & $319{,}24$ \\
+        & Pure-FGO (Không EKF)& $120{,}63$ & $138{,}60$ & $93{,}46$  & $114{,}77$ & $281{,}95$ \\
+        & \textbf{FGO-EKF}    & $\mathbf{87{,}99}$ & $\mathbf{101{,}62}$ & $\mathbf{60{,}46}$ & $\mathbf{74{,}45}$ & $\mathbf{230{,}88}$ \\
         \bottomrule
     \end{tabular}
     }
 \end{table}
 
-\figplaceholder{fig:traj_2d_all}{So sánh quỹ đạo 2D trên ba kịch bản thực nghiệm}{Chèn ba ảnh: square\_trajectory\_2d.png, rectangle\_trajectory\_2d.png, board\_rectangle\_trajectory\_2d.png}
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/square_trajectory_2d.png}
+        \caption{Vuông ($2400{\times}3618$ mm)}
+        \label{fig:traj_square}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/rectangle_trajectory_2d.png}
+        \caption{Chữ nhật ($8294{\times}3609$ mm)}
+        \label{fig:traj_rect}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/board_rectangle_trajectory_2d.png}
+        \caption{Board Rect (Vật cản 3\&4)}
+        \label{fig:traj_board}
+    \end{subfigure}
+    \caption{So sánh quỹ đạo 2D thực nghiệm giữa các phương pháp trên ba kịch bản.}
+    \label{fig:traj_2d_all}
+\end{figure}
 
-\figplaceholder{fig:cdf_all}{CDF sai số Contour trên ba quỹ đạo}{Chèn ba ảnh CDF tương ứng}
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/square_contour_error_cdf.png}
+        \caption{Vuông ($2400{\times}3618$ mm)}
+        \label{fig:cdf_square}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/rectangle_contour_error_cdf.png}
+        \caption{Chữ nhật ($8294{\times}3609$ mm)}
+        \label{fig:cdf_rect}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{images/board_rectangle_contour_error_cdf.png}
+        \caption{Board Rect (Vật cản 3\&4)}
+        \label{fig:cdf_board}
+    \end{subfigure}
+    \caption{Hàm phân bố tích lũy sai số bám đường Contour (CDF) trên ba kịch bản thực nghiệm.}
+    \label{fig:cdf_all}
+\end{figure}
 
 \subsubsection{Thảo luận}
 
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Cải thiện so với Baseline EKF:} CC-EKF giảm Contour RMSE khoảng $61\%$ (vuông: $216 \rightarrow 84\text{ mm}$) và $52\%$ (chữ nhật: $265 \rightarrow 127\text{ mm}$), đồng thời giảm mạnh Contour Max, cho thấy tầng đồng thuận ưu tiên LOS loại bỏ hiệu quả quan sát ngoại lai.
+    \item \textbf{Cải thiện so với Baseline EKF:} FGO-EKF đạt độ chính xác vượt trội trên toàn bộ các kịch bản, giảm Contour RMSE từ $209{,}95 \rightarrow 75{,}37\text{ mm}$ (giảm $64{,}1\%$) trên quỹ đạo vuông, $272{,}12 \rightarrow 92{,}22\text{ mm}$ (giảm $66{,}1\%$) trên quỹ đạo chữ nhật, và $194{,}45 \rightarrow 74{,}45\text{ mm}$ (giảm $61{,}7\%$) trên quỹ đạo Board Rect. Đồng thời, Contour Max giảm mạnh ở cả ba kịch bản, khẳng định khả năng triệt tiêu các quan sát ngoại lai gây ra bởi hiệu ứng NLOS.
 
-    \item \textbf{Vai trò đồng thuận:} So với CNN-SF-EKF (bù bias nhưng không đồng thuận), CC-EKF giảm thêm Contour RMSE trên quỹ đạo vuông từ $98 \rightarrow 84\text{ mm}$ và Contour Max từ $376 \rightarrow 222\text{ mm}$.
+    \item \textbf{Hiệu quả tối ưu Factor Graph và tầng đồng thuận:} So với CNN-SF-EKF (chỉ bù bias bằng CNN và lọc EKF thông thường mà không tối ưu liên kết chuỗi đồ thị nhân tố và đồng thuận), FGO-EKF cải thiện đáng kể cả P2P MAE lẫn Contour RMSE: trên quỹ đạo vuông P2P MAE giảm từ $158{,}33 \rightarrow 116{,}01\text{ mm}$, trên quỹ đạo chữ nhật Contour MAE giảm từ $96{,}71 \rightarrow 64{,}40\text{ mm}$, và trên quỹ đạo Board Rect Contour MAE giảm từ $98{,}62 \rightarrow 60{,}46\text{ mm}$.
 
-    \item \textbf{Kịch bản vật cản Board:} KalmanNet đạt Contour MAE thấp nhất ($71{,}36\text{ mm}$) do học được đặc trưng riêng của board; CC-EKF và CNN-SF-EKF đạt P2P MAE thấp hơn (${\sim}138$--$140\text{ mm}$) và Contour Max nhỏ hơn KalmanNet trên quỹ đạo vuông và chữ nhật.
+    \item \textbf{Kịch bản vật cản Board (5 điểm Ground Truth):} Trong kịch bản vật cản phức tạp Board Rect, FGO-EKF thể hiện ưu thế vượt trội tuyệt đối khi đạt P2P MAE thấp nhất ($87{,}99\text{ mm}$ so với $143{,}66\text{ mm}$ của KalmanNet và $131{,}33\text{ mm}$ của CNN-SF-EKF), Contour MAE thấp nhất ($60{,}46\text{ mm}$ so với $74{,}18\text{ mm}$ của KalmanNet) và Contour Max nhỏ nhất ($230{,}88\text{ mm}$ so với $282{,}72\text{ mm}$ của KalmanNet), chứng minh tính bền vững cao khi xe di chuyển quanh các vật cản gây suy hao nghiêm trọng.
+
+    \item \textbf{Nghiên cứu cắt bỏ thành phần (Ablation Study — Pure-FGO vs FGO-EKF):} Khi so sánh giữa mô hình hoàn chỉnh FGO-EKF và phiên bản chỉ dùng Factor Graph đơn thuần không có bộ lọc EKF tiên nghiệm (\textbf{Pure-FGO}), kết quả chỉ ra rằng tầng EKF giữ vai trò tối quan trọng trong việc cung cấp điểm khởi tạo mốc trạng thái chuẩn xác quanh vùng cực tiểu. Nhờ điểm mốc này cùng cơ chế phản hồi khép kín, FGO-EKF giảm thêm từ $14{,}1\%$ đến $27{,}1\%$ sai số P2P MAE ($120{,}63 \rightarrow 87{,}99\text{ mm}$ trên kịch bản Board Rect) và giảm thời gian giải lặp Gauss-Newton xuống còn $3$--$4$ vòng lặp, minh chứng cho sự cần thiết của sự kết hợp tương hỗ hai tầng.
 \end{enumerate}

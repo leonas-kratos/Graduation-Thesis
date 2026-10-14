@@ -1,4 +1,4 @@
-\subsection{Huấn luyện mô hình, lượng hóa số nguyên và tích hợp CC-EKF}
+\subsection{Huấn luyện mô hình, lượng hóa số nguyên và tích hợp FGO-EKF}
 
 \subsubsection{Cấu hình huấn luyện Tiny 1D-CNN}
 
@@ -37,6 +37,6 @@ q = \mathrm{round}\!\left(\frac{r}{S}\right) + Z
 \end{equation}
 giúp suy luận chủ yếu bằng số nguyên, thuận lợi khi triển khai với CMSIS-NN trên Cortex-M4.
 
-\subsubsection{Tích hợp đầu ra Tiny 1D-CNN vào CC-EKF}
+\subsubsection{Tích hợp đầu ra Tiny 1D-CNN vào FGO-EKF}
 
 Với mỗi quan sát tới Anchor thứ $i$, mô hình sinh $\hat{b}_i$ và $p_{\text{LOS},i}$ (hoặc phân bố lớp tương đương). Khoảng cách sau bù $\tilde{d}_i = d_{\text{meas},i}-\hat{b}_i$ cùng độ tin cậy kênh được đưa vào tầng đồng thuận $\chi^2$ và EKF thích nghi như đã mô tả ở Chương~II. Các siêu tham số ngưỡng $\chi^2$, $\sigma_{\text{base}}^2$ và hệ số $\alpha$ được giữ cố định trên toàn bộ hai quỹ đạo đánh giá để bảo đảm tính công bằng khi so sánh phương pháp.

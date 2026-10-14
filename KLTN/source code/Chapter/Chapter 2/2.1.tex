@@ -1,6 +1,6 @@
 \subsection{Cơ sở lý thuyết của các kỹ thuật được sử dụng}
 
-Mục này trình bày các khối nền tảng dùng trong khóa luận: trích xuất và chuẩn hóa đặc trưng đầu vào, mạng tích chập một chiều siêu nhẹ, lượng hóa số nguyên 8-bit, và khung lọc Kalman mở rộng tích hợp đa cảm biến. Các nội dung này là tiền đề để trình bày kiến trúc Tiny 1D-CNN ở mục~\ref{sec:tiny_cnn} và thuật toán CC-EKF ở mục~\ref{sec:ccekf}.
+Mục này trình bày các khối nền tảng dùng trong khóa luận: trích xuất và chuẩn hóa đặc trưng đầu vào, mạng tích chập một chiều siêu nhẹ, lượng hóa số nguyên 8-bit, và khung lọc Kalman mở rộng tích hợp đa cảm biến. Các nội dung này là tiền đề để trình bày kiến trúc Tiny 1D-CNN ở mục~\ref{sec:tiny_cnn} và thuật toán FGO-EKF ở mục~\ref{sec:fgoekf}.
 
 \subsubsection{Vector đặc trưng kết hợp CIR--PHY và chuẩn hóa Z-score}
 
@@ -71,4 +71,4 @@ P_k^- = F_k P_{k-1} F_k^{\mathsf{T}} + Q_k
 \end{equation}
 trong đó $F_k$ là Jacobian của mô hình chuyển trạng thái và $Q_k$ là hiệp phương sai nhiễu quá trình.
 
-Pha cập nhật dùng các khoảng cách UWB tới Anchor $\mathbf{a}_i$. Với mô hình đo phi tuyến $h_i(\mathbf{x})=\lVert \mathbf{p}-\mathbf{a}_i\rVert$, EKF tuyến tính hóa quanh dự báo và cập nhật theo residual đo. Khi kênh NLOS làm lệch khoảng cách đo, residual không còn tuân theo giả thiết nhiễu Gaussian chuẩn; do đó cần lớp tiền xử lý (bù bias, đánh giá độ tin cậy LOS) và cơ chế loại bỏ/giảm trọng số quan sát ngoại lai trước khi cập nhật. Đây là động lực của thuật toán CC-EKF ở mục~\ref{sec:ccekf}.
+Pha cập nhật dùng các khoảng cách UWB tới Anchor $\mathbf{a}_i$. Với mô hình đo phi tuyến $h_i(\mathbf{x})=\lVert \mathbf{p}-\mathbf{a}_i\rVert$, EKF tuyến tính hóa quanh dự báo và cập nhật theo residual đo. Khi kênh NLOS làm lệch khoảng cách đo, residual không còn tuân theo giả thiết nhiễu Gaussian chuẩn; do đó cần lớp tiền xử lý (bù bias, đánh giá độ tin cậy LOS) và cơ chế loại bỏ/giảm trọng số quan sát ngoại lai trước khi cập nhật. Đây là động lực của thuật toán FGO-EKF ở mục~\ref{sec:fgoekf}.
