@@ -64,22 +64,22 @@ FGO-EKF được so sánh với Baseline EKF (SF-EKF), KalmanNet~\cite{revach202
         & Baseline EKF        & $281{,}87$ & $319{,}45$ & $180{,}71$ & $209{,}95$ & $638{,}97$ \\
         & KalmanNet           & $303{,}17$ & $308{,}45$ & $190{,}13$ & $214{,}27$ & $423{,}71$ \\
         & CNN-SF-EKF          & $158{,}33$ & $185{,}31$ & $78{,}11$  & $98{,}08$  & $376{,}21$ \\
-        & Pure-FGO (Không EKF)& $135{,}14$ & $155{,}23$ & $66{,}91$  & $82{,}17$  & $213{,}57$ \\
-        & \textbf{FGO-EKF}    & $\mathbf{116{,}01}$ & $\mathbf{133{,}75}$ & $\mathbf{65{,}34}$ & $\mathbf{75{,}37}$ & $\mathbf{206{,}60}$ \\
+        & Pure-FGO (Không EKF)& $140{,}16$ & $161{,}35$ & $68{,}21$  & $83{,}20$  & $213{,}28$ \\
+        & \textbf{FGO-EKF}    & $\mathbf{116{,}09}$ & $\mathbf{135{,}58}$ & $\mathbf{66{,}69}$ & $\mathbf{78{,}42}$ & $\mathbf{202{,}55}$ \\
         \midrule
         \multirow{5}{*}{\parbox{3cm}{\centering Chữ nhật\\$8294{\times}3609$}}
         & Baseline EKF        & $276{,}98$ & $343{,}28$ & $197{,}86$ & $272{,}12$ & $1114{,}42$ \\
         & KalmanNet           & $175{,}51$ & $196{,}03$ & $128{,}49$ & $159{,}77$ & $439{,}39$ \\
         & CNN-SF-EKF          & $156{,}49$ & $185{,}00$ & $96{,}71$  & $133{,}02$ & $624{,}02$ \\
-        & Pure-FGO (Không EKF)& $136{,}55$ & $160{,}03$ & $86{,}87$  & $118{,}39$ & $498{,}45$ \\
-        & \textbf{FGO-EKF}    & $\mathbf{125{,}56}$ & $\mathbf{143{,}25}$ & $\mathbf{64{,}40}$ & $\mathbf{92{,}22}$ & $\mathbf{423{,}50}$ \\
+        & Pure-FGO (Không EKF)& $141{,}33$ & $166{,}00$ & $90{,}40$  & $123{,}82$ & $555{,}39$ \\
+        & \textbf{FGO-EKF}    & $\mathbf{124{,}75}$ & $\mathbf{143{,}04}$ & $\mathbf{61{,}61}$ & $\mathbf{89{,}68}$ & $\mathbf{422{,}59}$ \\
         \midrule
         \multirow{5}{*}{\parbox{3cm}{\centering Board Rect\\(Vật cản 3\&4)}}
         & Baseline EKF        & $213{,}66$ & $244{,}62$ & $157{,}39$ & $194{,}45$ & $519{,}64$ \\
         & KalmanNet           & $143{,}66$ & $160{,}10$ & $74{,}18$  & $97{,}97$  & $282{,}72$ \\
         & CNN-SF-EKF          & $131{,}33$ & $151{,}09$ & $98{,}62$  & $123{,}73$ & $319{,}24$ \\
-        & Pure-FGO (Không EKF)& $120{,}63$ & $138{,}60$ & $93{,}46$  & $114{,}77$ & $281{,}95$ \\
-        & \textbf{FGO-EKF}    & $\mathbf{87{,}99}$ & $\mathbf{101{,}62}$ & $\mathbf{60{,}46}$ & $\mathbf{74{,}45}$ & $\mathbf{230{,}88}$ \\
+        & Pure-FGO (Không EKF)& $127{,}31$ & $145{,}37$ & $98{,}61$  & $120{,}20$ & $292{,}61$ \\
+        & \textbf{FGO-EKF}    & $\mathbf{82{,}72}$ & $\mathbf{94{,}46}$ & $\mathbf{55{,}57}$ & $\mathbf{68{,}38}$ & $\mathbf{220{,}15}$ \\
         \bottomrule
     \end{tabular}
     }
@@ -140,11 +140,11 @@ FGO-EKF được so sánh với Baseline EKF (SF-EKF), KalmanNet~\cite{revach202
 \subsubsection{Thảo luận}
 
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Cải thiện so với Baseline EKF:} FGO-EKF đạt độ chính xác vượt trội trên toàn bộ các kịch bản, giảm Contour RMSE từ $209{,}95 \rightarrow 75{,}37\text{ mm}$ (giảm $64{,}1\%$) trên quỹ đạo vuông, $272{,}12 \rightarrow 92{,}22\text{ mm}$ (giảm $66{,}1\%$) trên quỹ đạo chữ nhật, và $194{,}45 \rightarrow 74{,}45\text{ mm}$ (giảm $61{,}7\%$) trên quỹ đạo Board Rect. Đồng thời, Contour Max giảm mạnh ở cả ba kịch bản, khẳng định khả năng triệt tiêu các quan sát ngoại lai gây ra bởi hiệu ứng NLOS.
+    \item \textbf{Cải thiện so với Baseline EKF:} FGO-EKF ($W=10$) đạt độ chính xác vượt trội trên toàn bộ các kịch bản, giảm Contour RMSE từ $209{,}95 \rightarrow 78{,}42\text{ mm}$ (giảm $62{,}6\%$) trên quỹ đạo vuông, $272{,}12 \rightarrow 89{,}68\text{ mm}$ (giảm $67{,}0\%$) trên quỹ đạo chữ nhật, và $194{,}45 \rightarrow 68{,}38\text{ mm}$ (giảm $64{,}8\%$) trên quỹ đạo Board Rect. Đồng thời, Contour Max giảm mạnh ở cả ba kịch bản, khẳng định khả năng triệt tiêu các quan sát ngoại lai gây ra bởi hiệu ứng NLOS.
 
-    \item \textbf{Hiệu quả tối ưu Factor Graph và tầng đồng thuận:} So với CNN-SF-EKF (chỉ bù bias bằng CNN và lọc EKF thông thường mà không tối ưu liên kết chuỗi đồ thị nhân tố và đồng thuận), FGO-EKF cải thiện đáng kể cả P2P MAE lẫn Contour RMSE: trên quỹ đạo vuông P2P MAE giảm từ $158{,}33 \rightarrow 116{,}01\text{ mm}$, trên quỹ đạo chữ nhật Contour MAE giảm từ $96{,}71 \rightarrow 64{,}40\text{ mm}$, và trên quỹ đạo Board Rect Contour MAE giảm từ $98{,}62 \rightarrow 60{,}46\text{ mm}$.
+    \item \textbf{Hiệu quả tối ưu Factor Graph và tầng đồng thuận thích nghi:} So với CNN-SF-EKF (chỉ bù bias bằng CNN và lọc EKF thông thường mà không tối ưu liên kết chuỗi đồ thị nhân tố và trọng số thích nghi), FGO-EKF cải thiện đáng kể cả P2P MAE lẫn Contour RMSE: trên quỹ đạo vuông P2P MAE giảm từ $158{,}33 \rightarrow 116{,}09\text{ mm}$, trên quỹ đạo chữ nhật Contour MAE giảm từ $96{,}71 \rightarrow 61{,}61\text{ mm}$, và trên quỹ đạo Board Rect Contour MAE giảm từ $98{,}62 \rightarrow 55{,}57\text{ mm}$.
 
-    \item \textbf{Kịch bản vật cản Board (5 điểm Ground Truth):} Trong kịch bản vật cản phức tạp Board Rect, FGO-EKF thể hiện ưu thế vượt trội tuyệt đối khi đạt P2P MAE thấp nhất ($87{,}99\text{ mm}$ so với $143{,}66\text{ mm}$ của KalmanNet và $131{,}33\text{ mm}$ của CNN-SF-EKF), Contour MAE thấp nhất ($60{,}46\text{ mm}$ so với $74{,}18\text{ mm}$ của KalmanNet) và Contour Max nhỏ nhất ($230{,}88\text{ mm}$ so với $282{,}72\text{ mm}$ của KalmanNet), chứng minh tính bền vững cao khi xe di chuyển quanh các vật cản gây suy hao nghiêm trọng.
+    \item \textbf{Kịch bản vật cản Board (5 điểm Ground Truth):} Trong kịch bản vật cản phức tạp Board Rect, FGO-EKF thể hiện ưu thế vượt trội tuyệt đối khi đạt P2P MAE thấp nhất ($82{,}72\text{ mm}$ so với $143{,}66\text{ mm}$ của KalmanNet và $131{,}33\text{ mm}$ của CNN-SF-EKF), Contour MAE thấp nhất ($55{,}57\text{ mm}$ so với $74{,}18\text{ mm}$ của KalmanNet) và Contour Max nhỏ nhất ($220{,}15\text{ mm}$ so với $282{,}72\text{ mm}$ của KalmanNet), chứng minh tính bền vững cao khi xe di chuyển quanh các vật cản gây suy hao nghiêm trọng.
 
-    \item \textbf{Nghiên cứu cắt bỏ thành phần (Ablation Study — Pure-FGO vs FGO-EKF):} Khi so sánh giữa mô hình hoàn chỉnh FGO-EKF và phiên bản chỉ dùng Factor Graph đơn thuần không có bộ lọc EKF tiên nghiệm (\textbf{Pure-FGO}), kết quả chỉ ra rằng tầng EKF giữ vai trò tối quan trọng trong việc cung cấp điểm khởi tạo mốc trạng thái chuẩn xác quanh vùng cực tiểu. Nhờ điểm mốc này cùng cơ chế phản hồi khép kín, FGO-EKF giảm thêm từ $14{,}1\%$ đến $27{,}1\%$ sai số P2P MAE ($120{,}63 \rightarrow 87{,}99\text{ mm}$ trên kịch bản Board Rect) và giảm thời gian giải lặp Gauss-Newton xuống còn $3$--$4$ vòng lặp, minh chứng cho sự cần thiết của sự kết hợp tương hỗ hai tầng.
+    \item \textbf{Nghiên cứu cắt bỏ thành phần (Ablation Study — Pure-FGO vs FGO-EKF):} Khi so sánh giữa mô hình hoàn chỉnh FGO-EKF và phiên bản chỉ dùng Factor Graph đơn thuần không có bộ lọc EKF tiên nghiệm (\textbf{Pure-FGO}) trên cùng cửa sổ $W=10$, kết quả chỉ ra rằng tầng EKF giữ vai trò tối quan trọng trong việc cung cấp điểm khởi tạo mốc trạng thái chuẩn xác quanh vùng cực tiểu. Nhờ điểm mốc này cùng cơ chế phản hồi khép kín, FGO-EKF giảm thêm từ $11{,}7\%$ đến $35{,}0\%$ sai số P2P MAE ($127{,}31 \rightarrow 82{,}72\text{ mm}$ trên kịch bản Board Rect, P2P RMSE giảm từ $145{,}37 \rightarrow 94{,}46\text{ mm}$) và giảm thời gian giải lặp Gauss-Newton xuống còn $1$--$2$ vòng lặp, minh chứng cho sự cần thiết của sự kết hợp tương hỗ hai tầng.
 \end{enumerate}

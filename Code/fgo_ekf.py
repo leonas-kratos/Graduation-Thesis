@@ -228,7 +228,7 @@ def run_fgoekf_tracking(
     init_pos,
     model=None,
     scaler=None,
-    window_size=5,          # W: kích thước cửa sổ trượt FGO
+    window_size=10,         # W: kích thước cửa sổ trượt FGO (chuẩn tối ưu W=10)
     n_gn_iter=4,            # số vòng lặp Gauss-Newton
     R_base=120.0**2,
     use_gdop=True,

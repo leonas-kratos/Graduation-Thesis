@@ -290,6 +290,51 @@ def plot_overlay(samples):
     plt.close(fig)
     print(f"Đã lưu: {out}")
 
+    # Also save publication-ready English 2-panel figure for IEEE Paper (3 classes: LOS, Board, Table)
+    paper_dir = BASE_DIR / "Paper" / "figures"
+    paper_dir.mkdir(parents=True, exist_ok=True)
+    fig_p, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 4.3), dpi=220,
+                                     gridspec_kw={"width_ratios": [1.35, 1.0]})
+    eng_names = {
+        "los": "LOS (Direct Path)",
+        "board": "Board NLOS",
+        "table": "Table NLOS",
+    }
+    samples_3cls = [s for s in samples if s[0] in ("los", "board", "table")]
+    for key, display, color, cir, fp, label_val, is_win in samples_3cls:
+        x_full, y_full = panel_series(cir, fp, is_win, window_only=False)
+        eng_lbl = eng_names.get(key, display)
+        ax1.plot(x_full, y_full, color=color, linewidth=1.05, alpha=0.88,
+                 label=f"{eng_lbl} (FP={fp})")
+        x_win, y_win = panel_series(cir, fp, is_win, window_only=True)
+        rel_idx = np.arange(-FP_PRE, len(y_win) - FP_PRE)
+        ax2.plot(rel_idx, y_win, color=color, linewidth=1.7, marker="o",
+                 markersize=3.0, alpha=0.92, label=f"{eng_lbl}")
+
+    ax1.axvspan(738, 798, color="#90CAF9", alpha=0.20, label="First-Path Window")
+    ax1.set_title("(a) Full 1016-Tap DW1000 CIR Accumulator Profile", fontsize=11, weight="bold")
+    ax1.set_xlabel("Absolute Accumulator Tap Index", fontsize=10)
+    ax1.set_ylabel("CIR Magnitude", fontsize=10)
+    ax1.set_xlim(x_lo, x_hi)
+    ax1.set_ylim(y_lo, y_hi)
+    ax1.legend(fontsize=8.8, loc="upper right", framealpha=0.92)
+    ax1.grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
+
+    ax2.axvline(0, color="black", linestyle="--", linewidth=1.3, alpha=0.8, label="Detected FP Index (0)")
+    ax2.set_title("(b) Extracted 50-Tap Window [FP-2, FP+47]", fontsize=11, weight="bold")
+    ax2.set_xlabel("Relative Tap Offset from First Path (FP_IDX)", fontsize=10)
+    ax2.set_ylabel("CIR Magnitude", fontsize=10)
+    ax2.set_xlim(-FP_PRE - 0.5, N_CIR_WIN - FP_PRE - 0.5)
+    ax2.set_ylim(y_lo, y_hi)
+    ax2.legend(fontsize=8.8, loc="upper right", framealpha=0.92)
+    ax2.grid(True, linestyle="--", linewidth=0.4, alpha=0.5)
+
+    fig_p.tight_layout()
+    paper_out = paper_dir / "cir_overlay.png"
+    fig_p.savefig(paper_out, dpi=220, bbox_inches="tight")
+    plt.close(fig_p)
+    print(f"Saved English IEEE CIR figure (3 classes): {paper_out}")
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 3. Zoom vào cửa sổ 50 mẫu quanh FP

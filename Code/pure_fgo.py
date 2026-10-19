@@ -153,7 +153,7 @@ def run_pure_fgo_tracking(
     init_pos,
     model=None,
     scaler=None,
-    window_size=3,
+    window_size=10,
     n_gn_iter=4,
     R_base=120.0**2,
     use_gdop=True,

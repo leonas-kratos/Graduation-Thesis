@@ -1,0 +1,4 @@
+Trajectory,Cycles,Mean_Latency_ms,P2P_RMSE_Offline,P2P_RMSE_Realtime,P2P_MAE_Offline,P2P_MAE_Realtime,Contour_RMSE_Offline,Contour_RMSE_Realtime,Contour_MAE_Offline,Contour_MAE_Realtime,Max_Diff_Realtime_vs_Offline_cm,Mean_Diff_Realtime_vs_Offline_cm
+Board_Rectangle,2262,1.43,9.84,9.46,8.49,8.29,6.92,6.86,5.55,5.57,2.58,1.13
+Rectangle,2782,1.44,14.61,13.83,12.77,12.25,8.93,8.67,6.1,6.05,6.93,1.59
+Square,1511,1.44,14.14,13.38,12.13,11.51,8.21,7.66,6.91,6.47,3.26,1.25

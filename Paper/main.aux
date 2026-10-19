@@ -1,0 +1,123 @@
+\relax 
+\citation{molisch2006comprehensive,marano2010nlos}
+\citation{dw1000manual}
+\citation{aps006,bregar2018improving}
+\citation{marano2010nlos,aps006}
+\citation{wang2025parallel,zhu2025gaf}
+\citation{dellaert2017factor,li2024mmwfe,zhao2024tightly}
+\@writefile{toc}{\contentsline {section}{\numberline {I}Introduction}{1}{}\protected@file@percent }
+\newlabel{sec:intro}{{I}{1}{}{section.1}{}}
+\citation{marano2010nlos}
+\citation{bregar2018improving}
+\citation{wu2024sa}
+\citation{wang2025parallel}
+\citation{zhu2025gaf}
+\citation{wang2026lightmamba}
+\citation{jiang2026truncation}
+\citation{jacob2018quantization,cmsisnn2018}
+\citation{wang2025parallel,zhu2025gaf}
+\citation{revach2022kalmannet}
+\citation{dellaert2017factor,li2024mmwfe,zhao2024tightly}
+\citation{molisch2006comprehensive}
+\citation{dw1000manual}
+\citation{jiang2026truncation}
+\@writefile{toc}{\contentsline {section}{\numberline {II}Related Work}{2}{}\protected@file@percent }
+\newlabel{sec:related}{{II}{2}{}{section.2}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-A}}Deep Learning-Based UWB NLOS Identification and Mitigation}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {II-B}}Adaptive Filtering and Factor Graph Optimization for UWB Fusion}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {III}System Model and Physical-Layer Feature Extraction}{2}{}\protected@file@percent }
+\newlabel{sec:system_model}{{III}{2}{}{section.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-A}}UWB Multipath Channel and 2D Range Projection Model}{2}{}\protected@file@percent }
+\newlabel{eq:sv_channel}{{1}{2}{}{equation.1}{}}
+\newlabel{eq:cir_mag}{{2}{2}{}{equation.2}{}}
+\newlabel{eq:range_model}{{3}{2}{}{equation.3}{}}
+\citation{dw1000manual,aps006}
+\citation{cmsisnn2018}
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Physical-layer CIR waveforms captured by the DW1000 transceiver on Channel 5 ($6489.6$~MHz) across the three investigated propagation conditions (LOS, Board NLOS, and Table NLOS): (a) full $1016$-tap accumulator profile showing energy concentration around the First Path, and (b) extracted $50$-tap First-Path window $[\text  {FP}-2, \text  {FP}+47]$ used for neural feature extraction.}}{3}{}\protected@file@percent }
+\newlabel{fig:cir_overlay}{{1}{3}{}{figure.1}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-B}}57-Dimensional CIR and PHY Diagnostic Feature Vector}{3}{}\protected@file@percent }
+\newlabel{eq:feat_57d}{{4}{3}{}{equation.4}{}}
+\newlabel{eq:feat_cir}{{5}{3}{}{equation.5}{}}
+\newlabel{eq:feat_phy}{{6}{3}{}{equation.6}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {III-C}}Differential-Drive Robot Kinematics}{3}{}\protected@file@percent }
+\newlabel{eq:motion_model}{{7}{3}{}{equation.7}{}}
+\newlabel{eq:process_cov}{{8}{3}{}{equation.8}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {IV}Proposed Edge-AI and Sliding-Window Factor Graph Localization Framework}{3}{}\protected@file@percent }
+\newlabel{sec:methodology}{{IV}{3}{}{section.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-A}}Lightweight Depthwise Separable 1D-CNN and INT8 Quantization}{3}{}\protected@file@percent }
+\citation{jacob2018quantization}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Overall architecture of the proposed edge-AI-assisted sliding-window factor graph localization system.}}{4}{}\protected@file@percent }
+\newlabel{fig:system_arch}{{2}{4}{}{figure.2}{}}
+\newlabel{eq:huber_loss}{{9}{4}{}{equation.9}{}}
+\newlabel{eq:bias_rect}{{10}{4}{}{equation.10}{}}
+\newlabel{eq:int8_quant}{{11}{4}{}{equation.11}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-B}}Three-Stage Adaptive Measurement Covariance Scaling}{4}{}\protected@file@percent }
+\newlabel{eq:adaptive_R}{{12}{4}{}{equation.12}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-B}1}Neural LOS Confidence Scaling ($\alpha _{\text  {LOS},i,k}$)}{4}{}\protected@file@percent }
+\newlabel{eq:alpha_los}{{13}{4}{}{equation.13}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-B}2}Geometric Dilution of Precision Penalty ($\alpha _{\text  {GDOP},k}$)}{4}{}\protected@file@percent }
+\newlabel{eq:alpha_gdop}{{14}{4}{}{equation.14}{}}
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {\mbox  {IV-B}3}$\chi ^2$ Normalized Innovation Squared Gating ($\alpha _{\text  {NIS},i,k}$)}{4}{}\protected@file@percent }
+\newlabel{eq:nis_stat}{{15}{4}{}{equation.15}{}}
+\newlabel{eq:alpha_nis}{{16}{4}{}{equation.16}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {IV-C}}EKF-Prior-Anchored Sliding-Window Factor Graph Optimization}{4}{}\protected@file@percent }
+\newlabel{eq:ekf_gain}{{17}{4}{}{equation.17}{}}
+\newlabel{eq:ekf_prior}{{18}{4}{}{equation.18}{}}
+\newlabel{eq:fgo_objective}{{19}{4}{}{equation.19}{}}
+\newlabel{eq:gauss_newton}{{20}{4}{}{equation.20}{}}
+\@writefile{loa}{\contentsline {algorithm}{\numberline {1}{\ignorespaces Edge-AI-Assisted Sliding-Window Factor Graph Localization}}{5}{}\protected@file@percent }
+\newlabel{alg:fgo_ekf}{{1}{5}{}{algorithm.1}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {I}{\ignorespaces Hardware and UWB Radio Configuration Parameters}}{5}{}\protected@file@percent }
+\newlabel{tab:radio_config}{{I}{5}{}{table.1}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {V}Experimental Setup and Performance Evaluation}{5}{}\protected@file@percent }
+\newlabel{sec:experiments}{{V}{5}{}{section.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-A}}Hardware Setup and Experimental Scenarios}{5}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Experimental testbed layout in Room 315-G2 ($10.24 \times 5.91$~m) showing anchor placements, obstacle zones, and closed-loop robot trajectories.}}{5}{}\protected@file@percent }
+\newlabel{fig:testbed_layout}{{3}{5}{}{figure.3}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {II}{\ignorespaces Static Physical-Layer Ranging Error Statistics at Ground-Truth Distance $d_{\text  {GT}} = 3300$~mm ($1{,}000$ Samples per State)}}{5}{}\protected@file@percent }
+\newlabel{tab:static_ranging}{{II}{5}{}{table.2}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {III}{\ignorespaces 3-Class Channel Classification (LOS, Board, Table) and INT8 Quantization Performance of the Tiny 1D-CNN ($80{,}000$ Samples)}}{5}{}\protected@file@percent }
+\newlabel{tab:edge_ai_cls}{{III}{5}{}{table.3}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-B}}Physical-Layer Ranging Bias and 3-Class Edge-AI Results}{5}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {IV}{\ignorespaces Quantitative Localization Performance and Ablation Study Across Three Closed-Loop Mobile Robot Trajectories (Units: mm)}}{6}{}\protected@file@percent }
+\newlabel{tab:ablation_tracking}{{IV}{6}{}{table.4}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Confusion matrices of the 3-class Tiny 1D-CNN on the test set before and after INT8 quantization.}}{6}{}\protected@file@percent }
+\newlabel{fig:confusion_matrix}{{4}{6}{}{figure.4}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-C}}Dynamic Trajectory Localization and Ablation Study}{6}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Probability density histograms of raw UWB ranging errors (red), Tiny 1D-CNN predicted biases $\hat  {b}_{i,k}$ (blue), and rectified ranging errors $e_{\text  {corr}} = z_{i,k} - \hat  {b}_{i,k} - d_{\text  {GT}}$ (orange) across $26{,}220$ dynamic ranging measurements: (a) LOS condition, (b) Board NLOS condition ($A_3, A_4$), (c) Table NLOS condition, (d) Multipath/Corner condition, (e) Board Rectangle combined scenario, and (f) Overall distribution across all dynamic scenarios.}}{7}{}\protected@file@percent }
+\newlabel{fig:hist_occlusions}{{5}{7}{}{figure.5}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Top-down 2D localization trajectory comparisons across the three closed-loop indoor scenarios in Room 315-G2: (a) Board Obstacle Rectangle ($6.03 \times 3.44$~m, severe dual-anchor NLOS on $A_3, A_4$), (b) Large Rectangle ($8.29 \times 3.61$~m, Table NLOS), and (c) Square Path ($2.40 \times 3.62$~m, wall multipath and rapid cornering).}}{7}{}\protected@file@percent }
+\newlabel{fig:trajectories_2d}{{6}{7}{}{figure.6}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {V}{\ignorespaces Sensitivity of the Proposed Estimator to Gauss--Newton Iteration Limit $N_{\text  {iter}}$ and Embedded Runtime Breakdown}}{7}{}\protected@file@percent }
+\newlabel{tab:gn_convergence}{{V}{7}{}{table.5}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {\mbox  {V-D}}Gauss--Newton Convergence and Embedded Runtime Analysis}{7}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {VI}Conclusion}{7}{}\protected@file@percent }
+\newlabel{sec:conclusion}{{VI}{7}{}{section.6}{}}
+\bibstyle{IEEEtran}
+\bibdata{references}
+\bibcite{molisch2006comprehensive}{1}
+\bibcite{marano2010nlos}{2}
+\bibcite{dw1000manual}{3}
+\bibcite{aps006}{4}
+\bibcite{bregar2018improving}{5}
+\bibcite{wang2025parallel}{6}
+\bibcite{zhu2025gaf}{7}
+\@writefile{lof}{\contentsline {figure}{\numberline {7}{\ignorespaces Horizontal 2D positioning error scatter distributions $(e_{x,k}, e_{y,k})$ and corresponding $\text  {CEP}_{50}$ (solid black circle) and $\text  {CEP}_{95}$ (dashed black circle) error bounds across Board Rectangle (top row), Large Rectangle (middle row), and Square Path (bottom row) for SF-EKF, CNN-EKF, Pure-FGO, and the proposed method.}}{8}{}\protected@file@percent }
+\newlabel{fig:p2p_scatter}{{7}{8}{}{figure.7}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {8}{\ignorespaces Empirical Cumulative Distribution Functions (CDFs) of (a)--(c) Point-to-Point (P2P) Euclidean errors and (d)--(f) Cross-Track Contour errors across the three dynamic evaluation trajectories.}}{8}{}\protected@file@percent }
+\newlabel{fig:cdf_errors}{{8}{8}{}{figure.8}{}}
+\@writefile{toc}{\contentsline {section}{References}{8}{}\protected@file@percent }
+\bibcite{dellaert2017factor}{8}
+\bibcite{li2024mmwfe}{9}
+\bibcite{zhao2024tightly}{10}
+\bibcite{wu2024sa}{11}
+\bibcite{wang2026lightmamba}{12}
+\bibcite{jiang2026truncation}{13}
+\bibcite{jacob2018quantization}{14}
+\bibcite{cmsisnn2018}{15}
+\bibcite{revach2022kalmannet}{16}
+\@writefile{lof}{\contentsline {figure}{\numberline {9}{\ignorespaces Temporal evolution of localization errors over time across the three trajectories: $X$-axis error $e_x(t)$ (left column), $Y$-axis error $e_y(t)$ (middle column), and P2P Euclidean error $\|e(t)\|_2$ (right column) for (a)--(c) Board Rectangle, (d)--(f) Large Rectangle, and (g)--(i) Square Path.}}{9}{}\protected@file@percent }
+\newlabel{fig:error_time}{{9}{9}{}{figure.9}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {10}{\ignorespaces Statistical box-and-whisker comparisons (median line, interquartile box, mean diamond marker, and outlier whiskers) of (a)--(c) P2P Euclidean errors and (d)--(f) Cross-Track Contour errors across all evaluated trajectories.}}{9}{}\protected@file@percent }
+\newlabel{fig:boxplot_errors}{{10}{9}{}{figure.10}{}}
+\gdef \@abspage@last{9}

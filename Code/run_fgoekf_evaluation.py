@@ -572,12 +572,12 @@ def main():
         pos_pure_fgo = run_pure_fgo_tracking(
                         cycles, anchor_keys, anchors, init_pos,
                         model=fgo_cnn_model, scaler=scaler,
-                        window_size=5, n_gn_iter=5, use_gdop=True,
+                        window_size=10, n_gn_iter=4, use_gdop=True,
                      )[loop_idx]
         pos_fgo    = run_fgoekf_tracking(
                         cycles, anchor_keys, anchors, init_pos,
                         model=fgo_cnn_model, scaler=scaler,
-                        window_size=2, n_gn_iter=4, use_gdop=True,
+                        window_size=10, n_gn_iter=4, use_gdop=True,
                      )[loop_idx]
 
         methods = {
