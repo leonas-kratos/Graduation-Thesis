@@ -7,7 +7,7 @@ Quy trình được tổ chức thành hai giai đoạn tách biệt về thời
 
 \textbf{Giai đoạn ngoại tuyến (máy tính):} Thu thập CIR/PHY và dữ liệu chuyển động; trích xuất vector $57$ chiều; chuẩn hóa; huấn luyện Tiny 1D-CNN (phân loại và/hoặc đa nhiệm); lượng hóa INT8; đánh giá phân loại và chạy mô phỏng/đánh giá quỹ động FGO-EKF trên dữ liệu ghi sẵn.
 
-\textbf{Giai đoạn tại biên (thiết bị nhúng -- hướng triển khai):} Nạp mô hình INT8 lên Flash MCU hoặc máy tính biên gắn robot; suy luận theo từng chu kỳ đo; đưa $\hat{b}_i$, $p_{\text{LOS},i}$ vào FGO-EKF thời gian thực cùng Odometry/IMU.
+\textbf{Giai đoạn tại biên (thời gian thực):} Toàn bộ chuỗi suy luận Tiny 1D-CNN và FGO-EKF chạy trực tiếp trên máy tính biên Raspberry Pi~4 gắn robot với tần số khoảng $20{,}24$ Hz; mô hình INT8 được nạp riêng lên vi điều khiển STM32F401RET6 để đo thử nghiệm khả năng triển khai (kích thước bộ nhớ, thời gian suy luận) như một bài kiểm chứng tính khả thi.
 
 Các bước chính được tóm tắt trong Bảng~\ref{tab:pipeline_steps}.
 
@@ -46,7 +46,7 @@ Chương này đã trình bày phương pháp đề xuất với các điểm ch
 
     \item Kiến trúc Tiny 1D-CNN dùng xương sống Conv1D siêu nhẹ (dưới khoảng $10.000$ tham số), có thể mở rộng thành đa nhiệm với nhánh phân loại trạng thái kênh và nhánh hồi quy Range Bias; mô hình được lượng hóa INT8 để hướng tới triển khai nhúng.
 
-    \item Thuật toán FGO-EKF kết hợp ba tầng: bù khoảng cách bằng Tiny 1D-CNN, đồng thuận kiểm định $\chi^2$ ưu tiên Anchor LOS, và EKF tích hợp Odometry/IMU với phương sai đo thích nghi.
+    \item Thuật toán FGO-EKF kết hợp ba khối: bù khoảng cách bằng Tiny 1D-CNN, EKF với phương sai đo thích nghi ba tầng (độ tin cậy LOS, GDOP, kiểm định $\chi^2$), và tối ưu đồ thị nhân tố cửa sổ trượt ($N=4$) được neo bằng tiên nghiệm EKF.
 
     \item Quy trình phát triển tách rõ phần đã đánh giá ngoại tuyến và phần triển khai thời gian thực còn lại, bảo đảm các kết luận ở Chương~III gắn với số liệu đã kiểm chứng.
 \end{itemize}

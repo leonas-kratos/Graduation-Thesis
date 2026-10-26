@@ -52,7 +52,8 @@ def fig_position_xy_time(data):
             ax_x.plot(t, est_x, color=col, lw=lw, alpha=alpha, label=lab)
         
         ax_x.set_ylabel(f"{disp_title}\nPosition $x(t)$ (m)", fontsize=10.5, weight="bold")
-        ax_x.set_title(f"{sub_tags[r][0]} $X$-Coordinate Tracking: {disp_title}", fontsize=11, weight="bold")
+        ax_x.text(0.02, 0.88, sub_tags[r][0], transform=ax_x.transAxes, fontsize=11, weight="bold",
+                  bbox=dict(boxstyle="square,pad=0.2", facecolor="white", edgecolor="#cccccc", alpha=0.9), zorder=10)
         ax_x.grid(True, ls="--", alpha=0.4)
         if r == 2:
             ax_x.set_xlabel("Time (s)", fontsize=11)
@@ -69,7 +70,8 @@ def fig_position_xy_time(data):
             ax_y.plot(t, est_y, color=col, lw=lw, alpha=alpha, label=lab)
             
         ax_y.set_ylabel("Position $y(t)$ (m)", fontsize=10.5, weight="bold")
-        ax_y.set_title(f"{sub_tags[r][1]} $Y$-Coordinate Tracking: {disp_title}", fontsize=11, weight="bold")
+        ax_y.text(0.02, 0.88, sub_tags[r][1], transform=ax_y.transAxes, fontsize=11, weight="bold",
+                  bbox=dict(boxstyle="square,pad=0.2", facecolor="white", edgecolor="#cccccc", alpha=0.9), zorder=10)
         ax_y.grid(True, ls="--", alpha=0.4)
         if r == 2:
             ax_y.set_xlabel("Time (s)", fontsize=11)
@@ -106,7 +108,8 @@ def fig_error_comparisons_time(data):
             alpha = 0.92 if is_our else 0.65
             ax_ex.plot(t, rec[lab]["ex"], color=col, lw=lw, alpha=alpha, label=lab)
         ax_ex.set_ylabel(f"{disp_title}\n$e_x(t)$ Error (cm)", fontsize=10, weight="bold")
-        ax_ex.set_title(f"{sub_tags[r][0]} $X$-Axis Error: {disp_title}", fontsize=10.5, weight="bold")
+        ax_ex.text(0.02, 0.88, sub_tags[r][0], transform=ax_ex.transAxes, fontsize=11, weight="bold",
+                   bbox=dict(boxstyle="square,pad=0.2", facecolor="white", edgecolor="#cccccc", alpha=0.9), zorder=10)
         ax_ex.grid(True, ls="--", alpha=0.4)
         ax_ex.set_ylim(-65, 65)
         if r == 2:
@@ -122,7 +125,8 @@ def fig_error_comparisons_time(data):
             alpha = 0.92 if is_our else 0.65
             ax_ey.plot(t, rec[lab]["ey"], color=col, lw=lw, alpha=alpha, label=lab)
         ax_ey.set_ylabel("$e_y(t)$ Error (cm)", fontsize=10, weight="bold")
-        ax_ey.set_title(f"{sub_tags[r][1]} $Y$-Axis Error: {disp_title}", fontsize=10.5, weight="bold")
+        ax_ey.text(0.02, 0.88, sub_tags[r][1], transform=ax_ey.transAxes, fontsize=11, weight="bold",
+                   bbox=dict(boxstyle="square,pad=0.2", facecolor="white", edgecolor="#cccccc", alpha=0.9), zorder=10)
         ax_ey.grid(True, ls="--", alpha=0.4)
         ax_ey.set_ylim(-65, 65)
         if r == 2:
@@ -137,7 +141,8 @@ def fig_error_comparisons_time(data):
             alpha = 0.92 if is_our else 0.65
             ax_p2p.plot(t, rec[lab]["p2p"], color=col, lw=lw, alpha=alpha, label=lab)
         ax_p2p.set_ylabel("Euclidean Error $\|e(t)\|_2$ (cm)", fontsize=10, weight="bold")
-        ax_p2p.set_title(f"{sub_tags[r][2]} P2P Error Over Time: {disp_title}", fontsize=10.5, weight="bold")
+        ax_p2p.text(0.02, 0.88, sub_tags[r][2], transform=ax_p2p.transAxes, fontsize=11, weight="bold",
+                    bbox=dict(boxstyle="square,pad=0.2", facecolor="white", edgecolor="#cccccc", alpha=0.9), zorder=10)
         ax_p2p.grid(True, ls="--", alpha=0.4)
         ax_p2p.set_ylim(0, 80)
         if r == 2:

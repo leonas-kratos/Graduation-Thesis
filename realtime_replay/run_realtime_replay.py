@@ -37,8 +37,8 @@ def main():
                         help="Tần số phát lại thời gian thực (Hz, mặc định: 20.0 Hz, 0 = chạy hết tốc lực benchmark)")
     parser.add_argument("--speed", type=float, default=1.0,
                         help="Hệ số tua nhanh thời gian (1.0 = thời gian thực, 2.0 = tua 2x)")
-    parser.add_argument("--window", type=int, default=10,
-                        help="Kích thước cửa sổ trượt FGO (mặc định: W=10)")
+    parser.add_argument("--window", type=int, default=4,
+                        help="Kích thước cửa sổ trượt FGO (mặc định: W=4 — chuẩn KLTN)")
     parser.add_argument("--max-cycles", type=int, default=None,
                         help="Giới hạn số chu kỳ chạy thử (mặc định: chạy hết file)")
     parser.add_argument("-o", "--output", type=str, default=None,

@@ -4,11 +4,13 @@
 Chương này đã trình bày hệ thống thực nghiệm, quy trình huấn luyện--lượng hóa Tiny 1D-CNN và kết quả đánh giá trên bài toán phân loại trạng thái kênh cũng như bám quỹ đạo động. Các kết quả chính:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item Đo cự ly tĩnh xác nhận Board gây bias ${\sim}562\text{ mm}$ và Table gây bias ${\sim}187\text{ mm}$ so với LOS ($\text{MAE} = 21{,}30\text{ mm}$), khẳng định sự cần thiết của bước nhận diện và bù trước khi đưa vào EKF.
+    \item Đo cự ly tĩnh xác nhận Board gây bias ${\sim}562\text{ mm}$ và Table gây bias ${\sim}187\text{ mm}$ so với LOS ($\text{MAE} = 21{,}30\text{ mm}$), khẳng định sự cần thiết của bước nhận diện và bù trước khi đưa vào bộ lọc.
 
-    \item Tiny 1D-CNN ba lớp (LOS / Board / Table) trên toàn bộ $80.000$ mẫu ($14$ phiên) đạt Acc FP32 $= 92{,}79\%$; sau PTQ INT8 kích thước giảm còn $17{,}92\text{ KB}$ với chênh lệch độ chính xác $< 0{,}1\%$.
+    \item Tiny 1D-CNN ba lớp (LOS / Board / Table) đạt Acc FP32 $= 92{,}79\%$; sau PTQ INT8 kích thước giảm còn $17{,}92\text{ KB}$ với chênh lệch độ chính xác $< 0{,}1\%$.
 
-    \item FGO-EKF giảm Contour RMSE từ $61{,}7\%$ đến $66{,}1\%$ trên cả ba kịch bản quỹ đạo so với Baseline EKF; việc kết hợp đồ thị nhân tố và tầng đồng thuận ưu tiên LOS tiếp tục giảm mạnh sai số cực đoan so với CNN-SF-EKF.
+    \item FGO-EKF ($N=4$) giảm P2P MAE từ $54{,}2\%$ đến $59{,}3\%$ so với SF-EKF trên cả ba quỹ đạo; việc neo cửa sổ đồ thị nhân tố bằng tiên nghiệm EKF cho cải thiện thêm $10{,}2\%$--$31{,}8\%$ so với Pure-FGO.
 
-    \item Trên kịch bản vật cản Board (với Ground Truth 5 điểm khép vòng di chuyển quanh hai vật cản), FGO-EKF đạt độ chính xác dẫn đầu toàn diện với $\text{P2P MAE} = 87{,}99\text{ mm}$ và $\text{Contour MAE} = 60{,}46\text{ mm}$, vượt trội so với KalmanNet ($74{,}18\text{ mm}$) và CNN-SF-EKF ($98{,}62\text{ mm}$), khẳng định tính tổng quát và khả năng thích ứng cao của phương pháp đề xuất.
+    \item Trên kịch bản vật cản Board (Anchor 3 và 4 bị che đồng thời khoảng $45$ s), FGO-EKF đạt $\text{P2P MAE} = 86{,}88\text{ mm}$ và $\text{Contour MAE} = 62{,}13\text{ mm}$, so với $213{,}66\text{ mm}$ của SF-EKF và $131{,}33\text{ mm}$ của CNN-EKF.
+
+    \item Khảo sát cửa sổ $N=1\ldots4$ cho thấy bước nhảy lớn nhất ở $N=1\rightarrow 2$ ($16$--$29\%$); toàn bộ chuỗi suy luận trên Raspberry Pi~4 chỉ tốn khoảng $1{,}74\text{ ms}$ mỗi chu kỳ đo $49{,}4\text{ ms}$.
 \end{itemize}

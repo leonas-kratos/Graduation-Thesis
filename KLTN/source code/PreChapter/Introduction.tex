@@ -23,9 +23,9 @@ Mục tiêu tổng thể của đề tài là cải thiện độ chính xác đ
 
     \item Lượng hóa mô hình sang định dạng số nguyên 8-bit (INT8) phù hợp ràng buộc bộ nhớ và tính toán của vi điều khiển trên nút UWB.
 
-    \item Đề xuất và hiện thực hóa thuật toán định vị bám quỹ đạo \textbf{FGO-EKF} (\textit{Factor Graph Optimization Extended Kalman Filter}) tích hợp Odometry, IMU và tối ưu hóa đồ thị nhân tố kết hợp EKF nhằm giảm thiểu sai số trong điều kiện NLOS.
+    \item Đề xuất và hiện thực hóa thuật toán định vị bám quỹ đạo \textbf{FGO-EKF} (\textit{Factor Graph Optimization Extended Kalman Filter}) tích hợp Odometry, IMU, EKF với phương sai đo thích nghi và tối ưu hóa đồ thị nhân tố cửa sổ trượt neo bằng tiên nghiệm EKF nhằm giảm thiểu sai số trong điều kiện NLOS.
 
-    \item Đánh giá thực nghiệm trên nền tảng robot xe tự hành với hai quỹ đạo chuyển động (vuông và chữ nhật), đối chuẩn với Baseline EKF, EKF kết hợp cảm biến và KalmanNet.
+    \item Đánh giá thực nghiệm trên nền tảng robot xe tự hành với ba quỹ đạo chuyển động (vuông, chữ nhật và chữ nhật có vật cản che đồng thời hai Anchor), đối chuẩn với SF-EKF, CNN-EKF và Pure-FGO, kèm khảo sát ảnh hưởng của kích thước cửa sổ trượt.
 \end{itemize}
 
 \subsection*{Phương pháp nghiên cứu}
@@ -43,7 +43,7 @@ Khóa luận kết hợp nghiên cứu lý thuyết và thực nghiệm:
 \begin{itemize}[leftmargin=1.5cm]
     \item \textit{Đối tượng nghiên cứu:} Chuỗi đáp ứng xung kênh truyền và tham số kênh vật lý từ chip DecaWave DW1000; tín hiệu chuyển động từ Odometry bánh xe và IMU; kỹ thuật thiết kế mô hình học sâu cho thiết bị nhúng và thuật toán lọc định vị thích nghi.
 
-    \item \textit{Phạm vi nghiên cứu:} Bài toán phân loại năm trạng thái kênh (LOS, Board, Glass, Wall, Table) với $140.000$ mẫu dữ liệu thực nghiệm; bài toán định vị bám quỹ đạo 2D cho robot xe tự hành trong không gian phòng thí nghiệm khoảng $10{,}2\text{ m} \times 5{,}9\text{ m}$ với hai quỹ đạo vuông và chữ nhật. Các chỉ số đánh giá gồm độ chính xác phân loại, kích thước mô hình, độ trễ suy luận, cùng sai số bám quỹ đạo 2D (P2P MAE, P2P RMSE, Contour MAE, Contour RMSE, Contour P90, Contour Max).
+    \item \textit{Phạm vi nghiên cứu:} Bài toán phân loại ba trạng thái kênh (LOS, Board, Table) kèm hồi quy sai lệch cự ly trên dữ liệu thực nghiệm; bài toán định vị bám quỹ đạo 2D cho robot xe tự hành trong không gian phòng thí nghiệm khoảng $10{,}2\text{ m} \times 5{,}9\text{ m}$ với ba quỹ đạo (vuông, chữ nhật, chữ nhật có vật cản). Các chỉ số đánh giá gồm độ chính xác phân loại, kích thước mô hình, độ trễ suy luận, cùng sai số bám quỹ đạo 2D (P2P MAE, P2P RMSE, P2P P90, Contour MAE, Contour RMSE).
 \end{itemize}
 
 \subsection*{Bố cục của khóa luận}

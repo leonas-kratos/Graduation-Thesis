@@ -39,4 +39,4 @@ giúp suy luận chủ yếu bằng số nguyên, thuận lợi khi triển khai
 
 \subsubsection{Tích hợp đầu ra Tiny 1D-CNN vào FGO-EKF}
 
-Với mỗi quan sát tới Anchor thứ $i$, mô hình sinh $\hat{b}_i$ và $p_{\text{LOS},i}$ (hoặc phân bố lớp tương đương). Khoảng cách sau bù $\tilde{d}_i = d_{\text{meas},i}-\hat{b}_i$ cùng độ tin cậy kênh được đưa vào tầng đồng thuận $\chi^2$ và EKF thích nghi như đã mô tả ở Chương~II. Các siêu tham số ngưỡng $\chi^2$, $\sigma_{\text{base}}^2$ và hệ số $\alpha$ được giữ cố định trên toàn bộ hai quỹ đạo đánh giá để bảo đảm tính công bằng khi so sánh phương pháp.
+Với mỗi quan sát tới Anchor thứ $i$, mô hình sinh $\hat{b}_i$ và $p_{\text{LOS},i}$ (hoặc phân bố lớp tương đương). Khoảng cách sau bù $\tilde{d}_i = d_{\text{meas},i}-\hat{b}_i$ cùng độ tin cậy kênh được đưa vào EKF với phương sai đo thích nghi và khối tối ưu đồ thị nhân tố cửa sổ trượt như đã mô tả ở Mục~2.3. Các siêu tham số ($R_{\text{base}}$, ngưỡng $\chi^2$, $\text{GDOP}_{\text{nominal}}$, kích thước cửa sổ $N=4$) được giữ cố định trên toàn bộ ba quỹ đạo đánh giá để bảo đảm tính công bằng khi so sánh phương pháp.

@@ -1,0 +1,37 @@
+
+================================================================================
+KẾT QUẢ: DEPTHWISE_CNN | COMBINED_5FILES_14SESSIONS_RANDOM_PHY7_DEPTHWISE_CNN_LAB0-1-4 | 80,000 MẪU ĐỘNG | CỬA SỔ CIR: FP-2..FP+47
+================================================================================
+Kiến trúc: DEPTHWISE_CNN (8,728 tham số, ~34.1 KB)
+Quy trình: Gộp 14 phiên đo động / 5 lớp (bỏ qua file đo tĩnh) → Shuffle toàn bộ rồi chia 60/20/20 (stratified)
+Tập nhãn học: 0=LOS, 1=Board, 4=Table  (3/5 lớp)
+Đầu vào (57 chiều): 50 mẫu CIR + 7 đặc trưng vật lý = 57 chiều (CIR_PWR, FP_AMP1, FP_AMP2, FP_AMP3, STDEV_NOISE, MAX_NOISE, range)
+Kích thước: Train 48,000 | Val 16,000 | Test 16,000
+  (Test lấy từ: 20% cuối mỗi phiên động)
+
+ĐỘ CHÍNH XÁC TỪNG NHÃN:
+--------------------------------------------------------------------------------
+  0: LOS      : Đúng:  5482/6000 ( 91.37%)  |  Prec:  90.60%  Rec:  91.37%  F1:  90.98%
+  1: Board    : Đúng:  3544/4000 ( 88.60%)  |  Prec:  88.33%  Rec:  88.60%  F1:  88.47%
+  2: Table    : Đúng:  5148/6000 ( 85.80%)  |  Prec:  86.71%  Rec:  85.80%  F1:  86.25%
+--------------------------------------------------------------------------------
+Overall: Đúng 14174/16000 (88.59%)
+Macro-F1: 88.57%
+Weighted-F1: 88.58%
+Latency (CPU): 15.763 ms / sample
+Train time: 130.0 s (57 epochs)
+Model file: depthwise_cnn_combined_5files_14sessions_random_phy7_depthwise_cnn_lab0-1-4.keras
+
+Ma trận nhầm lẫn:
+[[5482   56  462]
+ [ 129 3544  327]
+ [ 440  412 5148]]
+
+Chi tiết từng nhãn:
+          Label  Support     Correct  Accuracy (%)  Precision (%)  Recall (%)  F1 (%)
+         0: LOS     6000   5482/6000         91.37          90.60       91.37   90.98
+       1: Board     4000   3544/4000         88.60          88.33       88.60   88.47
+       2: Table     6000   5148/6000         85.80          86.71       85.80   86.25
+Overall (Total)    16000 14174/16000         88.59          88.57       88.59   88.58
+      Macro Avg    16000           -         88.59          88.55       88.59   88.57
+================================================================================

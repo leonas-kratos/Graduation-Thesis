@@ -5,6 +5,7 @@
 \contentsline {table}{\numberline {3.1}{\ignorespaces Cấu hình phần cứng và tham số vô tuyến của hệ thống thực nghiệm}}{24}{table.caption.12}%
 \contentsline {table}{\numberline {3.2}{\ignorespaces Phân bố số lượng mẫu trong các cấu hình tập dữ liệu đánh giá}}{27}{table.caption.13}%
 \contentsline {table}{\numberline {3.3}{\ignorespaces Cấu hình huấn luyện và lượng hóa mô hình học sâu nhúng}}{28}{table.caption.14}%
-\contentsline {table}{\numberline {3.4}{\ignorespaces Sai số đo cự ly tĩnh theo trạng thái kênh truyền (GT = 3.300 mm, $n = 1.000$)}}{29}{table.caption.16}%
-\contentsline {table}{\numberline {3.5}{\ignorespaces Hiệu năng phân loại và chỉ số nhúng của Tiny 1D-CNN (3 lớp)}}{30}{table.caption.18}%
-\contentsline {table}{\numberline {3.6}{\ignorespaces Sai số bám quỹ đạo động — P2P và Contour (mm)}}{31}{table.caption.20}%
+\contentsline {table}{\numberline {3.4}{\ignorespaces Sai số đo cự ly tĩnh theo trạng thái kênh truyền (GT = 3.300 mm)}}{29}{table.caption.16}%
+\contentsline {table}{\numberline {3.5}{\ignorespaces Hiệu năng phân loại và chỉ số nhúng của Tiny 1D-CNN (3 lớp)}}{31}{table.caption.19}%
+\contentsline {table}{\numberline {3.6}{\ignorespaces Sai số bám quỹ đạo động — P2P và Contour (mm)}}{32}{table.caption.21}%
+\contentsline {table}{\numberline {3.7}{\ignorespaces Ảnh hưởng của kích thước cửa sổ $N$ lên sai số P2P (mm)}}{35}{table.caption.26}%

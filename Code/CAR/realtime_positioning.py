@@ -57,6 +57,10 @@ except ImportError:
 import serial
 import serial.tools.list_ports
 
+# FGO-EKF dùng CHUNG code với offline (Code/fgo_ekf.py, bản sao trong Code/CAR/)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fgo_ekf import CycleAssembler, OnlineFGOEKF as OfflineEquivFGOEKF
+
 # ---------------------------------------------------------------------------
 # Cấu hình hằng số mặc định
 # ---------------------------------------------------------------------------
@@ -958,8 +962,10 @@ def main():
                         help="Tên file StandardScaler")
     parser.add_argument("--setup", type=str, default="setup.txt",
                         help="Đường dẫn file tọa độ Anchor (setup.txt)")
-    parser.add_argument("--height", type=float, default=0.0,
-                        help="Độ cao chênh lệch Anchor và Tag H (mm, mặc định: 0.0 mm)")
+    parser.add_argument("--height", type=float, default=1200.0,
+                        help="Độ cao chênh lệch Anchor và Tag H (mm, mặc định: 1200 mm — giống offline)")
+    parser.add_argument("--window", type=int, default=4,
+                        help="Kích thước cửa sổ trượt FGO N (mặc định: N=4 — chuẩn KLTN)")
     parser.add_argument("--gui", action="store_true",
                         help="Bật giao diện đồ họa 2D Matplotlib trực tiếp")
     parser.add_argument("--no-save", action="store_true",
@@ -1068,8 +1074,10 @@ def main():
         log_file.flush()
         print(f"[*] Đang ghi log ra file: {out_path.resolve()}\n")
 
-    # Khởi tạo FGO-EKF và GUI
-    fgo_ekf = OnlineFGOEKF(anchors)
+    # Khởi tạo FGO-EKF (bản từng-chu-kỳ, giống 100% offline run_fgoekf_tracking) và GUI
+    cycle_asm = CycleAssembler(anchor_keys, anchor_height=args.height)
+    fgo_ekf = OfflineEquivFGOEKF(anchor_keys, anchors, window_size=args.window, n_gn_iter=4,
+                                 use_gdop=True)
     gui = RealtimeGUI(anchors) if args.gui else None
 
     latest_raw_ranges = {}
@@ -1153,22 +1161,20 @@ def main():
                 cls_idx = 0
                 state_str = "FGO-EKF Reg"
 
-            # Hiệu chỉnh cự ly
-            range_corr_3d = max(10.0, range_raw - bias_hat)
-            if args.height > 0.0:
-                r2d_sq = range_corr_3d**2 - args.height**2
-                range_corr = float(np.sqrt(max(10.0, r2d_sq)))
-            else:
-                range_corr = range_corr_3d
+            # Hiệu chỉnh cự ly — GIỐNG OFFLINE: đổi 3D→2D trên range THÔ rồi mới trừ bias
+            r2d_raw = float(np.sqrt(max(10.0, range_raw**2 - args.height**2)))
+            range_corr = max(10.0, r2d_raw - bias_hat)
 
-            latest_raw_ranges[aid] = range_raw
+            latest_raw_ranges[aid] = r2d_raw
             latest_corr_ranges[aid] = range_corr
             packet_count += 1
 
-            # Tầng FGO-EKF Sensor Fusion
-            if aid in anchors:
-                fgo_ekf.predict(cur_v, cur_deg, now=recv_time)
-                pos_fgo_ekf, _ = fgo_ekf.update(aid, range_corr, probs)
+            # Gom chu kỳ đủ 4 anchor (như load_cycles_with_features), rồi chạy FGO-EKF offline
+            cycle_done = cycle_asm.add(
+                aid, range_raw, recv_time, cur_v, cur_deg,
+                bias_hat=bias_hat, p_los=(p_los if p_los is not None else 0.5))
+            if cycle_done is not None:
+                pos_fgo_ekf = fgo_ekf.step(cycle_done)
 
             # In dòng dữ liệu anchor
             t_str = datetime.fromtimestamp(recv_time).strftime("%H:%M:%S.%f")[:-4]

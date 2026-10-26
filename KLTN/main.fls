@@ -214,6 +214,8 @@ INPUT /usr/share/texmf-dist/tex/latex/caption/caption.sty
 INPUT /usr/share/texmf-dist/tex/latex/caption/caption.sty
 INPUT /usr/share/texmf-dist/tex/latex/caption/caption3.sty
 INPUT /usr/share/texmf-dist/tex/latex/caption/caption3.sty
+INPUT /usr/share/texmf-dist/tex/latex/caption/subcaption.sty
+INPUT /usr/share/texmf-dist/tex/latex/caption/subcaption.sty
 INPUT /usr/share/texmf-dist/tex/latex/hyperref/hyperref.sty
 INPUT /usr/share/texmf-dist/tex/latex/hyperref/hyperref.sty
 INPUT /usr/share/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
@@ -429,6 +431,12 @@ INPUT source code/Chapter/Chapter 3/3.3.tex
 INPUT ./source code/Chapter/Chapter 3/3.4.tex
 INPUT ./source code/Chapter/Chapter 3/3.4.tex
 INPUT source code/Chapter/Chapter 3/3.4.tex
+INPUT ./images/fig_paper2_hist_occlusions.png
+INPUT ./images/fig_paper2_hist_occlusions.png
+INPUT ./images/fig_paper2_hist_occlusions.png
+INPUT ./images/cir_overlay.png
+INPUT ./images/cir_overlay.png
+INPUT ./images/cir_overlay.png
 INPUT /usr/share/texmf-dist/fonts/tfm/public/cm/cmmi8.tfm
 INPUT /usr/share/texmf-dist/fonts/tfm/public/cm/cmsy8.tfm
 INPUT /usr/share/texmf-dist/fonts/tfm/public/cm/cmex10.tfm
@@ -444,6 +452,18 @@ INPUT /usr/share/texmf-dist/fonts/tfm/public/cm/cmbx8.tfm
 INPUT /usr/share/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmmib8.tfm
 INPUT /usr/share/texmf-dist/fonts/tfm/public/amsfonts/cmextra/cmbsy8.tfm
 INPUT /usr/share/texmf-dist/fonts/tfm/public/cm/cmr8.tfm
+INPUT ./images/fig_trajectories_2d.png
+INPUT ./images/fig_trajectories_2d.png
+INPUT ./images/fig_trajectories_2d.png
+INPUT ./images/fig_error_comparisons_time.png
+INPUT ./images/fig_error_comparisons_time.png
+INPUT ./images/fig_error_comparisons_time.png
+INPUT ./images/fig_position_xy_time.png
+INPUT ./images/fig_position_xy_time.png
+INPUT ./images/fig_position_xy_time.png
+INPUT ./images/fig_cdf_p2p_contour.png
+INPUT ./images/fig_cdf_p2p_contour.png
+INPUT ./images/fig_cdf_p2p_contour.png
 INPUT ./source code/Chapter/Chapter 3/3.5.tex
 INPUT ./source code/Chapter/Chapter 3/3.5.tex
 INPUT source code/Chapter/Chapter 3/3.5.tex

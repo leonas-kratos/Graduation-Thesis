@@ -3,4 +3,4 @@ Board Rectangle (Board 3&4 obstacle),SF-EKF,213.66,244.62,661.16,375.76,195.68
 Board Rectangle (Board 3&4 obstacle),CNN-EKF,131.33,151.09,323.31,243.55,116.27
 Board Rectangle (Board 3&4 obstacle),KalmanNet,143.66,160.1,303.64,262.45,130.5
 Board Rectangle (Board 3&4 obstacle),Pure-FGO (Không EKF),127.31,145.37,293.97,231.97,120.58
-Board Rectangle (Board 3&4 obstacle),FGO-EKF (Đề xuất),82.72,94.46,220.65,152.23,75.8
+Board Rectangle (Board 3&4 obstacle),FGO-EKF (Đề xuất),86.88,101.47,219.43,160.81,81.19

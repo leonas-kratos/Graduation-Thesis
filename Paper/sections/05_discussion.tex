@@ -1,0 +1,36 @@
+%==============================================================================
+\section{Discussion}
+\label{sec:discussion}
+%==============================================================================
+
+This section examines the architectural principles underlying the proposed localization system, analyzes the mathematical synergy between recursive filtering and sliding-window optimization, evaluates the IoT deployment trade-offs, and highlights key limitations for future exploration.
+
+\subsection{Physical Layer Bias Rectification versus Hard Rejection}
+Traditional UWB NLOS mitigation frameworks predominantly adopt a \emph{hard rejection} paradigm: once a link is identified as NLOS by a binary classifier or diagnostic threshold, the positioning engine completely discards the corresponding range measurement~\cite{marano2010nlos, bregar2018improving}. While effective in over-determined networks with abundant redundant anchors ($M \ge 6$), hard rejection catastrophically degrades positioning in realistic IoT deployments where cost constraints limit coverage to $M = 4$ anchors. As observed in our Board Obstacle experiment, discarding anchors $A_3$ and $A_4$ leaves only two active anchors ($A_1$ and $A_2$). In 2D space, two distance spheres intersect at two ambiguous points, destroying trilateration observability and forcing pure dead-reckoning drift.
+
+In contrast, our framework adopts a \emph{soft rectification and adaptive weighting} paradigm. By utilizing a multi-task network that simultaneously regresses the continuous distance bias $\hat{b}_i$ and classifies obstacle states, corrupted ranges are geometrically restored ($z_{i,k} \approx r_{i,k} - \hat{b}_{i,k}$). Even under heavy wooden board blockage (where the raw bias exceeds $+600$~mm), the neural front-end reduces the residual bias to less than $26$~mm. Consequently, the occluded anchors remain mathematically usable as informative ranging constraints within the factor graph, preserving 2D geometric observability across the entire trajectory.
+
+\subsection{Why EKF Prior Anchoring Prevents Sliding-Window FGO Drift}
+A core insight revealed by our experimental benchmarks (Table~\ref{tab:trajectory_errors}) is the complementary behavior of recursive Bayesian filtering and sliding-window graph optimization:
+\begin{itemize}
+    \item \emph{The Failure Mode of Standalone FGO:} Pure sliding-window FGO optimizes only the trajectory poses $\mathcal{X}_k = [\mathbf{x}_{k-W+1}, \dots, \mathbf{x}_k]$ within a finite window of length $W=4$ ($\approx 0.2$~s at $20.24$~Hz). When earlier states are marginalized out without retaining historical information, the sliding window effectively becomes a local floating coordinate frame. During the $45$-second obstacle traversal ($t \in [60, 105]$~s), the duration of dual-anchor blockage ($45$~s) drastically exceeds the temporal window ($0.2$~s). Without an anchor to the global frame, small odometry heading errors accumulate unconstrained across successive windows, leading to the $127.31$~mm MAE observed in Pure-FGO.
+    \item \emph{The Failure Mode of Conventional EKF:} Conversely, the Extended Kalman Filter maintains infinite historical memory through its recursive state vector and error covariance $\mathbf{P}_k$. However, the EKF linearizes non-linear measurement equations only once at the current step. When sudden multipath spikes occur, a single corrupted measurement can misguide the state update, corrupting the covariance matrix and leading to degraded tracking accuracy ($213.66$~mm MAE in SF-EKF).
+\end{itemize}
+
+The proposed architecture resolves both vulnerabilities simultaneously. The recursive EKF acts as an \emph{information-weighted anchor} $\mathbf{\Omega}_{\text{prior}} = (\mathbf{P}_{k-W+1}^{\text{EKF}})^{-1}$ attached to the root of the sliding window, preventing the factor graph from drifting. Concurrently, the sliding-window FGO re-linearizes the entire recent trajectory via Gauss--Newton iterations and applies a robust Cauchy loss, eliminating any linearization errors that might otherwise propagate into the EKF. This mutual stabilization yields the lowest tracking error ($86.88$~mm P2P MAE) achieved in this study.
+
+\subsection{Edge Deployment Feasibility and IoT Energy Benefits}
+From an Internet of Things systems perspective, executing the neural front-end directly on the microcontroller delivers substantial efficiency advantages:
+\begin{enumerate}
+    \item \emph{Bandwidth and Radio Energy Conservation:} A standard DW1000 CIR record comprises $1{,}016$ complex taps (accumulating $4{,}064$ bytes of data). Transmitting raw CIR buffers over low-power IEEE 802.15.4 or BLE channels for cloud processing consumes excessive radio energy, causes wireless channel congestion, and introduces variable packet-loss latency~\cite{jiang2026truncation}. In our design, the entire 50-tap CIR window is processed on-node, reducing the payload sent to the navigation computer to a 2-byte rectified range and a 1-byte status flag---achieving a $>99.9\%$ reduction in telemetry bandwidth.
+    \item \emph{Low Memory and Computation Overhead:} The quantized INT8 network occupies only $17.92$~KB of Flash and $4.2$~KB of RAM, easily fitting inside commodity ultra-low-power microcontrollers (such as the STM32F401RE with 512~KB Flash and 96~KB SRAM). Running at $84$~MHz, evaluating all four anchor links consumes only $1.66$~ms of CPU time, leaving over $96\%$ of processing cycles available for general sensor acquisition, communication stacks, and power-saving sleep modes.
+    \item \emph{Host Computational Economy:} On the robot companion computer (Raspberry Pi~4), the sliding-window factor graph converges in under $0.82$~ms per epoch, utilizing less than $2\%$ of a single CPU core. This leaves abundant compute capacity for simultaneous high-level tasks such as 2D/3D LiDAR SLAM, global path planning, and computer vision.
+\end{enumerate}
+
+\subsection{Limitations and Future Research Directions}
+Several limitations of the present study suggest avenues for future inquiry:
+\begin{itemize}
+    \item \emph{Environmental Generalization:} The multi-task network was calibrated on physical obstacles representative of indoor industrial laboratories (plywood boards, metallic-framed tables). While the 57-D feature representation captures general multipath characteristics, highly complex building materials (e.g., concrete reinforced with steel rebar or multi-pane glass) may exhibit distinct scattering profiles, warranting cross-environment transfer learning or domain adaptation techniques~\cite{fontaine2024transfer}.
+    \item \emph{Extension to 3D and 6-DoF Kinematics:} The current tracking implementation focuses on planar 2D mobile robot navigation ($x, y, \theta$). Extending the factor graph formulation to full 3D spatial positioning on $\text{SE}(3)$ manifolds with IMU pre-integration would facilitate deployment on unmanned aerial vehicles (UAVs) and handheld augmented reality devices.
+    \item \emph{Quantization-Aware Training (QAT):} Although post-training quantization preserved $92.74\%$ accuracy, applying Quantization-Aware Training (QAT) during the backpropagation phase could bridge the minor $0.38\%$ accuracy gap and enable sub-8-bit (INT4) weight representation for even more constrained microcontrollers.
+\end{itemize}

@@ -1,0 +1,29 @@
+%==============================================================================
+\section{Introduction}
+\label{sec:intro}
+%==============================================================================
+
+\IEEEPARstart{H}{igh-precision} indoor localization is a core enabler of autonomous mobile robots (AMRs) and industrial automation. Ultra-wideband (UWB) radio technology has become the preferred indoor positioning modality because its fine nanosecond temporal resolution supports sub-decimeter ranging under line-of-sight (LOS) conditions~\cite{molisch2006comprehensive}. In cluttered indoor environments, however, physical obstacles such as walls, machinery, and furniture attenuate or block the direct signal path. This non-line-of-sight (NLOS) propagation delays the first arriving pulse and introduces positive distance biases exceeding $0.5$--$1.5$~m~\cite{marano2010nlos}, severely degrading positioning accuracy.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/cir_overlay.png}
+\caption{Representative 50-tap CIR profiles across three real-world propagation regimes: unobstructed LOS, wooden board occlusion, and dense laboratory table occlusion.}
+\label{fig:cir_overlay}
+\end{figure}
+
+Mitigating NLOS errors in resource-constrained robotic systems poses challenges on two fronts:
+First, at the signal processing level, deep learning on the channel impulse response (CIR) has demonstrated strong feature extraction capability~\cite{bregar2018improving, wu2024sa, wang2026lightmamba}. However, existing architectures often process extended CIR sequences using bulky models that cannot run within the rigid Flash ($<100$~KB) and RAM ($<32$~KB) budgets of low-power microcontrollers (MCUs)~\cite{saha2022mcu_ml, schizas2022tinyml_survey}. Streaming raw CIR waveforms off-node consumes excessive radio energy and introduces transmission latency. Moreover, most models perform binary classification alone, requiring separate heuristics to estimate the actual ranging bias.
+
+Second, at the state estimation level, recursive Extended Kalman Filters (EKFs) are computationally lightweight but linearize kinematics in a single step~\cite{wang2025parallel}. When multiple anchors suffer sustained occlusion, unmodeled range outliers cause the filter covariance to collapse, leading to rapid divergence. Conversely, sliding-window Factor Graph Optimization (FGO) offers superior robustness by iteratively optimizing a history of poses and constraints via non-linear least squares~\cite{dellaert2017factor, li2024mmwfe, zhao2024tightly}. However, standalone sliding-window FGO discards historical measurements outside its finite horizon, leaving the trajectory vulnerable to unconstrained drift during prolonged multi-anchor occlusion.
+
+To address these challenges, this article proposes an edge-AI-assisted, sliding-window Factor Graph Optimization framework anchored by recursive EKF priors. At the physical layer, a multi-task Depthwise Separable 1D-CNN operates on a 57-dimensional input (a 50-tap first-path CIR window, shown in Fig.~\ref{fig:cir_overlay}, plus seven transceiver diagnostics). The network simultaneously identifies multi-class propagation regimes and regresses continuous range biases. Full-integer INT8 quantization enables on-device execution on an ARM Cortex-M4 MCU in $0.414$~ms per anchor with only $17.92$~KB Flash. At the estimation layer, neural range rectification and a three-stage adaptive measurement covariance scaling law feed a recursive EKF, whose instantaneous posterior serves as an informative root anchor in a $W=4$ sliding-window factor graph. This tightly coupled framework prevents EKF divergence while eliminating sliding-window drift.
+
+The main contributions of this article are as follows:
+\begin{enumerate}
+    \item An ultra-lightweight multi-task Depthwise Separable 1D-CNN front-end operating on raw CIR windows and physical transceiver diagnostics that simultaneously performs multi-class channel condition identification and continuous range bias rectification directly on an edge microcontroller, coupled with full-integer INT8 quantization to eliminate raw CIR telemetry transmission.
+    \item A state estimation framework that anchors sliding-window Factor Graph Optimization via recursive Extended Kalman Filter priors, unifying recursive Bayesian filtering stability with multi-epoch non-linear trajectory smoothing and resolving both single-step filter divergence and sliding-window drift under prolonged multi-anchor occlusions.
+    \item Comprehensive dynamic experimental validation on an autonomous differential-drive robot across diverse real-world trajectories and severe obstacle occlusions, accompanied by layer-by-layer MCU profiling and ablation analyses confirming real-time edge feasibility.
+\end{enumerate}
+
+The remainder of this article is organized as follows. Section~\ref{sec:related} reviews related work. Section~\ref{sec:proposed} details the proposed methodology. Section~\ref{sec:experiments} presents experimental results and MCU profiling. Section~\ref{sec:discussion} discusses architectural insights and limitations. Section~\ref{sec:conclusion} concludes the article.

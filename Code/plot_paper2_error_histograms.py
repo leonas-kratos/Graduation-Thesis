@@ -140,9 +140,11 @@ def plot_fig10_paper2(groups):
 
         ax.axvline(0, color="black", linestyle="--", linewidth=1.2, alpha=0.7)
 
-        ax.set_title(title, fontsize=12, weight="bold")
-        ax.set_xlabel("Ranging Error (cm)", fontsize=10.5)
-        ax.set_ylabel("Probability Density", fontsize=10.5)
+        sub_tag = f"({chr(97 + idx)})"
+        ax.text(0.03, 0.90, sub_tag, transform=ax.transAxes, fontsize=12, weight="bold",
+                bbox=dict(boxstyle="square,pad=0.2", facecolor="white", edgecolor="#cccccc", alpha=0.9), zorder=10)
+        ax.set_xlabel("Ranging Error (cm)", fontsize=10.5, weight="bold")
+        ax.set_ylabel("Probability Density", fontsize=10.5, weight="bold")
         ax.set_xlim(lo, hi)
         ax.grid(True, linestyle="--", alpha=0.35)
         ax.legend(fontsize=8.5, loc="upper right", framealpha=0.9)

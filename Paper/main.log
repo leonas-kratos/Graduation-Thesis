@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026/Arch Linux) (preloaded format=pdflatex 2026.6.27)  18 OCT 2026 20:31
+This is pdfTeX, Version 3.141592653-2.6-1.40.29 (TeX Live 2026/Arch Linux) (preloaded format=pdflatex 2026.6.27)  20 OCT 2026 13:39
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -326,41 +326,202 @@ Package: url 2013/09/16  ver 3.4  Verb mode for urls, etc.
 (/usr/share/texmf-dist/tex/latex/placeins/placeins.sty
 Package: placeins 2005/04/18  v 2.2
 )
+(/usr/share/texmf-dist/tex/latex/microtype/microtype.sty
+Package: microtype 2026/03/01 v3.2d Micro-typographical refinements (RS)
+
+(/usr/share/texmf-dist/tex/latex/etoolbox/etoolbox.sty
+Package: etoolbox 2025/10/02 v2.5m e-TeX tools for LaTeX (JAW)
+\etb@tempcnta=\count316
+)
+\MT@toks=\toks28
+\MT@tempbox=\box61
+\MT@count=\count317
+LaTeX Info: Redefining \noprotrusionifhmode on input line 1084.
+LaTeX Info: Redefining \leftprotrusion on input line 1085.
+\MT@prot@toks=\toks29
+LaTeX Info: Redefining \rightprotrusion on input line 1104.
+LaTeX Info: Redefining \textls on input line 1449.
+\MT@outer@kern=\dimen199
+LaTeX Info: Redefining \microtypecontext on input line 2053.
+LaTeX Info: Redefining \textmicrotypecontext on input line 2070.
+\MT@listname@count=\count318
+
+(/usr/share/texmf-dist/tex/latex/microtype/microtype-pdftex.def
+File: microtype-pdftex.def 2026/03/01 v3.2d Definitions specific to pdftex (RS)
+
+LaTeX Info: Redefining \lsstyle on input line 944.
+LaTeX Info: Redefining \lslig on input line 944.
+\MT@outer@space=\skip62
+)
+Package microtype Info: Loading configuration file microtype.cfg.
+
+(/usr/share/texmf-dist/tex/latex/microtype/microtype.cfg
+File: microtype.cfg 2026/03/01 v3.2d microtype main configuration file (RS)
+)
+LaTeX Info: Redefining \microtypesetup on input line 3065.
+)
+(/usr/share/texmf-dist/tex/latex/preprint/balance.sty
+Package: balance 1999/02/23 4.3 (PWD)
+\oldvsize=\dimen256
+)
+(/usr/share/texmf-dist/tex/latex/hyperref/hyperref.sty
+Package: hyperref 2026-01-29 v7.01p Hypertext links for LaTeX
+
+(/usr/share/texmf-dist/tex/generic/iftex/iftex.sty
+Package: iftex 2024/12/12 v1.0g TeX engine tests
+)
+(/usr/share/texmf-dist/tex/latex/kvsetkeys/kvsetkeys.sty
+Package: kvsetkeys 2022-10-05 v1.19 Key value parser (HO)
+)
+(/usr/share/texmf-dist/tex/generic/kvdefinekeys/kvdefinekeys.sty
+Package: kvdefinekeys 2019-12-19 v1.6 Define keys (HO)
+)
+(/usr/share/texmf-dist/tex/generic/pdfescape/pdfescape.sty
+Package: pdfescape 2019/12/09 v1.15 Implements pdfTeX's escape features (HO)
+
+(/usr/share/texmf-dist/tex/generic/ltxcmds/ltxcmds.sty
+Package: ltxcmds 2023-12-04 v1.26 LaTeX kernel commands for general use (HO)
+)
+(/usr/share/texmf-dist/tex/generic/pdftexcmds/pdftexcmds.sty
+Package: pdftexcmds 2020-06-27 v0.33 Utility functions of pdfTeX for LuaTeX (HO
+)
+
+(/usr/share/texmf-dist/tex/generic/infwarerr/infwarerr.sty
+Package: infwarerr 2019/12/03 v1.5 Providing info/warning/error messages (HO)
+)
+Package pdftexcmds Info: \pdf@primitive is available.
+Package pdftexcmds Info: \pdf@ifprimitive is available.
+Package pdftexcmds Info: \pdfdraftmode found.
+))
+(/usr/share/texmf-dist/tex/latex/hycolor/hycolor.sty
+Package: hycolor 2020-01-27 v1.10 Color options for hyperref/bookmark (HO)
+)
+(/usr/share/texmf-dist/tex/latex/hyperref/nameref.sty
+Package: nameref 2026-01-29 v2.58 Cross-referencing by name of section
+
+(/usr/share/texmf-dist/tex/latex/refcount/refcount.sty
+Package: refcount 2019/12/15 v3.6 Data extraction from label references (HO)
+)
+(/usr/share/texmf-dist/tex/generic/gettitlestring/gettitlestring.sty
+Package: gettitlestring 2019/12/15 v1.6 Cleanup title references (HO)
+
+(/usr/share/texmf-dist/tex/latex/kvoptions/kvoptions.sty
+Package: kvoptions 2022-06-15 v3.15 Key value format for package options (HO)
+))
+\c@section@level=\count319
+)
+(/usr/share/texmf-dist/tex/generic/stringenc/stringenc.sty
+Package: stringenc 2019/11/29 v1.12 Convert strings between diff. encodings (HO
+)
+)
+\@linkdim=\dimen257
+\Hy@linkcounter=\count320
+\Hy@pagecounter=\count321
+
+(/usr/share/texmf-dist/tex/latex/hyperref/pd1enc.def
+File: pd1enc.def 2026-01-29 v7.01p Hyperref: PDFDocEncoding definition (HO)
+Now handling font encoding PD1 ...
+... no UTF-8 mapping file for font encoding PD1
+)
+(/usr/share/texmf-dist/tex/generic/intcalc/intcalc.sty
+Package: intcalc 2019/12/15 v1.3 Expandable calculations with integers (HO)
+)
+\Hy@SavedSpaceFactor=\count322
+
+(/usr/share/texmf-dist/tex/latex/hyperref/puenc.def
+File: puenc.def 2026-01-29 v7.01p Hyperref: PDF Unicode definition (HO)
+Now handling font encoding PU ...
+... no UTF-8 mapping file for font encoding PU
+)
+Package hyperref Info: Hyper figures OFF on input line 4201.
+Package hyperref Info: Link nesting OFF on input line 4206.
+Package hyperref Info: Hyper index ON on input line 4209.
+Package hyperref Info: Plain pages OFF on input line 4216.
+Package hyperref Info: Backreferencing OFF on input line 4221.
+Package hyperref Info: Implicit mode ON; LaTeX internals redefined.
+Package hyperref Info: Bookmarks ON on input line 4468.
+\c@Hy@tempcnt=\count323
+LaTeX Info: Redefining \url on input line 4807.
+\XeTeXLinkMargin=\dimen258
+
+(/usr/share/texmf-dist/tex/generic/bitset/bitset.sty
+Package: bitset 2019/12/09 v1.3 Handle bit-vector datatype (HO)
+
+(/usr/share/texmf-dist/tex/generic/bigintcalc/bigintcalc.sty
+Package: bigintcalc 2019/12/15 v1.5 Expandable calculations on big integers (HO
+)
+))
+\Fld@menulength=\count324
+\Field@Width=\dimen259
+\Fld@charsize=\dimen260
+Package hyperref Info: Hyper figures OFF on input line 6084.
+Package hyperref Info: Link nesting OFF on input line 6089.
+Package hyperref Info: Hyper index ON on input line 6092.
+Package hyperref Info: backreferencing OFF on input line 6099.
+Package hyperref Info: Link coloring OFF on input line 6104.
+Package hyperref Info: Link coloring with OCG OFF on input line 6109.
+Package hyperref Info: PDF/A mode OFF on input line 6114.
+\Hy@abspage=\count325
+\c@Item=\count326
+\c@Hfootnote=\count327
+)
+Package hyperref Info: Driver (autodetected): hpdftex.
+
+(/usr/share/texmf-dist/tex/latex/hyperref/hpdftex.def
+File: hpdftex.def 2026-01-29 v7.01p Hyperref driver for pdfTeX
+\Fld@listcount=\count328
+\c@bookmark@seq@number=\count329
+
+(/usr/share/texmf-dist/tex/latex/rerunfilecheck/rerunfilecheck.sty
+Package: rerunfilecheck 2025-06-21 v1.11 Rerun checks for auxiliary files (HO)
+
+(/usr/share/texmf-dist/tex/generic/uniquecounter/uniquecounter.sty
+Package: uniquecounter 2019/12/15 v1.4 Provide unlimited unique counter (HO)
+)
+Package uniquecounter Info: New unique counter `rerunfilecheck' on input line 2
+84.
+)
+\Hy@SectionHShift=\skip63
+)
 (/usr/share/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def
 File: l3backend-pdftex.def 2025-10-09 L3 backend support: PDF output (pdfTeX)
-\l__color_backend_stack_int=\count316
+\l__color_backend_stack_int=\count330
 ) (./main.aux)
 \openout1 = `main.aux'.
 
-LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 45.
-LaTeX Font Info:    ... okay on input line 45.
-LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 45.
-LaTeX Font Info:    ... okay on input line 45.
-LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 45.
-LaTeX Font Info:    ... okay on input line 45.
-LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 45.
-LaTeX Font Info:    ... okay on input line 45.
-LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 45.
-LaTeX Font Info:    ... okay on input line 45.
-LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 45.
-LaTeX Font Info:    ... okay on input line 45.
-LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 45.
-LaTeX Font Info:    ... okay on input line 45.
+LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 35.
+LaTeX Font Info:    ... okay on input line 35.
+LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 35.
+LaTeX Font Info:    ... okay on input line 35.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 35.
+LaTeX Font Info:    ... okay on input line 35.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 35.
+LaTeX Font Info:    ... okay on input line 35.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 35.
+LaTeX Font Info:    ... okay on input line 35.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 35.
+LaTeX Font Info:    ... okay on input line 35.
+LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 35.
+LaTeX Font Info:    ... okay on input line 35.
+LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 35.
+LaTeX Font Info:    ... okay on input line 35.
+LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 35.
+LaTeX Font Info:    ... okay on input line 35.
 
 -- Lines per column: 58 (exact).
 (/usr/share/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
 [Loading MPS to PDF converter (version 2006.09.02).]
-\scratchcounter=\count317
-\scratchdimen=\dimen199
-\scratchbox=\box61
-\nofMPsegments=\count318
-\nofMParguments=\count319
-\everyMPshowfont=\toks28
-\MPscratchCnt=\count320
-\MPscratchDim=\dimen256
-\MPnumerator=\count321
-\makeMPintoPDFobject=\count322
-\everyMPtoPDFconversion=\toks29
+\scratchcounter=\count331
+\scratchdimen=\dimen261
+\scratchbox=\box62
+\nofMPsegments=\count332
+\nofMParguments=\count333
+\everyMPshowfont=\toks30
+\MPscratchCnt=\count334
+\MPscratchDim=\dimen262
+\MPnumerator=\count335
+\makeMPintoPDFobject=\count336
+\everyMPtoPDFconversion=\toks31
 ) (/usr/share/texmf-dist/tex/latex/epstopdf-pkg/epstopdf-base.sty
 Package: epstopdf-base 2020-01-24 v2.11 Base part for package epstopdf
 Package epstopdf-base Info: Redefining graphics rule for `.eps' on input line 4
@@ -370,174 +531,200 @@ Package epstopdf-base Info: Redefining graphics rule for `.eps' on input line 4
 File: epstopdf-sys.cfg 2010/07/13 v1.3 Configuration of (r)epstopdf for TeX Liv
 e
 ))
-LaTeX Font Info:    Trying to load font information for U+msa on input line 63.
+LaTeX Info: Redefining \microtypecontext on input line 35.
+Package microtype Info: Applying patch `item' on input line 35.
+Package microtype Info: Applying patch `toc' on input line 35.
+Package microtype Info: Applying patch `eqnum' on input line 35.
+Package microtype Info: Applying patch `footnote' on input line 35.
+Package microtype Info: Applying patch `verbatim' on input line 35.
+LaTeX Info: Redefining \microtypesetup on input line 35.
+Package microtype Info: Generating PDF output.
+Package microtype Info: Character protrusion enabled (level 2).
+Package microtype Info: Using default protrusion set `alltext'.
+Package microtype Info: Automatic font expansion enabled (level 2),
+(microtype)             stretch: 20, shrink: 20, step: 1, non-selected.
+Package microtype Info: Using default expansion set `alltext-nott'.
+Package microtype Info: Patching command `\showhyphens'.
+Package microtype Info: No adjustment of tracking.
+Package microtype Info: No adjustment of interword spacing.
+Package microtype Info: No adjustment of character kerning.
+
+(/usr/share/texmf-dist/tex/latex/microtype/mt-ptm.cfg
+File: mt-ptm.cfg 2006/04/20 v1.7 microtype config. file: Times (RS)
+)
+Package hyperref Info: Link coloring OFF on input line 35.
+ (./main.out) (./main.out)
+\@outlinefile=\write3
+\openout3 = `main.out'.
+
+ (/usr/share/texmf-dist/tex/latex/microtype/mt-cmr.cfg
+File: mt-cmr.cfg 2013/05/19 v2.2 microtype config. file: Computer Modern Roman 
+(RS)
+)
+LaTeX Font Info:    Trying to load font information for U+msa on input line 51.
 
 
 (/usr/share/texmf-dist/tex/latex/amsfonts/umsa.fd
 File: umsa.fd 2013/01/14 v3.01 AMS symbols A
 )
-LaTeX Font Info:    Trying to load font information for U+msb on input line 63.
+(/usr/share/texmf-dist/tex/latex/microtype/mt-msa.cfg
+File: mt-msa.cfg 2006/02/04 v1.1 microtype config. file: AMS symbols (a) (RS)
+)
+LaTeX Font Info:    Trying to load font information for U+msb on input line 51.
 
 
 (/usr/share/texmf-dist/tex/latex/amsfonts/umsb.fd
 File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 )
-Underfull \hbox (badness 3965) in paragraph at lines 76--77
-[]\OT1/ptm/m/n/10 IGH-PRECISION in-door lo-cal-iza-tion is a crit-i-cal
+(/usr/share/texmf-dist/tex/latex/microtype/mt-msb.cfg
+File: mt-msb.cfg 2005/06/01 v1.0 microtype config. file: AMS symbols (b) (RS)
+)
+Underfull \hbox (badness 5431) in paragraph at lines 54--56
+[]\OT1/ptm/b/it/9 (+20) Index Terms\OT1/ptm/b/n/9 (+20) ---Ultra-Wideband (UWB)
+, non-line-of-sight
  []
 
-[1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}{/usr/share/texmf-dist/fon
-ts/enc/dvips/base/8r.enc}
-
-
-]
-Overfull \hbox (5.40236pt too wide) detected at line 118
-[]\OML/cmm/m/it/10 h[]\OT1/cmr/m/n/10 (\OML/cmm/m/it/10 t\OT1/cmr/m/n/10 ) = []
- [] \OML/cmm/m/it/10 []e[]^^N  [] \OT1/cmr/m/n/10 + \OML/cmm/m/it/10 ^^Q[]\OT1
-/cmr/m/n/10 (\OML/cmm/m/it/10 t\OT1/cmr/m/n/10 )\OML/cmm/m/it/10 ;
- []
-
-<figures/cir_overlay.png, id=21, 968.418pt x 303.534pt>
+(./sections/01_introduction.tex
+<figures/cir_overlay.png, id=138, 513.117pt x 498.663pt>
 File: figures/cir_overlay.png Graphic file (type png)
 <use figures/cir_overlay.png>
-Package pdftex.def Info: figures/cir_overlay.png  used on input line 137.
-(pdftex.def)             Requested size: 474.71906pt x 148.79317pt.
-[2]
-Underfull \hbox (badness 1715) in paragraph at lines 183--183
- \OT1/ptm/m/it/10 A. Lightweight Depth-wise Sep-a-ra-ble 1D-CNN and INT8
+Package pdftex.def Info: figures/cir_overlay.png  used on input line 10.
+(pdftex.def)             Requested size: 252.0pt x 244.90245pt.
+
+Underfull \vbox (badness 1661) has occurred while \output is active []
+
+ [1{/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map}{/usr/share/texmf-dist/fo
+nts/enc/dvips/base/8r.enc}
+
+
+ <./figures/cir_overlay.png>]) (./sections/02_related_work.tex)
+(./sections/03_proposed.tex [2]
+Underfull \hbox (badness 4378) in paragraph at lines 43--44
+[]\OT1/ptm/m/it/10 (+20) Radio Di-ag-nos-tics Vec-tor ($\OT1/cmr/bx/n/10 m[] \O
+MS/cmsy/m/n/10 2 \U/msb/m/n/10 R[]$\OT1/ptm/m/it/10 (+20) ): \OT1/ptm/m/n/10 (+
+20) Seven
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 184--186
-[]\OT1/ptm/m/n/10 To en-able sub-millisecond in-fer-ence on resource-
+Underfull \hbox (badness 2818) in paragraph at lines 43--44
+\OT1/ptm/m/n/10 (+20) sponse power ($\OML/cmm/m/it/10 P[]$\OT1/ptm/m/n/10 (+20)
+ ), first path sig-nal am-pli-tudes
  []
 
-[3 <./figures/cir_overlay.png>]
-Overfull \hbox (1.94554pt too wide) detected at line 196
-[]\OMS/cmsy/m/n/10 L[]\OT1/cmr/m/n/10 (\OML/cmm/m/it/10 b[]; []\OT1/cmr/m/n/10 
-) = []
- []
-
-
-Underfull \hbox (badness 3323) in paragraph at lines 258--260
-\OT1/ptm/m/n/10 where $\OT1/cmr/m/n/10 ^^A\OT1/cmr/bx/n/10 u[] \OT1/cmr/m/n/10 
-= [\OML/cmm/m/it/10 v[] []\OT1/cmr/m/n/10 (\OMS/cmsy/m/n/10 ^^@\OML/cmm/m/it/10
- ^^R[]\OT1/cmr/m/n/10 )^^A\OML/cmm/m/it/10 t[];  v[] []\OT1/cmr/m/n/10 (\OMS/cm
-sy/m/n/10 ^^@\OML/cmm/m/it/10 ^^R[]\OT1/cmr/m/n/10 )^^A\OML/cmm/m/it/10 t[]\OT1
-/cmr/m/n/10 ][]$ \OT1/ptm/m/n/10 and
+[3]
+Overfull \hbox (10.14687pt too wide) detected at line 173
+[][][]\OML/cmm/m/it/10 J[]\OT1/cmr/m/n/10 (\OMS/cmsy/m/n/10 X[]\OT1/cmr/m/n/10 
+) = [] [] \OML/cmm/m/it/10 ^^Z [] ;
  []
 
 [4]
-Underfull \hbox (badness 1365) in paragraph at lines 274--275
-[] \OT1/ptm/m/n/10 Prop-a-gate $\OT1/cmr/bx/n/10 x[]$ \OT1/ptm/m/n/10 and $\OT1
-/cmr/bx/n/10 P[]$ \OT1/ptm/m/n/10 from $\OT1/cmr/m/n/10 (\OML/cmm/m/it/10 v[]; 
-^^R[]; \OT1/cmr/m/n/10 ^^A\OML/cmm/m/it/10 t[]\OT1/cmr/m/n/10 )$
+Package hyperref Info: bookmark level for unknown algorithm defaults to 0 on in
+put line 185.
+
+Underfull \hbox (badness 10000) in paragraph at lines 195--196
+[]  $[] \OMS/cmsy/m/n/10   []\OT1/cmr/m/n/10 (\OT1/cmr/bx/n/10 f[]\OT1/cmr/m/n/
+10 )$\OT1/ptm/m/n/10 (+20) , $[] \OMS/cmsy/m/n/10  
  []
 
 
-Underfull \hbox (badness 3503) in paragraph at lines 326--327
-[]\OT1/ptm/m/it/10 Static Rang-ing Dataset: $\OT1/cmr/m/n/10 1[]000$ \OT1/ptm/m
-/n/10 sam-ples per state
+Underfull \hbox (badness 1939) in paragraph at lines 201--202
+[] \OT1/ptm/m/n/10 (+20) Com-pute adap-tive vari-ance $\OML/cmm/m/it/10 R[]$ \O
+T1/ptm/m/n/10 (+20) via [] us-ing
+ []
+
+) (./sections/04_experiments.tex
+Underfull \hbox (badness 10000) in paragraph at lines 19--20
+\OT1/ptm/m/n/10 (+20) ($\OT1/cmr/m/n/10 10\OML/cmm/m/it/10 :\OT1/cmr/m/n/10 24 
+\OMS/cmsy/m/n/10 ^^B \OT1/cmr/m/n/10 5\OML/cmm/m/it/10 :\OT1/cmr/m/n/10 91$ \OT
+1/ptm/m/n/10 (+20) m) equipped with four De-caWave
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 332--333
-[]\OT1/ptm/b/n/10 Board Ob-sta-cle Rect-an-gle Path
+Underfull \hbox (badness 10000) in paragraph at lines 19--20
+\OT1/ptm/m/n/10 (+20) DWM1001-DEV an-chors at sur-veyed co-or-di-nates:
  []
 
 
-Underfull \hbox (badness 2096) in paragraph at lines 332--333
-\OT1/ptm/b/n/10 ($\OT1/cmr/m/n/10 6030 \OMS/cmsy/m/n/10 ^^B \OT1/cmr/m/n/10 344
-0$ \OT1/ptm/b/n/10 mm): $\OT1/cmr/m/n/10 2[]266$ \OT1/ptm/m/n/10 cy-cles ($\OT1
-/cmr/m/n/10 112\OML/cmm/m/it/10 :\OT1/cmr/m/n/10 00$ \OT1/ptm/m/n/10 s)
+Underfull \hbox (badness 10000) in paragraph at lines 19--20
+\OML/cmm/m/it/10 A[]\OT1/cmr/m/n/10 (0\OML/cmm/m/it/10 ; \OT1/cmr/m/n/10 0\OML/
+cmm/m/it/10 ; \OT1/cmr/m/n/10 1\OML/cmm/m/it/10 :\OT1/cmr/m/n/10 2)$\OT1/ptm/m/
+n/10 (+20) , $\OML/cmm/m/it/10 A[]\OT1/cmr/m/n/10 (0\OML/cmm/m/it/10 ; \OT1/cmr
+/m/n/10 3618\OML/cmm/m/it/10 ; \OT1/cmr/m/n/10 1\OML/cmm/m/it/10 :\OT1/cmr/m/n/
+10 2)$\OT1/ptm/m/n/10 (+20) , $\OML/cmm/m/it/10 A[]\OT1/cmr/m/n/10 (8294\OML/cm
+m/m/it/10 ; \OT1/cmr/m/n/10 3609\OML/cmm/m/it/10 ; \OT1/cmr/m/n/10 1\OML/cmm/m/
+it/10 :\OT1/cmr/m/n/10 2)$\OT1/ptm/m/n/10 (+20) , and
  []
 
 
-Underfull \hbox (badness 10000) in paragraph at lines 332--333
-\OML/cmm/m/it/10 P[]\OT1/cmr/m/n/10 (6\OML/cmm/m/it/10 :\OT1/cmr/m/n/10 34\OML/
-cmm/m/it/10 ; \OT1/cmr/m/n/10 0\OML/cmm/m/it/10 :\OT1/cmr/m/n/10 79) \OMS/cmsy/
-m/n/10 ! \OML/cmm/m/it/10 P[]\OT1/cmr/m/n/10 (6\OML/cmm/m/it/10 :\OT1/cmr/m/n/1
-0 20\OML/cmm/m/it/10 ; \OT1/cmr/m/n/10 4\OML/cmm/m/it/10 :\OT1/cmr/m/n/10 23) \
-OMS/cmsy/m/n/10 !
+Underfull \hbox (badness 1708) in paragraph at lines 19--20
+\OT1/ptm/m/n/10 (+20) drive mo-bile robot car-ried an on-board DWM1001 tag
  []
 
 
-Underfull \hbox (badness 2042) in paragraph at lines 332--333
-\OML/cmm/m/it/10 P[]\OT1/cmr/m/n/10 (0\OML/cmm/m/it/10 :\OT1/cmr/m/n/10 17\OML/
-cmm/m/it/10 ; \OT1/cmr/m/n/10 4\OML/cmm/m/it/10 :\OT1/cmr/m/n/10 09) \OMS/cmsy/
-m/n/10 ! \OML/cmm/m/it/10 P[]\OT1/cmr/m/n/10 (0\OML/cmm/m/it/10 :\OT1/cmr/m/n/1
-0 42\OML/cmm/m/it/10 ; \OT1/cmr/m/n/10 0\OML/cmm/m/it/10 :\OT1/cmr/m/n/10 89)$ 
-\OT1/ptm/m/n/10 m, where a
+Underfull \hbox (badness 1442) in paragraph at lines 24--25
+\OT1/ptm/m/n/10 (+20) rep-re-sen-ta-tive tra-jec-to-ries: a Square Path ($\OT1/
+cmr/m/n/10 2400 \OMS/cmsy/m/n/10 ^^B
  []
 
-<figures/fig_paper2_hist_occlusions.png, id=44, 1293.633pt x 751.608pt>
+<figures/fig_paper2_hist_occlusions.png, id=263, 1293.633pt x 751.24664pt>
 File: figures/fig_paper2_hist_occlusions.png Graphic file (type png)
 <use figures/fig_paper2_hist_occlusions.png>
 Package pdftex.def Info: figures/fig_paper2_hist_occlusions.png  used on input 
-line 381.
-(pdftex.def)             Requested size: 433.43811pt x 251.82751pt.
-<figures/fig_trajectories_2d.png, id=45, 1432.3914pt x 347.18507pt>
+line 48.
+(pdftex.def)             Requested size: 454.08252pt x 263.69682pt.
+<figures/fig_trajectories_2d.png, id=265, 1432.3914pt x 332.73108pt>
 File: figures/fig_trajectories_2d.png Graphic file (type png)
 <use figures/fig_trajectories_2d.png>
-Package pdftex.def Info: figures/fig_trajectories_2d.png  used on input line 38
-9.
-(pdftex.def)             Requested size: 464.39685pt x 112.55833pt.
-<figures/fig_p2p_scatter.png, id=46, 1176.3585pt x 823.878pt>
-File: figures/fig_p2p_scatter.png Graphic file (type png)
-<use figures/fig_p2p_scatter.png>
-Package pdftex.def Info: figures/fig_p2p_scatter.png  used on input line 430.
-(pdftex.def)             Requested size: 350.87622pt x 245.73218pt.
-<figures/fig_cdf_p2p_contour.png, id=47, 1257.498pt x 607.068pt>
-File: figures/fig_cdf_p2p_contour.png Graphic file (type png)
-<use figures/fig_cdf_p2p_contour.png>
-Package pdftex.def Info: figures/fig_cdf_p2p_contour.png  used on input line 43
-8.
-(pdftex.def)             Requested size: 371.52063pt x 179.35213pt.
-<figures/fig_error_comparisons_time.png, id=48, 1292.76576pt x 751.608pt>
-File: figures/fig_error_comparisons_time.png Graphic file (type png)
-<use figures/fig_error_comparisons_time.png>
-Package pdftex.def Info: figures/fig_error_comparisons_time.png  used on input 
-line 446.
-(pdftex.def)             Requested size: 356.04126pt x 206.99675pt.
-<figures/fig_boxplot_errors.png, id=49, 1140.552pt x 607.068pt>
-File: figures/fig_boxplot_errors.png Graphic file (type png)
-<use figures/fig_boxplot_errors.png>
-Package pdftex.def Info: figures/fig_boxplot_errors.png  used on input line 454
+Package pdftex.def Info: figures/fig_trajectories_2d.png  used on input line 80
 .
-(pdftex.def)             Requested size: 356.04126pt x 189.50449pt.
-
-Underfull \hbox (badness 1430) in paragraph at lines 460--461
-\OT1/ptm/m/n/10 of $\OT1/cmr/m/n/10 +186\OML/cmm/m/it/10 :\OT1/cmr/m/n/10 80$ \
-OT1/ptm/m/n/10 mm, and Board oc-clu-sion causes a se-vere
- []
-
+(pdftex.def)             Requested size: 454.08252pt x 105.47594pt.
 [5]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
- [6]
-[7 <./figures/fig_paper2_hist_occlusions.png> <./figures/fig_trajectories_2d.pn
-g>] (./main.bbl
-Underfull \vbox (badness 3386) has occurred while \output is active []
 
- [8 <./figures/fig_p2p_scatter.png> <./figures/fig_cdf_p2p_contour.png>]
-Underfull \vbox (badness 1728) has occurred while \output is active []
+Overfull \vbox (17.85179pt too high) has occurred while \output is active []
 
-) [9 <./figures/fig_error_comparisons_time.png> <./figures/fig_boxplot_errors.p
-ng>]
-(./main.aux)
+
+[6 <./figures/fig_paper2_hist_occlusions.png> <./figures/fig_trajectories_2d.pn
+g>]
+<figures/fig_error_comparisons_time.png, id=294, 1292.76576pt x 751.608pt>
+File: figures/fig_error_comparisons_time.png Graphic file (type png)
+<use figures/fig_error_comparisons_time.png>
+Package pdftex.def Info: figures/fig_error_comparisons_time.png  used on input 
+line 128.
+(pdftex.def)             Requested size: 438.60315pt x 254.99284pt.
+<figures/fig_position_xy_time.png, id=295, 1148.7645pt x 787.743pt>
+File: figures/fig_position_xy_time.png Graphic file (type png)
+<use figures/fig_position_xy_time.png>
+Package pdftex.def Info: figures/fig_position_xy_time.png  used on input line 1
+35.
+(pdftex.def)             Requested size: 438.60315pt x 300.7638pt.
+) (./sections/05_discussion.tex [7]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+ [8 <./figures/fig_error_comparisons_time.png> <./figures/fig_position_xy_time.
+png>]
+Underfull \hbox (badness 1412) in paragraph at lines 35--36
+[]\OT1/ptm/m/it/10 (+20) Quantization-Aware Train-ing (QAT): \OT1/ptm/m/n/10 (+
+20) Al-though post-
+ []
+
+) (./sections/06_conclusion.tex [9]) (./main.bbl) [10] (./main.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2026-01-19>
  ***********
+Package rerunfilecheck Info: File `main.out' has not changed.
+(rerunfilecheck)             Checksum: 02BE52BDB8B8A62E07638D59B6F8A1E8;7735.
  ) 
 Here is how much of TeX's memory you used:
- 5191 strings out of 469515
- 81403 string characters out of 5470807
- 534208 words of memory out of 5000000
- 33749 multiletter control sequences out of 15000+600000
- 681795 words of font info for 142 fonts, out of 8000000 for 9000
+ 14682 strings out of 469515
+ 228759 string characters out of 5470807
+ 711394 words of memory out of 5000000
+ 42641 multiletter control sequences out of 15000+600000
+ 691688 words of font info for 353 fonts, out of 8000000 for 9000
  19 hyphenation exceptions out of 8191
- 57i,16n,65p,1978b,306s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 75i,11n,79p,1751b,457s stack positions out of 10000i,1000n,20000p,200000b,200000s
 </usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmbx10.pfb></usr/share/
 texmf-dist/fonts/type1/public/amsfonts/cm/cmbx7.pfb></usr/share/texmf-dist/font
 s/type1/public/amsfonts/cm/cmbx8.pfb></usr/share/texmf-dist/fonts/type1/public/
@@ -546,24 +733,22 @@ mi10.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi5.pfb></usr/
 share/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi6.pfb></usr/share/texmf-dis
 t/fonts/type1/public/amsfonts/cm/cmmi7.pfb></usr/share/texmf-dist/fonts/type1/p
 ublic/amsfonts/cm/cmmi8.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/
-cm/cmmi9.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmmib10.pfb>
-</usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></usr/share/tex
-mf-dist/fonts/type1/public/amsfonts/cm/cmr5.pfb></usr/share/texmf-dist/fonts/ty
-pe1/public/amsfonts/cm/cmr6.pfb></usr/share/texmf-dist/fonts/type1/public/amsfo
-nts/cm/cmr7.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmr8.pfb>
-</usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></usr/share/texm
-f-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texmf-dist/fonts/t
-ype1/public/amsfonts/cm/cmsy5.pfb></usr/share/texmf-dist/fonts/type1/public/ams
-fonts/cm/cmsy7.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.
-pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy9.pfb></usr/share
-/texmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb></usr/share/texmf-di
-st/fonts/type1/urw/times/utmb8a.pfb></usr/share/texmf-dist/fonts/type1/urw/time
-s/utmbi8a.pfb></usr/share/texmf-dist/fonts/type1/urw/times/utmr8a.pfb></usr/sha
-re/texmf-dist/fonts/type1/urw/times/utmri8a.pfb>
-Output written on main.pdf (9 pages, 5810705 bytes).
+cm/cmmi9.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb></
+usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmr5.pfb></usr/share/texmf-
+dist/fonts/type1/public/amsfonts/cm/cmr6.pfb></usr/share/texmf-dist/fonts/type1
+/public/amsfonts/cm/cmr7.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts
+/cm/cmr8.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmr9.pfb></u
+sr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texmf
+-dist/fonts/type1/public/amsfonts/cm/cmsy5.pfb></usr/share/texmf-dist/fonts/typ
+e1/public/amsfonts/cm/cmsy7.pfb></usr/share/texmf-dist/fonts/type1/public/amsfo
+nts/cm/cmsy8.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/symbols/msb
+m10.pfb></usr/share/texmf-dist/fonts/type1/urw/times/utmb8a.pfb></usr/share/tex
+mf-dist/fonts/type1/urw/times/utmbi8a.pfb></usr/share/texmf-dist/fonts/type1/ur
+w/times/utmr8a.pfb></usr/share/texmf-dist/fonts/type1/urw/times/utmri8a.pfb>
+Output written on main.pdf (10 pages, 4278597 bytes).
 PDF statistics:
- 186 PDF objects out of 1000 (max. 8388607)
- 105 compressed objects within 2 object streams
- 0 named destinations out of 1000 (max. 500000)
- 36 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 463 PDF objects out of 1000 (max. 8388607)
+ 387 compressed objects within 4 object streams
+ 114 named destinations out of 1000 (max. 500000)
+ 69410 words of extra memory for PDF output out of 74296 (max. 10000000)
 

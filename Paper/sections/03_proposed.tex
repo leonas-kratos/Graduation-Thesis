@@ -1,0 +1,210 @@
+%==============================================================================
+\section{Proposed Methodology}
+\label{sec:proposed}
+%==============================================================================
+
+The proposed indoor localization framework comprises a co-designed pipeline: an ultra-lightweight neural range rectification front-end, and an EKF-anchored sliding-window Factor Graph Optimization back-end executing on the robot companion computer, with on-device MCU execution profiled for edge sensor nodes.
+
+\subsection{System Model and Problem Formulation}
+Consider an autonomous mobile robot navigating a 2D indoor environment populated by $M$ stationary UWB anchors located at known geometric coordinates $\mathbf{p}_i = [x_i, y_i]^\top \in \mathbb{R}^2$ ($i \in \{1, \dots, M\}$). The robot's kinematic state at discrete epoch $k$ is defined by its 2D position $\mathbf{x}_k = [x_k, y_k]^\top \in \mathbb{R}^2$. 
+
+The motion kinematics are governed by dead-reckoning wheel odometry and gyroscopic yaw measurements:
+\begin{equation}
+\mathbf{x}_k = \mathbf{x}_{k-1} + \Delta\mathbf{u}_k + \mathbf{w}_k,
+\label{eq:motion_model}
+\end{equation}
+where $\Delta\mathbf{u}_k \in \mathbb{R}^2$ represents the relative displacement vector during sampling interval $\Delta t_k = t_k - t_{k-1}$, parameterized by the linear velocity $v_k$ and heading angle $\theta_k$:
+\begin{equation}
+\Delta\mathbf{u}_k = \begin{bmatrix} v_k \cos(-\theta_k) \Delta t_k \\ v_k \sin(-\theta_k) \Delta t_k \end{bmatrix}.
+\end{equation}
+The motion disturbance is modeled as zero-mean Gaussian noise $\mathbf{w}_k \sim \mathcal{N}(\mathbf{0}, \mathbf{Q}_k)$, with velocity-scaled covariance:
+\begin{equation}
+\mathbf{Q}_k = \mathbf{Q}_{\text{base}} \left(1 + \left(\frac{v_k}{v_{\text{ref}}}\right)^2\right), \quad \mathbf{Q}_{\text{base}} = \sigma_{\text{odom}}^2 \mathbf{I}_2,
+\end{equation}
+where $v_{\text{ref}} = 100$~mm/s and $\sigma_{\text{odom}} = 45$~mm.
+
+At epoch $k$, the tag transceiver exchanges two-way ranging packets with anchor $i$, yielding a measured 2D distance $r_{i,k}$:
+\begin{equation}
+r_{i,k} = \|\mathbf{x}_k - \mathbf{p}_i\|_2 + b_{i,k} + \nu_{i,k},
+\label{eq:uwb_obs_model}
+\end{equation}
+where $\|\mathbf{x}_k - \mathbf{p}_i\|_2 = \sqrt{(x_k - x_i)^2 + (y_k - y_i)^2}$ denotes the true Euclidean distance, $b_{i,k} \ge 0$ is the positive ranging bias induced by material attenuation or multipath propagation, and $\nu_{i,k} \sim \mathcal{N}(0, R_{\text{base}})$ is thermal receiver noise with baseline variance $R_{\text{base}} = (120\text{ mm})^2$. Under unobstructed LOS conditions, $b_{i,k} \approx 0$; under severe NLOS occlusions, $b_{i,k}$ exhibits large positive values exceeding $500$--$1{,}500$~mm.
+
+\subsection{Multi-Task Depthwise Separable 1D-CNN (Physical Layer)}
+To rectify the ranging bias $b_{i,k}$ and identify channel occlusion states directly on the anchor/tag MCU without transmitting raw waveforms off-node, we design a multi-task Depthwise Separable 1D-CNN.
+
+\subsubsection{Feature Representation}
+For each ranging exchange, we construct a compact 57-dimensional input feature vector $\mathbf{f}_{i,k} \in \mathbb{R}^{57} = [\tilde{\mathbf{c}}_{i,k}^\top \parallel \mathbf{m}_{i,k}^\top]^\top$:
+\begin{itemize}
+    \item \emph{Truncated CIR Window ($\tilde{\mathbf{c}}_{i,k} \in \mathbb{R}^{50}$):} A 50-tap window is extracted directly from the accumulator memory around the estimated first-path index $\text{FP}$, spanning $[\text{FP}-2, \text{FP}+47]$. To achieve invariance to absolute path-loss and variable transmitter gain, the CIR window is normalized by its $\ell_2$-norm:
+    \begin{equation}
+    \tilde{\mathbf{c}}_{i,k} = \frac{\mathbf{c}_{i,k}}{\|\mathbf{c}_{i,k}\|_2 + \epsilon_{\text{norm}}}, \quad \epsilon_{\text{norm}} = 10^{-7}.
+    \end{equation}
+    \item \emph{Radio Diagnostics Vector ($\mathbf{m}_{i,k} \in \mathbb{R}^7$):} Seven physical layer diagnostic values are extracted from the DW1000 hardware registers: channel impulse response power ($P_{\text{CIR}}$), first path signal amplitudes ($\text{FP}_{\text{amp1}}, \text{FP}_{\text{amp2}}, \text{FP}_{\text{amp3}}$), standard noise variance ($\sigma_{\text{noise}}$), maximum recorded noise ($N_{\text{max}}$), and raw measured distance ($r_{i,k}$).
+\end{itemize}
+
+\subsubsection{Network Architecture}
+To satisfy microcontroller Flash and RAM limits, standard 1D convolutions are replaced with Depthwise Separable Convolutions, which decouple spatial filtering from cross-channel feature combination. The network pipeline is structured as follows:
+\begin{enumerate}
+    \item \emph{Depthwise Separable Block 1:} A Depthwise Conv1D layer ($16$ filters, kernel size $K=5$, stride $1$, padding `same') followed by a Pointwise Conv1D layer ($16$ filters, kernel size $1$), Batch Normalization, ReLU activation, and a Max-Pooling layer (pool size $2$).
+    \item \emph{Depthwise Separable Block 2:} A Depthwise Conv1D layer ($32$ filters, kernel size $K=3$, stride $1$, padding `same') followed by a Pointwise Conv1D layer ($32$ filters, kernel size $1$), Batch Normalization, ReLU activation, and a Max-Pooling layer (pool size $2$).
+    \item \emph{Shared Embedding Layer:} A fully connected Dense layer ($32$ units, ReLU activation, dropout rate $0.25$) maps the flattened feature map into a compact latent representation $\mathbf{h} \in \mathbb{R}^{32}$.
+    \item \emph{Dual-Task Output Heads:}
+    \begin{itemize}
+        \item \emph{Classification Head:} A 3-unit Dense layer with Softmax activation computes posterior probabilities over propagation regimes (LOS, wooden board occlusion, laboratory table occlusion):
+        \begin{equation}
+        \hat{\mathbf{p}}_{i,k} = \text{Softmax}(\mathbf{W}_{\text{cls}} \mathbf{h} + \mathbf{b}_{\text{cls}}) \in [0, 1]^3.
+        \end{equation}
+        The first element $p_{\text{LOS}, i, k} = \hat{p}_{i,k}(0)$ quantifies line-of-sight confidence.
+        \item \emph{Regression Head:} A 1-unit Dense layer with linear activation directly predicts the continuous ranging bias:
+        \begin{equation}
+        \hat{b}_{i,k} = \mathbf{w}_{\text{reg}}^\top \mathbf{h} + b_{\text{reg}} \in \mathbb{R}.
+        \end{equation}
+    \end{itemize}
+\end{enumerate}
+Specifically, the input buffer of dimension $(57, 1)$ passes through Depthwise Separable Block~1 producing a feature tensor of shape $(28, 16)$, which Depthwise Separable Block~2 transforms into shape $(14, 32)$. Flattening yields a $448$-dimensional vector projected onto the $32$-unit dense embedding $\mathbf{h} \in \mathbb{R}^{32}$. In total, the multi-task model requires only $17{,}920$ parameter bytes, ensuring extreme lightweightness for physical layer execution.
+
+\subsubsection{Multi-Task Training Objective}
+The network parameters are optimized end-to-end via a composite loss function:
+\begin{equation}
+\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{CE}}(\mathbf{y}_{i,k}, \hat{\mathbf{p}}_{i,k}) + \lambda_{\text{reg}} \mathcal{L}_{\text{Huber}}(b_{i,k}, \hat{b}_{i,k}),
+\label{eq:multitask_loss}
+\end{equation}
+where $\mathcal{L}_{\text{CE}}$ denotes categorical cross-entropy, $\lambda_{\text{reg}} = 0.5$ balances the gradient scales, and $\mathcal{L}_{\text{Huber}}$ is the robust Huber loss with threshold $\delta = 50$~mm:
+\begin{equation}
+\mathcal{L}_{\text{Huber}}(e) = \begin{cases} 
+\frac{1}{2} e^2, & \text{if } |e| \le \delta, \\
+\delta \left(|e| - \frac{1}{2} \delta\right), & \text{otherwise},
+\end{cases}
+\end{equation}
+with error residual $e = b_{i,k} - \hat{b}_{i,k}$. The Huber loss prevents large training outliers from dominating gradient updates.
+
+\subsubsection{Full-Integer INT8 Post-Training Quantization}
+For deployment on an ARM Cortex-M4 MCU without hardware double-precision floating-point execution, the trained model is quantized to full-integer INT8 arithmetic using symmetric uniform quantization~\cite{jacob2018quantization}:
+\begin{equation}
+q = \text{clip}\left(\left\lfloor \frac{r}{S} \right\rceil + Z, -128, 127\right),
+\end{equation}
+where $r \in \mathbb{R}$ represents the floating-point tensor, $q \in \mathbb{Z}$ is the 8-bit quantized integer, $S \in \mathbb{R}^+$ is the real scale factor, and $Z = 0$ is the zero-point for symmetric quantization. A calibration set of $500$ representative CIR samples determines the dynamic range of activation tensors. The quantized model is compiled into ANSI C using STMicroelectronics X-CUBE-AI and mapped to optimized CMSIS-NN kernels~\cite{cmsisnn2018}, ensuring pure integer execution with zero floating-point activation overhead.
+
+\subsection{Adaptive Measurement Covariance Scaling}
+The predicted range bias rectifies the raw UWB measurement:
+\begin{equation}
+z_{i,k} = \max\left(10\text{ mm}, r_{i,k} - \hat{b}_{i,k}\right).
+\end{equation}
+However, residual uncertainty persists under severe multipath conditions. To dynamically weight individual anchor observations within the downstream estimators, we introduce a three-stage adaptive measurement covariance scaling law:
+\begin{equation}
+R_{i,k} = R_{\text{base}} \cdot \gamma_{\text{LOS}}(i,k) \cdot \gamma_{\text{GDOP}}(k) \cdot \gamma_{\text{NIS}}(i,k).
+\label{eq:adaptive_R}
+\end{equation}
+
+\subsubsection{Stage 1: LOS Probability Scaling}
+Anchors classified with low LOS confidence are de-weighted quadratically:
+\begin{equation}
+\gamma_{\text{LOS}}(i,k) = \frac{1}{\max(0.1, p_{\text{LOS}, i, k})^2}.
+\end{equation}
+When an anchor is reliably LOS ($p_{\text{LOS}} \approx 1.0$), $\gamma_{\text{LOS}} \approx 1.0$; when severely occluded ($p_{\text{LOS}} \le 0.25$), $\gamma_{\text{LOS}} \ge 16.0$, suppressing corrupted ranges.
+
+\subsubsection{Stage 2: GDOP Geometry Scaling}
+Anchor geometric dilution of precision reflects the spatial sensitivity of trilateration. Let $\mathbf{H}_k \in \mathbb{R}^{M \times 2}$ be the geometric Jacobian evaluated at the predicted robot state $\mathbf{x}_k^{\text{pred}}$:
+\begin{equation}
+\mathbf{H}_k = \begin{bmatrix} 
+\frac{(x_k^{\text{pred}} - x_1)}{\|\mathbf{x}_k^{\text{pred}} - \mathbf{p}_1\|_2} & \frac{(y_k^{\text{pred}} - y_1)}{\|\mathbf{x}_k^{\text{pred}} - \mathbf{p}_1\|_2} \\
+\vdots & \vdots \\
+\frac{(x_k^{\text{pred}} - x_M)}{\|\mathbf{x}_k^{\text{pred}} - \mathbf{p}_M\|_2} & \frac{(y_k^{\text{pred}} - y_M)}{\|\mathbf{x}_k^{\text{pred}} - \mathbf{p}_M\|_2}
+\end{bmatrix}.
+\end{equation}
+The instantaneous 2D GDOP is computed as:
+\begin{equation}
+\text{GDOP}_k = \sqrt{\text{Tr}\left((\mathbf{H}_k^\top \mathbf{H}_k)^{-1}\right)}.
+\end{equation}
+The geometry scaling factor is given by:
+\begin{equation}
+\gamma_{\text{GDOP}}(k) = \max\left(1.0, \frac{\text{GDOP}_k}{\text{GDOP}_{\text{nominal}}}\right),
+\end{equation}
+where $\text{GDOP}_{\text{nominal}} = 1.5$. Poor geometric configurations inflate measurement covariance globally across all anchors.
+
+\subsubsection{Stage 3: Chi-Square Innovation Gating}
+To trap unmodeled outliers that bypass neural bias rectification, we evaluate the Normalized Innovation Squared (NIS):
+\begin{equation}
+\epsilon_{i,k} = \frac{(z_{i,k} - \|\mathbf{x}_k^{\text{pred}} - \mathbf{p}_i\|_2)^2}{S_{i,k}},
+\end{equation}
+where $S_{i,k} = \mathbf{H}_{i,k} \mathbf{P}_k^{\text{pred}} \mathbf{H}_{i,k}^\top + R_{\text{base}}$ is the innovation covariance. Under the Gaussian null hypothesis, $\epsilon_{i,k} \sim \chi_1^2$. Setting a 95\% gating threshold $\chi_{1, 0.95}^2 = 3.841$:
+\begin{equation}
+\gamma_{\text{NIS}}(i,k) = \begin{cases}
+1.0, & \text{if } \epsilon_{i,k} \le 3.841, \\
+\frac{\epsilon_{i,k}}{3.841}, & \text{if } \epsilon_{i,k} > 3.841.
+\end{cases}
+\end{equation}
+
+\subsection{EKF-Anchored Sliding-Window Factor Graph Optimization}
+Rather than executing sliding-window optimization in isolation, the proposed framework couples recursive EKF state estimation with non-linear graph smoothing.
+
+\subsubsection{EKF State Prior Anchor}
+At epoch $k$, an Extended Kalman Filter executes standard sequential prediction and measurement updates using the rectified observations $z_{i,k}$ and adaptive covariance $R_{i,k}$. The resulting posterior state $\mathbf{x}_k^{\text{EKF}}$ and covariance $\mathbf{P}_k^{\text{EKF}}$ summarize the complete historical trajectory from epoch $0$ to $k$.
+
+\subsubsection{Factor Graph Formulation}
+Over an active sliding window of size $W = 4$, the trajectory state vector is defined as:
+\begin{equation}
+\mathcal{X}_k = \left[\mathbf{x}_{k-W+1}^\top, \mathbf{x}_{k-W+2}^\top, \dots, \mathbf{x}_k^\top\right]^\top \in \mathbb{R}^{2W}.
+\end{equation}
+
+The factor graph objective function is formulated as a maximum a posteriori non-linear least squares optimization:
+\begin{equation}
+\begin{aligned}
+\mathcal{X}_k^* = \arg\min_{\mathcal{X}_k} \Big\{ & J_{\text{prior}}(\mathbf{x}_{k-W+1}) \\
+& + J_{\text{odom}}(\mathcal{X}_k) + J_{\text{range}}(\mathcal{X}_k) \Big\},
+\end{aligned}
+\label{eq:fgo_cost}
+\end{equation}
+comprising three distinct factor types:
+\begin{enumerate}
+    \item \emph{Prior Anchor Factor:} To prevent the sliding window from unconstrained drift, the root node $\mathbf{x}_{k-W+1}$ is anchored to the recursive EKF posterior:
+    \begin{equation}
+    J_{\text{prior}}(\mathbf{x}_{k-W+1}) = \left\|\mathbf{x}_{k-W+1} - \mathbf{x}_{k-W+1}^{\text{EKF}}\right\|_{\mathbf{\Omega}_{\text{prior}}}^2,
+    \end{equation}
+    where $\mathbf{\Omega}_{\text{prior}} = (\mathbf{P}_{k-W+1}^{\text{EKF}})^{-1}$ denotes the information matrix.
+    \item \emph{Odometry Relative Factors:} Connects consecutive robot poses within the window:
+    \begin{equation}
+    J_{\text{odom}}(\mathcal{X}_k) = \sum_{j=k-W+1}^{k-1} \left\|\mathbf{x}_{j+1} - (\mathbf{x}_j + \Delta\mathbf{u}_{j+1})\right\|_{\mathbf{Q}_j^{-1}}^2.
+    \end{equation}
+    \item \emph{UWB Ranging Factors with Robust Loss:} Evaluates measurement residuals against all active anchors $i \in \mathcal{A}_j$:
+    \begin{equation}
+    J_{\text{range}}(\mathcal{X}_k) = \sum_{j=k-W+1}^{k} \sum_{i \in \mathcal{A}_j} \rho\left( \left\|z_{i,j} - \|\mathbf{x}_j - \mathbf{p}_i\|_2\right\|_{R_{i,j}^{-1}}^2 \right),
+    \end{equation}
+    where $\rho(s) = \log(1 + s)$ denotes the robust Cauchy loss function, which suppresses the influence of lingering gross outliers.
+\end{enumerate}
+
+\subsubsection{Gauss--Newton Solver}
+The non-linear cost in \eqref{eq:fgo_cost} is solved iteratively via the Gauss--Newton method. In iteration $m$, the linearized normal equation is:
+\begin{equation}
+\left(\mathbf{J}^\top \mathbf{\Omega} \mathbf{J}\right) \Delta\mathcal{X}_k^{(m)} = -\mathbf{J}^\top \mathbf{\Omega} \mathbf{e}^{(m)},
+\end{equation}
+where $\mathbf{J}$ is the sparse block-tridiagonal Jacobian matrix, $\mathbf{\Omega}$ is the block-diagonal information matrix, and $\mathbf{e}^{(m)}$ is the residual vector. Crucially, because $\mathcal{X}_k$ is warm-started from the EKF trajectory, the optimization converges to sub-millimeter tolerances within only $N_{\text{iter}} = 1$--$2$ iterations, ensuring real-time execution on the robot's companion computer.
+
+\begin{algorithm}[!t]
+\caption{Edge-AI and EKF-Anchored FGO Localization Pipeline}
+\label{alg:localization}
+\begin{algorithmic}[1]
+\Require Transceiver raw ranges $r_{i,k}$, CIR windows $\mathbf{c}_{i,k}$, diagnostics $\mathbf{m}_{i,k}$, odometry $(v_k, \theta_k, \Delta t_k)$, anchors $\{\mathbf{p}_i\}_{i=1}^M$.
+\Ensure Optimized robot 2D pose $\mathbf{x}_k^*$.
+\Statex \textbf{--- Stage 1: Neural Range Rectification Front-End ---}
+\For{each active anchor $i \in \mathcal{A}_k$}
+    \State Extract $50$-tap CIR window $\tilde{\mathbf{c}}_{i,k} \leftarrow \mathbf{c}_{i,k} / \|\mathbf{c}_{i,k}\|_2$.
+    \State Form feature vector $\mathbf{f}_{i,k} \leftarrow [\tilde{\mathbf{c}}_{i,k}^\top \parallel \mathbf{m}_{i,k}^\top]^\top \in \mathbb{R}^{57}$.
+    \State Execute INT8 Depthwise 1D-CNN (on-device or companion):
+    \State \quad $\hat{b}_{i,k} \leftarrow \text{BiasRegression}(\mathbf{f}_{i,k})$, $\hat{\mathbf{p}}_{i,k} \leftarrow \text{Classification}(\mathbf{f}_{i,k})$.
+    \State Rectify range: $z_{i,k} \leftarrow \max(10\text{ mm}, r_{i,k} - \hat{b}_{i,k})$.
+\EndFor
+\Statex \textbf{--- Stage 2: EKF-Anchored Factor Graph Optimization ---}
+\State Predict EKF state: $\mathbf{x}_k^{\text{pred}} \leftarrow \mathbf{x}_{k-1} + \Delta\mathbf{u}_k$, $\mathbf{P}_k^{\text{pred}} \leftarrow \mathbf{P}_{k-1} + \mathbf{Q}_k$.
+\For{each active anchor $i \in \mathcal{A}_k$}
+    \State Compute adaptive variance $R_{i,k}$ via \eqref{eq:adaptive_R} using $p_{\text{LOS}, i, k}, \text{GDOP}_k, \epsilon_{i,k}$.
+    \State Sequential EKF update: compute Kalman gain $\mathbf{K}_i$, update $\mathbf{x}_k, \mathbf{P}_k$.
+\EndFor
+\State Store $\mathbf{x}_k^{\text{EKF}} \leftarrow \mathbf{x}_k$, $\mathbf{P}_k^{\text{EKF}} \leftarrow \mathbf{P}_k$.
+\State Append epoch $k$ into sliding window buffer (maintain size $W=4$).
+\State Build factor graph cost $J(\mathcal{X}_k)$ with root anchor $\mathbf{x}_{k-W+1}^{\text{EKF}}$ and $\mathbf{\Omega}_{\text{prior}}$.
+\State Solve normal equation via Gauss--Newton ($N_{\text{iter}} \le 2$).
+\State \Return $\mathbf{x}_k^* \leftarrow \mathcal{X}_k^*(W)$ (terminal pose in sliding window).
+\end{algorithmic}
+\end{algorithm}

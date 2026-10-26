@@ -182,7 +182,8 @@ def fig_trajectories_2d(data):
         ax.set_xlabel("Position X (m)", fontsize=11, weight="bold")
         if idx == 0:
             ax.set_ylabel("Position Y (m)", fontsize=11, weight="bold")
-        ax.set_title(f"{sub_tags[idx]} {disp_title}", fontsize=11.5, weight="bold")
+        ax.text(0.03, 0.92, sub_tags[idx], transform=ax.transAxes, fontsize=12, weight="bold",
+                bbox=dict(boxstyle="square,pad=0.2", facecolor="white", edgecolor="#cccccc", alpha=0.9), zorder=10)
         ax.legend(loc="upper center", bbox_to_anchor=(0.5, 0.98), ncol=3,
                   fontsize=8.0, framealpha=0.92, columnspacing=0.8, handlelength=1.5)
 

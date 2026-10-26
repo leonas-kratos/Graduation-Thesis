@@ -16,9 +16,12 @@ from pathlib import Path
 from queue import Queue, Empty
 import re
 import select
+import signal
 import sys
+import termios
 import threading
 import time
+import tty
 
 import numpy as np
 
@@ -31,10 +34,13 @@ except ImportError:
 import serial
 import serial.tools.list_ports
 
-DEFAULT_CIR_PORT = "/dev/ttyACM1"
+DEFAULT_CIR_PORT = "/dev/ttyACM0"
 DEFAULT_CIR_BAUD = 921600
-DEFAULT_ROBOT_PORT = "/dev/ttyACM0"
-DEFAULT_ROBOT_BAUD = 115200
+DEFAULT_ROBOT_PORT = "/dev/ttyUSB1"
+DEFAULT_ROBOT_BAUD = 1500000
+
+DEFAULT_TELEOP_SPEED = 0.20  # m/s (~20 cm/s, chuẩn hóa theo tập dữ liệu cũ 18.5 - 20.0 cm/s)
+DEFAULT_TELEOP_TURN = 1.00   # rad/s (~57.3 deg/s, xoay êm mượt, hạn chế trượt bánh)
 
 N_CIR = 50
 N_META_FIELDS = 9
@@ -86,87 +92,71 @@ def auto_detect_ports(user_cir_port=None, user_robot_port=None):
     if user_cir_port is not None and user_robot_port is not None:
         return user_cir_port, user_robot_port
 
-    candidates = sorted(glob.glob("/dev/ttyACM*") + glob.glob("/dev/ttyUSB*"))
-    if not candidates:
-        try:
-            candidates = sorted([p.device for p in serial.tools.list_ports.comports() if not p.device.startswith("/dev/ttyS")])
-        except Exception:
-            candidates = []
-
-    print("[*] Đang quét và nhận diện cổng serial...")
     detected_robot = user_robot_port
     detected_cir = user_cir_port
 
-    if detected_robot is None:
-        for port in candidates:
-            if port == detected_cir:
-                continue
-            try:
-                with serial.Serial(port, baudrate=DEFAULT_ROBOT_BAUD, timeout=0.2) as ser:
-                    ser.dtr = True
-                    ser.rts = True
-                    time.sleep(0.1)
-                    ser.reset_input_buffer()
-                    start = time.time()
-                    while time.time() - start < 0.8:
-                        line = ser.readline().decode("utf-8", errors="ignore")
-                        if any(k in line for k in ["$IMU", "STM32", "Robot", "BNO", "NAV", "Zero raw"]):
-                            detected_robot = port
-                            break
-            except Exception:
-                continue
-            if detected_robot is not None:
-                break
+    print("[*] Đang nhận diện cổng serial phần cứng...")
 
-    if detected_robot is not None and detected_cir is None:
-        remaining = [p for p in candidates if p != detected_robot]
-        if remaining:
-            detected_cir = remaining[0]
+    # 1. Quét nhanh qua /dev/serial/by-id/ (cực nhanh, không chạm vào LiDAR CP2102)
+    by_id_links = sorted(glob.glob("/dev/serial/by-id/*"))
+    for link in by_id_links:
+        try:
+            target = os.path.realpath(link)
+            name = os.path.basename(link).lower()
+            if detected_cir is None and ("segger" in name or "j-link" in name or "dwm" in name):
+                detected_cir = target
+            elif detected_robot is None and ("1a86" in name or "ch340" in name or "usb_serial" in name):
+                detected_robot = target
+        except Exception:
+            pass
 
+    if detected_cir is not None and detected_robot is not None:
+        print(f"[+] Nhận diện tự động: Robot={detected_robot} @ {DEFAULT_ROBOT_BAUD} | CIR={detected_cir} @ {DEFAULT_CIR_BAUD}")
+        return detected_cir, detected_robot
+
+    # 2. Quét thông qua pyserial list_ports
+    try:
+        ports_info = list(serial.tools.list_ports.comports())
+    except Exception:
+        ports_info = []
+
+    for p in ports_info:
+        dev = p.device
+        info_str = f"{p.description or ''} {p.manufacturer or ''} {p.product or ''}".lower()
+
+        # Bỏ qua LiDAR CP2102 để tránh driver bị treo ở baudrate cao
+        if "cp2102" in info_str or "silicon" in info_str:
+            continue
+
+        if detected_cir is None and ("segger" in info_str or "jlink" in info_str or "j-link" in info_str or "acm" in dev):
+            detected_cir = dev
+        elif detected_robot is None and ("1a86" in info_str or "ch340" in info_str or "usb-serial" in info_str):
+            detected_robot = dev
+
+    # 3. Fallback an toàn nếu chưa phân định
     if detected_cir is None:
-        for port in candidates:
-            if port == detected_robot:
-                continue
-            try:
-                with serial.Serial(port, baudrate=DEFAULT_CIR_BAUD, timeout=0.2) as ser:
-                    ser.dtr = True
-                    ser.rts = True
-                    time.sleep(0.1)
-                    ser.reset_input_buffer()
-                    start = time.time()
-                    while time.time() - start < 0.8:
-                        line = ser.readline().decode("utf-8", errors="ignore").strip()
-                        if line.startswith("0x") or line.startswith("0X") or ("," in line and len(line.split(",")) > 10):
-                            detected_cir = port
-                            break
-            except Exception:
-                continue
-            if detected_cir is not None:
-                break
-        if detected_cir is not None and detected_robot is None:
-            remaining = [p for p in candidates if p != detected_cir]
-            if remaining:
-                detected_robot = remaining[0]
+        acm_list = sorted(glob.glob("/dev/ttyACM*"))
+        detected_cir = acm_list[0] if acm_list else DEFAULT_CIR_PORT
 
-    if detected_robot is None and detected_cir is None:
-        if len(candidates) >= 2:
-            detected_robot = candidates[0]
-            detected_cir = candidates[1]
-        elif len(candidates) == 1:
-            detected_robot = candidates[0]
-            detected_cir = DEFAULT_CIR_PORT
+    if detected_robot is None:
+        usb_list = sorted(glob.glob("/dev/ttyUSB*"))
+        usb_list = [u for u in usb_list if u != detected_cir]
+        # Ưu tiên /dev/ttyUSB1 nếu có (thường là CH340 khi USB0 là LiDAR CP2102)
+        usb1_candidates = [u for u in usb_list if "1" in u]
+        if usb1_candidates:
+            detected_robot = usb1_candidates[0]
+        elif usb_list:
+            detected_robot = usb_list[0]
         else:
             detected_robot = DEFAULT_ROBOT_PORT
-            detected_cir = DEFAULT_CIR_PORT
-    elif detected_robot is None:
-        remaining = [p for p in candidates if p != detected_cir]
-        detected_robot = remaining[0] if remaining else DEFAULT_ROBOT_PORT
-    elif detected_cir is None:
-        remaining = [p for p in candidates if p != detected_robot]
-        detected_cir = remaining[0] if remaining else DEFAULT_CIR_PORT
 
-    print(f"[+] Nhận diện cổng: Robot={detected_robot} @ 115200 | CIR={detected_cir} @ 921600")
+    print(f"[+] Nhận diện cổng: Robot={detected_robot} @ {DEFAULT_ROBOT_BAUD} | CIR={detected_cir} @ {DEFAULT_CIR_BAUD}")
     return detected_cir, detected_robot
+
+
+def normalize_yaw_deg(yaw: float) -> float:
+    """Chuẩn hóa góc hướng về phạm vi [-180.0, +180.0] độ."""
+    return (float(yaw) + 180.0) % 360.0 - 180.0
 
 
 class RobotReader(threading.Thread):
@@ -176,8 +166,11 @@ class RobotReader(threading.Thread):
         self.baud = baud
         self.stop_event = stop_event
         self.lock = threading.Lock()
+        self.write_lock = threading.Lock()
         self._latest_v = 0.0
         self._latest_deg = 0.0
+        self._latest_raw_deg = 0.0
+        self._yaw_zero = None
         self._latest_ts = None
         self.count = 0
         self.ser = None
@@ -190,20 +183,51 @@ class RobotReader(threading.Thread):
         with self.lock:
             return self._latest_v, self._latest_deg, self._latest_ts
 
+    def get_raw_deg(self):
+        with self.lock:
+            return self._latest_raw_deg
+
+    def reset_yaw_zero(self, zero_val: float = None):
+        """Khóa góc hướng hiện tại làm mốc 0.0 độ (khớp hệ tọa độ bản đồ & tập huấn luyện)."""
+        with self.lock:
+            if zero_val is not None:
+                self._yaw_zero = float(zero_val)
+            elif self._latest_raw_deg is not None:
+                self._yaw_zero = float(self._latest_raw_deg)
+            self._latest_deg = 0.0
+
     def check_done(self):
         with self.lock:
             return self.is_done
+
+    def send_velocity(self, linear: float, angular: float):
+        """Gửi lệnh vận tốc tới xe robot: CMD,VEL,linear,angular hoặc CMD,STOP."""
+        if not self.ser or not self.connected:
+            return False
+        if abs(linear) < 0.005 and abs(angular) < 0.005:
+            cmd = b"CMD,STOP\n"
+        else:
+            cmd = f"CMD,VEL,{linear:.3f},{angular:.3f}\n".encode("ascii")
+        try:
+            with self.write_lock:
+                self.ser.write(cmd)
+                self.ser.flush()
+            return True
+        except Exception as e:
+            self.last_error = str(e)
+            return False
 
     def send_start(self, kp=None):
         if not self.ser or not self.connected:
             return False
         try:
-            if kp is not None:
-                self.ser.write(f"CMD,KP,{kp}\n".encode("utf-8"))
+            with self.write_lock:
+                if kp is not None:
+                    self.ser.write(f"CMD,KP,{kp}\n".encode("utf-8"))
+                    self.ser.flush()
+                    time.sleep(0.1)
+                self.ser.write(b"CMD,START\n")
                 self.ser.flush()
-                time.sleep(0.1)
-            self.ser.write(b"CMD,START\n")
-            self.ser.flush()
             return True
         except Exception as e:
             self.last_error = str(e)
@@ -213,8 +237,9 @@ class RobotReader(threading.Thread):
         if not self.ser or not self.connected:
             return False
         try:
-            self.ser.write(b"CMD,STOP\n")
-            self.ser.flush()
+            with self.write_lock:
+                self.ser.write(b"CMD,STOP\n")
+                self.ser.flush()
             return True
         except Exception as e:
             self.last_error = str(e)
@@ -224,8 +249,9 @@ class RobotReader(threading.Thread):
         if not self.ser or not self.connected:
             return False
         try:
-            self.ser.write(b"CMD,RESUME\n")
-            self.ser.flush()
+            with self.write_lock:
+                self.ser.write(b"CMD,RESUME\n")
+                self.ser.flush()
             return True
         except Exception as e:
             self.last_error = str(e)
@@ -235,8 +261,9 @@ class RobotReader(threading.Thread):
         if not self.ser or not self.connected:
             return False
         try:
-            self.ser.write(b"CMD,TURN\n")
-            self.ser.flush()
+            with self.write_lock:
+                self.ser.write(b"CMD,TURN\n")
+                self.ser.flush()
             return True
         except Exception as e:
             self.last_error = str(e)
@@ -247,8 +274,9 @@ class RobotReader(threading.Thread):
             return False
         try:
             cmd = f"CMD,TRIM,{int(trim_l)},{int(trim_r)}\n"
-            self.ser.write(cmd.encode("utf-8"))
-            self.ser.flush()
+            with self.write_lock:
+                self.ser.write(cmd.encode("utf-8"))
+                self.ser.flush()
             return True
         except Exception as e:
             self.last_error = str(e)
@@ -286,23 +314,43 @@ class RobotReader(threading.Thread):
                 if self.kb_listener is not None:
                     self.kb_listener.reset_trim()
 
-            if not raw.startswith("$IMU"):
+            if raw.startswith("$IMU"):
+                parts = [p.strip() for p in raw.split(",")]
+                if len(parts) >= 3:
+                    try:
+                        v = float(parts[1])
+                        raw_deg = float(parts[2])
+                        with self.lock:
+                            self._latest_v = v
+                            self._latest_raw_deg = raw_deg
+                            if self._yaw_zero is None:
+                                self._yaw_zero = raw_deg
+                            self._latest_deg = normalize_yaw_deg(raw_deg - self._yaw_zero)
+                            self._latest_ts = time.time()
+                        self.count += 1
+                    except ValueError:
+                        pass
                 continue
 
-            parts = [p.strip() for p in raw.split(",")]
-            if len(parts) != 3:
+            if raw.startswith("$TEL"):
+                parts = [p.strip() for p in raw.split(",")]
+                if len(parts) >= 4:
+                    try:
+                        vl = float(parts[1])
+                        vr = float(parts[2])
+                        raw_deg = float(parts[3])
+                        v = (vl + vr) / 2.0
+                        with self.lock:
+                            self._latest_v = v
+                            self._latest_raw_deg = raw_deg
+                            if self._yaw_zero is None:
+                                self._yaw_zero = raw_deg
+                            self._latest_deg = normalize_yaw_deg(raw_deg - self._yaw_zero)
+                            self._latest_ts = time.time()
+                        self.count += 1
+                    except ValueError:
+                        pass
                 continue
-            try:
-                v = float(parts[1])
-                deg = float(parts[2])
-            except ValueError:
-                continue
-
-            with self.lock:
-                self._latest_v = v
-                self._latest_deg = deg
-                self._latest_ts = time.time()
-            self.count += 1
 
         if self.ser:
             try:
@@ -335,15 +383,53 @@ class CirReader(threading.Thread):
             self.connected = False
             return
 
+        buffer = bytearray()
         while not self.stop_event.is_set():
             try:
-                raw = self.ser.readline().decode("utf-8", errors="ignore").strip()
+                # Đọc theo khối byte (lên đến 4096 bytes) để không bị nghẽn FIFO ở 921600 baud
+                n = max(1, min(4096, self.ser.in_waiting))
+                chunk = self.ser.read(n)
+                if not chunk:
+                    continue
+                buffer.extend(chunk)
             except Exception as e:
                 self.last_error = str(e)
                 continue
-            if not raw or raw.startswith("$"):
-                continue
-            self.out_queue.put((time.time(), raw))
+
+            # Tách dòng theo ký tự xuống dòng (\n hoặc \r\n) hoặc ký tự kết thúc frame '|'
+            while b"\n" in buffer or b"\r" in buffer:
+                nl_idx = buffer.find(b"\n")
+                cr_idx = buffer.find(b"\r")
+                if nl_idx == -1: idx = cr_idx
+                elif cr_idx == -1: idx = nl_idx
+                else: idx = min(nl_idx, cr_idx)
+
+                line_bytes = buffer[:idx]
+                if idx + 1 < len(buffer) and buffer[idx:idx+2] == b"\r\n":
+                    buffer = buffer[idx+2:]
+                else:
+                    buffer = buffer[idx+1:]
+
+                if not line_bytes:
+                    continue
+
+                line = line_bytes.decode("utf-8", errors="ignore").strip()
+                if not line or line.startswith("$"):
+                    continue
+
+                # Nếu trong 1 dòng có nhiều frame bị dính do mất newline (ngăn cách bởi '|'):
+                if "|" in line:
+                    sub_frames = line.split("|")
+                    for sf in sub_frames:
+                        sf = sf.strip()
+                        if sf and ("," in sf) and ("0x" in sf or "0X" in sf):
+                            self.out_queue.put((time.time(), sf + "|"))
+                elif "," in line and ("0x" in line or "0X" in line):
+                    self.out_queue.put((time.time(), line))
+
+            # Giữ kích thước buffer nhỏ tránh tràn bộ nhớ
+            if len(buffer) > 8192:
+                buffer = buffer[-4096:]
 
         if self.ser:
             try:
@@ -352,105 +438,234 @@ class CirReader(threading.Thread):
                 pass
 
 
-class KeyboardListener(threading.Thread):
-    def __init__(self, robot_reader, stop_event, step=3):
-        super().__init__(daemon=True)
+CMD_STOP = 0
+CMD_FORWARD = 1
+CMD_BACKWARD = 2
+CMD_LEFT = 3
+CMD_RIGHT = 4
+
+COMMAND_NAMES = {
+    CMD_STOP: "DỪNG",
+    CMD_FORWARD: "TIẾN",
+    CMD_BACKWARD: "LÙI",
+    CMD_LEFT: "XOAY TRÁI",
+    CMD_RIGHT: "XOAY PHẢI",
+}
+
+
+class KeyDecoder:
+    """Giải mã chuỗi byte đầu vào từ terminal (phím mũi tên ANSI, WASD, Space, Q)."""
+    def __init__(self):
+        self.pending = b""
+
+    def feed(self, data: bytes):
+        self.pending += data
+        commands = []
+        while self.pending:
+            if self.pending[0] == 27:  # ESC sequence
+                if len(self.pending) < 2:
+                    break
+                if self.pending[1] in (ord("["), ord("O")):
+                    if len(self.pending) < 3:
+                        break
+                    # ANSI escape codes cho mũi tên:
+                    # 65: 'A' (Up), 66: 'B' (Down), 67: 'C' (Right), 68: 'D' (Left)
+                    cmd = {
+                        65: CMD_FORWARD,
+                        66: CMD_BACKWARD,
+                        67: CMD_RIGHT,
+                        68: CMD_LEFT,
+                    }.get(self.pending[2], None)
+                    if cmd is not None:
+                        commands.append(cmd)
+                    self.pending = self.pending[3:]
+                    continue
+                # ESC không xác định
+                self.pending = self.pending[1:]
+                continue
+
+            char = self.pending[0]
+            self.pending = self.pending[1:]
+
+            if char in (3, ord("q"), ord("Q")):
+                commands.append(-1)  # Thoát / Ctrl+C
+            elif char in (ord("w"), ord("W")):
+                commands.append(CMD_FORWARD)
+            elif char in (ord("s"), ord("S")):
+                commands.append(CMD_BACKWARD)
+            elif char in (ord("a"), ord("A")):
+                commands.append(CMD_LEFT)
+            elif char in (ord("d"), ord("D")):
+                commands.append(CMD_RIGHT)
+            elif char == 32:  # Space
+                commands.append(CMD_STOP)
+            elif char in (ord("+"), ord("=")):
+                commands.append(10)  # Tăng tốc độ tiến
+            elif char in (ord("-"), ord("_")):
+                commands.append(11)  # Giảm tốc độ tiến
+            elif char == ord("]"):
+                commands.append(12)  # Tăng thời lượng xung xoay (+20ms)
+            elif char == ord("["):
+                commands.append(13)  # Giảm thời lượng xung xoay (-20ms)
+            elif char in (ord("z"), ord("Z"), ord("0")):
+                commands.append(14)  # Reset Yaw mốc 0 độ
+            elif char in (ord(">"), ord(".")):
+                commands.append(15)  # Tăng tốc độ góc (+0.1 rad/s)
+            elif char in (ord("<"), ord(",")):
+                commands.append(16)  # Giảm tốc độ góc (-0.1 rad/s)
+        return commands
+
+
+class KeyboardTeleop:
+    """
+    Điều khiển xe AGV trực tiếp từ bàn phím tương tác trong Terminal:
+      - Phím mũi tên [↑] / [↓] hoặc [W] / [S]: Tiến / Lùi
+      - Phím mũi tên [←] / [→] hoặc [A] / [D]: Xoay trái / phải dạng nhịp xung (Jog pulse)
+      - [Z] / [0]: Khóa mốc góc hướng hiện tại thành 0.0° (chuẩn hóa bản đồ)
+      - [Space]: Phanh dừng khẩn cấp
+      - [+] / [-]: Tăng / Giảm tốc độ tiến lùi (±0.04 m/s)
+      - []] / [[]: Tăng / Giảm độ nhạy xung xoay (±20ms / nhịp)
+      - [>] / [<]: Tăng / Giảm tốc độ xoay danh định (±0.10 rad/s)
+      - [Q] / [Ctrl + C]: Thoát chương trình và lưu CSV an toàn
+      - Lệnh xoay dùng thời gian xung ngắn (~100ms) để xoay từng góc nhỏ 10°-15°, tránh bị văng trượt mất kiểm soát.
+    """
+    def __init__(self, robot_reader, stop_event=None, speed=DEFAULT_TELEOP_SPEED, turn=DEFAULT_TELEOP_TURN, lease_duration=0.35, turn_pulse_duration=0.10, enabled=True):
         self.robot_reader = robot_reader
         self.stop_event = stop_event
-        self.step = step
-        self.trim_l = 0
-        self.trim_r = 0
-        self.is_running = True
-        self.lock = threading.Lock()
+        self.speed = float(speed)
+        self.turn = float(turn)
+        self.lease_duration = float(lease_duration)
+        self.turn_pulse_duration = float(turn_pulse_duration)
         self.is_tty = sys.stdin.isatty()
-        self._old_settings = None
+        self.enabled = bool(enabled and self.is_tty)
+        self.decoder = KeyDecoder()
 
-    def reset_trim(self):
-        with self.lock:
-            self.trim_l = 0
-            self.trim_r = 0
+        self.current_cmd = CMD_STOP
+        self.cmd_expires = 0.0
+        self.last_send_time = 0.0
+        self.old_settings = None
+        self._thread = None
+        self._internal_stop = threading.Event()
+        self.lock = threading.Lock()
 
-    def cleanup(self):
-        if self._old_settings and self.is_tty:
-            try:
-                import termios
-                termios.tcsetattr(sys.stdin, termios.TCSADRAIN, self._old_settings)
-            except Exception:
-                pass
-
-    def run(self):
-        if not self.is_tty:
+    def start(self):
+        if not self.enabled:
             return
-        import termios
-        import tty
         try:
-            self._old_settings = termios.tcgetattr(sys.stdin)
+            self.old_settings = termios.tcgetattr(sys.stdin.fileno())
             tty.setcbreak(sys.stdin.fileno())
         except Exception:
+            self.enabled = False
             return
 
-        try:
-            while not self.stop_event.is_set():
-                r, _, _ = select.select([sys.stdin], [], [], 0.05)
-                if not r:
-                    continue
-                chars = sys.stdin.read(1)
-                if not chars:
-                    continue
-                ch = chars[0]
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
 
-                send_cmd = None
-                updated_trim = False
-                with self.lock:
-                    if ch in ("s", "S"):
-                        self.is_running = False
-                        if self.robot_reader:
-                            self.robot_reader.send_stop()
-                        self.stop_event.set()
+    def _run(self):
+        while not self._internal_stop.is_set():
+            if self.stop_event and self.stop_event.is_set():
+                break
+
+            # 1. Non-blocking đọc ký tự từ bàn phím
+            try:
+                r, _, _ = select.select([sys.stdin], [], [], 0.02)
+                if r:
+                    data = os.read(sys.stdin.fileno(), 1024)
+                    if not data:
                         break
-                    elif ch == " ":
-                        if self.is_running:
-                            self.is_running = False
-                            send_cmd = "STOP"
+                    cmds = self.decoder.feed(data)
+                    now = time.monotonic()
+                    for cmd in cmds:
+                        if cmd == -1:
+                            if self.stop_event:
+                                self.stop_event.set()
+                            self._internal_stop.set()
+                            if self.robot_reader:
+                                self.robot_reader.send_stop()
+                            try:
+                                os.kill(os.getpid(), signal.SIGINT)
+                            except Exception:
+                                pass
+                            return
+                        elif cmd == 10:
+                            with self.lock:
+                                self.speed = min(0.60, round(self.speed + 0.04, 2))
+                        elif cmd == 11:
+                            with self.lock:
+                                self.speed = max(0.12, round(self.speed - 0.04, 2))
+                        elif cmd == 12:
+                            with self.lock:
+                                self.turn_pulse_duration = min(0.35, round(self.turn_pulse_duration + 0.02, 2))
+                        elif cmd == 13:
+                            with self.lock:
+                                self.turn_pulse_duration = max(0.06, round(self.turn_pulse_duration - 0.02, 2))
+                        elif cmd == 14:
+                            if self.robot_reader:
+                                self.robot_reader.reset_yaw_zero()
+                        elif cmd == 15:
+                            with self.lock:
+                                self.turn = min(3.0, round(self.turn + 0.10, 2))
+                        elif cmd == 16:
+                            with self.lock:
+                                self.turn = max(0.1, round(self.turn - 0.10, 2))
                         else:
-                            self.is_running = True
-                            send_cmd = "RESUME"
-                    elif ch in ("b", "B"):
-                        self.is_running = True
-                        send_cmd = "TURN"
-                    elif ch in ("u", "U"):
-                        self.trim_r = 0
-                        self.trim_l += self.step
-                        updated_trim = True
-                    elif ch in ("j", "J"):
-                        self.trim_r = 0
-                        self.trim_l -= self.step
-                        updated_trim = True
-                    elif ch in ("o", "O"):
-                        self.trim_l = 0
-                        self.trim_r += self.step
-                        updated_trim = True
-                    elif ch in ("l", "L"):
-                        self.trim_l = 0
-                        self.trim_r -= self.step
-                        updated_trim = True
-                    elif ch in ("k", "K"):
-                        self.trim_l = 0
-                        self.trim_r = 0
-                        updated_trim = True
-                    tl, tr = self.trim_l, self.trim_r
+                            with self.lock:
+                                self.current_cmd = cmd
+                                # Lệnh xoay dùng thời gian xung ngắn (jog pulse) để xoay từng góc nhỏ kiểm soát được
+                                dur = self.turn_pulse_duration if cmd in (CMD_LEFT, CMD_RIGHT) else self.lease_duration
+                                self.cmd_expires = now + dur
+            except Exception:
+                break
 
-                if self.robot_reader:
-                    if send_cmd == "STOP":
-                        self.robot_reader.send_stop()
-                    elif send_cmd == "RESUME":
-                        self.robot_reader.send_resume()
-                    elif send_cmd == "TURN":
-                        self.robot_reader.send_turn()
-                    elif updated_trim:
-                        self.robot_reader.send_trim(tl, tr)
-        finally:
-            self.cleanup()
+            # 2. Truyền lệnh điều khiển chu kỳ 40ms (25 Hz)
+            now = time.monotonic()
+            if now - self.last_send_time >= 0.04:
+                self.last_send_time = now
+                with self.lock:
+                    active = self.current_cmd if now < self.cmd_expires else CMD_STOP
+
+                if self.robot_reader and self.robot_reader.connected:
+                    if active == CMD_FORWARD:
+                        self.robot_reader.send_velocity(self.speed, 0.0)
+                    elif active == CMD_BACKWARD:
+                        self.robot_reader.send_velocity(-self.speed, 0.0)
+                    elif active == CMD_LEFT:
+                        self.robot_reader.send_velocity(0.0, self.turn)
+                    elif active == CMD_RIGHT:
+                        self.robot_reader.send_velocity(0.0, -self.turn)
+                    else:
+                        self.robot_reader.send_velocity(0.0, 0.0)
+
+    def get_status_str(self):
+        if not self.enabled:
+            return ""
+        now = time.monotonic()
+        with self.lock:
+            active = self.current_cmd if now < self.cmd_expires else CMD_STOP
+        return COMMAND_NAMES.get(active, "DỪNG")
+
+    def stop(self):
+        self._internal_stop.set()
+        if self._thread and self._thread.is_alive():
+            self._thread.join(timeout=0.3)
+        if self.robot_reader:
+            try:
+                self.robot_reader.send_stop()
+            except Exception:
+                pass
+        if self.old_settings is not None and self.is_tty:
+            try:
+                termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, self.old_settings)
+            except Exception:
+                pass
+            self.old_settings = None
+
+    def cleanup(self):
+        self.stop()
+
+
+# Giữ tương thích ngược nếu có module khác gọi KeyboardListener
+KeyboardListener = KeyboardTeleop
 
 
 class SimReaderThread(threading.Thread):
@@ -504,47 +719,101 @@ class SimReaderThread(threading.Thread):
             time.sleep(dt_sleep)
 
 
-def solve_linear_lse(anchor_keys, anchors, ranges):
-    a0 = anchors[anchor_keys[0]]
-    r0 = ranges[anchor_keys[0]]
+def solve_linear_lse_4anchors(anchor_keys, anchors, ranges_2d):
+    """
+    Multilateration tuyến tính (Linear LSE) dùng ĐỦ 4 anchor (toàn bộ N anchor).
+    Thiết lập hệ phương trình hiệu khoảng cách cho TẤT CẢ các cặp anchor (i, j) với i < j:
+      C(N, 2) = 6 cặp phương trình đối xứng:
+        2*(x_j - x_i)*x + 2*(y_j - y_i)*y = (r_i^2 - r_j^2) + (x_j^2 + y_j^2) - (x_i^2 + y_i^2)
+    Hệ A*x = b gồm 6 phương trình, vai trò của 4 anchor là hoàn toàn bình đẳng và đối xứng.
+    """
+    keys = list(anchor_keys)
+    n = len(keys)
+    if n < 3:
+        return np.mean([anchors[k] for k in keys], axis=0) if keys else np.zeros(2)
+
     A = []
     b = []
-    for k in anchor_keys[1:]:
-        ak = anchors[k]
-        rk = ranges[k]
-        A.append([2.0 * (ak[0] - a0[0]), 2.0 * (ak[1] - a0[1])])
-        b.append((rk**2 - r0**2) - (ak[0]**2 - a0[0]**2) - (ak[1]**2 - a0[1]**2))
-    A = np.array(A)
-    b = np.array(b)
+    for i in range(n):
+        for j in range(i + 1, n):
+            ki, kj = keys[i], keys[j]
+            pi, pj = anchors[ki], anchors[kj]
+            ri, rj = ranges_2d.get(ki, 0.0), ranges_2d.get(kj, 0.0)
+            if ri <= 0.0 or rj <= 0.0:
+                continue
+            A.append([2.0 * (pj[0] - pi[0]), 2.0 * (pj[1] - pi[1])])
+            b.append((ri**2 - rj**2) + (pj[0]**2 + pj[1]**2) - (pi[0]**2 + pi[1]**2))
+
+    if len(A) < 2:
+        return np.mean([anchors[k] for k in keys], axis=0)
+
+    A = np.array(A, dtype=np.float64)
+    b = np.array(b, dtype=np.float64)
+
     try:
-        sol, _, _, _ = np.linalg.lstsq(A, -b, rcond=None)
-        return sol
+        x_lin, _, _, _ = np.linalg.lstsq(A, b, rcond=None)
+        if np.isnan(x_lin).any():
+            raise ValueError("Linear LSE output NaN")
+        return x_lin
     except Exception:
-        return np.mean([anchors[k] for k in anchor_keys], axis=0)
+        w = np.array([1.0 / max(1.0, ranges_2d[k]) for k in keys if k in ranges_2d])
+        if len(w) == 0 or w.sum() == 0:
+            return np.mean([anchors[k] for k in keys], axis=0)
+        w /= w.sum()
+        valid_keys = [k for k in keys if k in ranges_2d]
+        return sum(w[i] * anchors[k] for i, k in enumerate(valid_keys))
 
 
-def solve_lse(anchor_keys, anchors, ranges, init_pos=None):
-    if len(anchor_keys) < 3:
-        return None
-    if init_pos is None or np.isnan(init_pos).any():
-        init_pos = solve_linear_lse(anchor_keys, anchors, ranges)
-    if not HAS_SCIPY:
-        return init_pos
-    def residuals(p):
-        return [np.linalg.norm(p - anchors[k]) - ranges[k] for k in anchor_keys]
-    try:
-        res = least_squares(residuals, init_pos, method="lm", max_nfev=35)
-        return res.x
-    except Exception:
-        return init_pos
+def solve_lse_full(anchor_keys, anchors, ranges_2d, init_pos=None):
+    """
+    Ước lượng định vị LSE hoàn chỉnh:
+      Bước 1: Linear LSE dùng đủ 4 anchor (tất cả các cặp đối xứng C(4,2) = 6 pt).
+      Bước 2: Tối ưu phi tuyến Gauss-Newton / LM (Pure NumPy) để đạt sai số tối thiểu.
+    """
+    if init_pos is not None and not np.isnan(init_pos).any():
+        x0 = np.array(init_pos, dtype=np.float64)
+    else:
+        x0 = solve_linear_lse_4anchors(anchor_keys, anchors, ranges_2d)
+
+    x = x0.copy()
+    valid_keys = [k for k in anchor_keys if k in ranges_2d and ranges_2d[k] > 0]
+    if len(valid_keys) < 3:
+        return x0
+
+    for _ in range(10):
+        J = []
+        r = []
+        for aid in valid_keys:
+            pa = anchors[aid]
+            diff = x - pa
+            d = float(np.linalg.norm(diff))
+            if d < 1e-4:
+                continue
+            J.append(diff / d)
+            r.append(d - ranges_2d[aid])
+        if len(J) < 3:
+            break
+        J = np.array(J, dtype=np.float64)
+        r = np.array(r, dtype=np.float64)
+        JtJ = J.T @ J + np.eye(2) * 1e-4
+        g = J.T @ r
+        try:
+            dx = np.linalg.solve(JtJ, -g)
+            x += dx
+            if np.linalg.norm(dx) < 0.05:
+                break
+        except Exception:
+            break
+    return x
 
 
 class TinyCNNNumpyEngine:
     """Bộ suy luận Pure NumPy Tiny 1D-CNN (không cần TensorFlow)."""
     def __init__(self, npz_path=None):
         if npz_path is None:
-            npz_path = resolve_file("fgo_ekf_weights_numpy.npz")
-        data = np.load(npz_path)
+            npz_path = "fgo_ekf_weights_numpy.npz"
+        actual_path = resolve_file(str(npz_path))
+        data = np.load(str(actual_path))
         self.scaler_mean = data["scaler_mean"]
         self.scaler_scale = data["scaler_scale"]
         self.w_conv1 = data["w_conv1"]
@@ -617,3 +886,31 @@ class TinyCNNNumpyEngine:
             probs = self._softmax(feat @ self.w_cls + self.b_cls)
             return bias_hat, probs
         return bias_hat, None
+
+
+def compute_gdop(pos: np.ndarray, anchor_keys, anchors) -> float:
+    """
+    GDOP = sqrt(trace((H^T H)^{-1}))
+    H: ma trận unit-direction từ pos đến từng anchor, shape (n, 2).
+    """
+    rows = []
+    for aid in anchor_keys:
+        pa = anchors[aid]
+        diff = pos - pa
+        d = float(np.linalg.norm(diff))
+        if d < 1e-4:
+            continue
+        rows.append(diff / d)
+
+    if len(rows) < 2:
+        return 6.0
+
+    H = np.array(rows)
+    HtH = H.T @ H
+    try:
+        inv = np.linalg.inv(HtH + np.eye(2) * 1e-8)
+        gdop = float(np.sqrt(np.trace(inv)))
+        return min(gdop, 20.0)
+    except Exception:
+        return 6.0
+

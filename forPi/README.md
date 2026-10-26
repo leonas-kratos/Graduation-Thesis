@@ -1,104 +1,57 @@
-# HƯỚNG DẪN CHẠY TỪNG THUẬT TOÁN ĐỊNH VỊ REALTIME TRÊN PI 4 (`forPi`)
+# HƯỚNG DẪN CHẠY CÁC THUẬT TOÁN ĐỊNH VỊ REALTIME TRÊN PI 4 (`forPi`)
 
-Thư mục này đã được chia tách thành **từng file script độc lập** cho từng thuật toán để bạn có thể chạy so sánh và kiểm chứng thực nghiệm riêng rẽ từng cái một. Mỗi script đều:
-- Tự động nhận diện 2 cổng COM (Robot STM32 và DWM1001 UWB).
-- Đầu ra in trực tiếp nổi bật: **`X: ... mm, Y: ... mm`**.
-- Mặc định **tự động lưu toàn bộ dữ liệu vào file CSV**.
-- Tối ưu hóa **Pure NumPy 100%**, khởi động trong 0.05s, chạy siêu mượt trên **Raspberry Pi 4 (glpi4)**.
+Thư mục này chứa 3 chương trình định vị thời gian thực chuẩn hóa cho Khóa luận tốt nghiệp (KLTN), tích hợp sẵn tính năng **lái xe trực tiếp bằng bàn phím (Keyboard Teleoperation)**:
 
----
-
-## 1. Danh sách các script độc lập trong `forPi/`
-
-| File Script | Thuật toán định vị | Mô tả & Đặc điểm | File CSV sinh ra |
-| :--- | :--- | :--- | :--- |
-| **`realtime_lse.py`** | **LSE Multilateration** | Định vị hình học thuần từ cự ly UWB thô (chưa bù AI). | `lse_online_*.csv` |
-| **`realtime_ai_lse.py`** | **AI-Corrected LSE** | Tiny 1D-CNN (57D) bù trừ Range Bias $\hat{b}_i$ $\rightarrow$ giải LSE. | `ai_lse_online_*.csv` |
-| **`realtime_ekf.py`** | **Baseline EKF** | Bộ lọc EKF tích hợp Odometry ($V$) + IMU ($\theta$) trên cự ly thô. | `ekf_online_*.csv` |
-| **`realtime_fgoekf.py`** | **FGO-EKF (Đề xuất)** | Tiny 1D-CNN (57D) + Factor Graph Optimization + EKF Sensor Fusion. | `fgoekf_online_*.csv` |
+| Tên File Script | Thuật toán định vị | Chi tiết & Đặc điểm |
+| :--- | :--- | :--- |
+| **`realtime_fgoekf.py`** | **FGO-EKF (Đề xuất)** | Tiny 1D-CNN (57D) + Covariance thích nghi 3 tầng + Cửa sổ trượt FGO $N=4$ neo EKF bằng Gauss-Newton. |
+| **`ablation_classification_study.py`** | **Ablation Phân loại (Classification)** | Bóc tách toàn diện vai trò của nhánh phân loại NLOS (Dual-task vs Regression-only w/o classification). |
+| **`realtime_cnnekf.py`** | **CNN-EKF (Đề xuất)** | Tiny 1D-CNN (57D) bù Range Bias $\hat{b}_i$ + Covariance thích nghi $p_{\text{LOS}}$ + Sensor Fusion EKF (hỗ trợ cờ `--no-classify`). |
+| **`realtime_ekf.py`** | **Baseline EKF (Đối chuẩn)** | Cự ly đo UWB thô (không bù CNN) + Sensor Fusion Odometry/IMU EKF. |
 
 ---
 
-## 2. Hướng dẫn chạy từng thuật toán trên Raspberry Pi 4
+## 1. Tính năng điều khiển xe (Keyboard Teleoperation)
+Cả 3 chương trình đều tích hợp luồng điều khiển xe trực tiếp không độ trễ trong khi định vị:
+- **Phím điều khiển**:
+  - `[↑]` hoặc `[W]`: **Tiến** (Mặc định `0.36 m/s`)
+  - `[↓]` hoặc `[S]`: **Lùi** (Mặc định `-0.36 m/s`)
+  - `[←]` hoặc `[A]`: **Xoay trái** (Mặc định `1.80 rad/s`)
+  - `[→]` hoặc `[D]`: **Xoay phải** (Mặc định `-1.80 rad/s`)
+  - `[+]` / `[-]`: **Tăng / Giảm tốc độ tiến lùi tức thì** (±0.04 m/s mỗi lần ấn)
+  - `[]]` / `[[]`: **Tăng / Giảm tốc độ xoay tức thì** (±0.20 rad/s mỗi lần ấn)
+  - `[Space]`       : **Phanh dừng xe khẩn cấp** (`CMD,STOP`)
+  - `[Q]` / `[Ctrl+C]`: **Dừng xe an toàn, thoát chương trình và lưu CSV**
+- **Cơ chế Command Lease (0.45s)**: Giữ phím để xe di chuyển liên tục; khi thả phím xe sẽ tự động giảm tốc và hãm dừng sau 0.45s để đảm bảo an toàn va chạm.
+- **Tùy chỉnh tốc độ qua tham số dòng lệnh**:
+  - `--speed 0.36`: Đặt tốc độ tiến/lùi (m/s, mặc định `0.36`)
+  - `--turn 1.80`: Đặt tốc độ xoay (rad/s, mặc định `1.80`)
+  - `--no-teleop`: Tắt tính năng điều khiển xe nếu chỉ muốn ghi dữ liệu thụ động.
 
-Di chuyển vào thư mục trên Pi:
+---
+
+## 2. Đặc điểm kỹ thuật thuật toán
+- **Độ cao Anchor mặc định $H = 1200\text{ mm}$**: Tự động chiếu Pythagoras $r_{\text{2D}} = \sqrt{\max(10, r_{\text{3D}}^2 - 1200^2)}$ trước khi tính toán.
+- **Khóa vị trí tức thì bằng 4-Anchor LSE**: Dùng đầy đủ 6 phương trình đối xứng $C(4,2)$ của cả 4 anchor để khóa ngay vị trí xuất phát từ chu kỳ đầu tiên ($t = 0$), triệt tiêu hoàn toàn sai số khởi tạo.
+- **Tự động nhận diện phần cứng trên xe**:
+  - Cổng UWB CIR: `/dev/ttyACM0` @ `921600` baud
+  - Cổng Robot STM32: `/dev/ttyUSB0` @ `1500000` baud
+- **Đầu ra Console**: Hiển thị liên tục trên màn hình trạng thái lái `[TIẾN/LÙI/DỪNG]` và tọa độ `X: ... mm (... m) | Y: ... mm (... m) | LSE: (... m, ... m)`.
+
+---
+
+## 3. Cách chạy trên Raspberry Pi 4
+
 ```bash
-cd forPi   # hoặc ~/uwb/uwb_robot_localization/leonas/forPi
+cd ~/uwb/uwb_robot_localization/leonas/forPi
+
+# 1) Chạy thuật toán đề xuất FGO-EKF (mặc định tiến 0.36 m/s, xoay 1.80 rad/s):
+python3 realtime_fgoekf.py -o fgo_ekf_result.csv
+
+# 2) Chạy thuật toán đối chuẩn CNN-EKF:
+python3 realtime_cnnekf.py -o cnn_ekf_result.csv
+
+# 3) Chạy thuật toán đối chuẩn Baseline EKF (không CNN):
+python3 realtime_ekf.py -o ekf_result.csv
 ```
-
-### 1) Chạy thuật toán LSE thuần:
-```bash
-python realtime_lse.py
-```
-*Đầu ra console mẫu:*
-```text
-[18:08:24.01] [LSE #10 - 45.2Hz]  X:  6411.9 mm ( 6.41 m)  |  Y:   484.4 mm ( 0.48 m)
-      Khoảng cách đo: 0x1001: 7017mm | 0x1002: 8311mm | 0x1003: 6810mm | 0x1004: 4278mm
-```
-
----
-
-### 2) Chạy thuật toán AI-Corrected LSE (Bù Range Bias qua Tiny 1D-CNN):
-```bash
-python realtime_ai_lse.py
-```
-*Đầu ra console mẫu:*
-```text
-[18:08:25.12] [AI-LSE #9 - 53.6Hz]  X:  6336.8 mm ( 6.34 m)  |  Y:  1004.7 mm ( 1.00 m)
-      Cự ly sau bù AI: 0x1001: 6622mm (b=+395) | 0x1002: 7931mm (b=+399) | 0x1003: 6391mm (b=+419)
-```
-
----
-
-### 3) Chạy thuật toán Baseline EKF (Odometry + IMU + UWB thô):
-```bash
-python realtime_ekf.py
-```
-*Đầu ra console mẫu:*
-```text
-[18:08:27.08] [EKF #1 - 47.8Hz]  X:  6456.0 mm ( 6.46 m)  |  Y:   503.3 mm ( 0.50 m)
-      Khoảng cách ước lượng Tag->Anchor: 0x1001: 6476mm | 0x1002: 8420mm | 0x1003: 6596mm | 0x1004: 3813mm
-```
-
----
-
-### 4) Chạy thuật toán đề xuất hoàn chỉnh FGO-EKF:
-```bash
-python realtime_fgoekf.py
-```
-*Đầu ra console mẫu:*
-```text
-[18:08:28.75] [FGO-EKF #1 - 48.4Hz]  X:  6263.3 mm ( 6.26 m)  |  Y:  1133.7 mm ( 1.13 m)
-      Khoảng cách ước lượng Tag->Anchor: 0x1001: 6365mm | 0x1002: 7876mm | 0x1003: 6212mm | 0x1004: 4131mm
-```
-
----
-
-## 3. Các phím tắt điều khiển xe trong lúc chạy (Keyboard Control)
-Mọi script trên đều hỗ trợ điều khiển xe trực tiếp bằng bàn phím terminal:
-- `[Space]` : DỪNG XE / TIẾP TỤC CHẠY
-- `[b]` / `[B]` : QUAY TRÁI 90°
-- `[u]` / `[j]` : Tăng / Giảm tốc độ bánh Trái (TRIM PWM)
-- `[o]` / `[l]` : Tăng / Giảm tốc độ bánh Phải (TRIM PWM)
-- `[k]` : Reset TRIM vi sai về 0
-- `[s]` / `[S]` : DỪNG HẲN XE & LƯU FILE CSV AN TOÀN
-
----
-
-## 4. Tùy chọn dòng lệnh hữu ích (dùng chung cho cả 4 script)
-- Đặt tên file CSV riêng:
-  ```bash
-  python realtime_fgoekf.py -o ket_qua_fgoekf_lan1.csv
-  ```
-- Chỉ định cổng COM thủ công:
-  ```bash
-  python realtime_fgoekf.py --cir-port /dev/ttyACM1 --robot-port /dev/ttyACM0
-  ```
-- Chạy không có xe robot (chế độ UWB độc lập):
-  ```bash
-  python realtime_fgoekf.py --no-robot
-  ```
-- Replay giả lập từ file đo có sẵn (không cần cắm phần cứng):
-  ```bash
-  python realtime_fgoekf.py --sim ../Data/Moving/Square_315G2_2400x3618mm.csv
-  ```
+Khi muốn kết thúc đo, nhấn **`Q`** hoặc **`Ctrl + C`**. Toàn bộ dữ liệu tọa độ và CIR sẽ được lưu đầy đủ vào file `.csv`.

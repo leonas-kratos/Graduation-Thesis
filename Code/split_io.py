@@ -124,7 +124,7 @@ def data_csvs(pattern: str):
     for p in sorted(DATA_DIR.rglob(pattern)):
         if SPLIT_DIR == p.parent or SPLIT_DIR in p.parents:
             continue
-        if any(parent.name.lower() == "moving" for parent in p.parents):
+        if any(parent.name.lower() in ("moving", "static_with_gt") for parent in p.parents):
             continue
         out.append(p)
     return out

@@ -243,7 +243,7 @@ class RealtimeFGOEKFTracker:
       - Tầng Consensus kiểm định Chi-bình phương (NIS Gating) và GDOP.
       - Cửa sổ trượt W bước tối ưu hóa đồ thị nhân tố Gauss-Newton trực tuyến.
     """
-    def __init__(self, anchors: dict, init_pos=None, window_size=10):
+    def __init__(self, anchors: dict, init_pos=None, window_size=4):
         self.anchors = {str(k).lower(): np.array(v[:2], dtype=np.float64) for k, v in anchors.items()}
         self.anchor_keys = sorted(list(self.anchors.keys()))
         self.window_size = window_size

@@ -1,7 +1,7 @@
 \contentsline {section}{DANH MỤC CÁC TỪ VIẾT TẮT}{vii}{Doc-Start}%
 \contentsline {section}{DANH MỤC HÌNH VẼ}{viii}{section*.1}%
 \contentsline {section}{DANH MỤC BẢNG BIỂU}{viii}{section*.2}%
-\contentsline {section}{TÓM TẮT}{ix}{section*.2}%
+\contentsline {section}{TÓM TẮT}{x}{section*.2}%
 \contentsline {section}{LỜI MỞ ĐẦU}{1}{section*.2}%
 \contentsline {section}{CHƯƠNG I: TỔNG QUAN VỀ ĐỊNH VỊ TRONG NHÀ BẰNG CÔNG NGHỆ UWB VÀ BÀI TOÁN NLOS}{4}{section*.2}%
 \contentsline {subsection}{\numberline {1.1}Tổng quan về công nghệ định vị trong nhà sử dụng băng siêu rộng}{4}{subsection.1.1}%
@@ -33,14 +33,14 @@
 \contentsline {subsubsection}{\numberline {2.2.3}Hàm mất mát và chiến lược huấn luyện}{17}{subsubsection.2.2.3}%
 \contentsline {subsubsection}{\numberline {2.2.4}Lượng hóa INT8 và ý nghĩa triển khai nhúng}{18}{subsubsection.2.2.4}%
 \contentsline {subsection}{\numberline {2.3}Thuật toán định vị FGO-EKF đề xuất}{18}{subsection.2.3}%
-\contentsline {subsubsection}{\numberline {2.3.1}Tổng quan kiến trúc ba tầng}{18}{subsubsection.2.3.1}%
+\contentsline {subsubsection}{\numberline {2.3.1}Tổng quan kiến trúc}{18}{subsubsection.2.3.1}%
 \contentsline {subsubsection}{\numberline {2.3.2}Bù sai lệch cự ly từ mô hình học sâu}{19}{subsubsection.2.3.2}%
-\contentsline {subsubsection}{\numberline {2.3.3}Đồng thuận ưu tiên Anchor LOS}{19}{subsubsection.2.3.3}%
-\contentsline {subsubsection}{\numberline {2.3.4}Cập nhật EKF với phương sai đo thích nghi}{19}{subsubsection.2.3.4}%
+\contentsline {subsubsection}{\numberline {2.3.3}Phương sai đo thích nghi ba tầng}{19}{subsubsection.2.3.3}%
+\contentsline {subsubsection}{\numberline {2.3.4}EKF tiên nghiệm và tối ưu đồ thị nhân tố cửa sổ trượt}{20}{subsubsection.2.3.4}%
 \contentsline {subsubsection}{\numberline {2.3.5}Các phương pháp đối chuẩn}{20}{subsubsection.2.3.5}%
-\contentsline {subsection}{\numberline {2.4}Quy trình phát triển và kết luận chương II}{20}{subsection.2.4}%
-\contentsline {subsubsection}{\numberline {2.4.1}Quy trình hai giai đoạn}{20}{subsubsection.2.4.1}%
-\contentsline {subsubsection}{\numberline {2.4.2}Kết luận chương II}{21}{subsubsection.2.4.2}%
+\contentsline {subsection}{\numberline {2.4}Quy trình phát triển và kết luận chương II}{21}{subsection.2.4}%
+\contentsline {subsubsection}{\numberline {2.4.1}Quy trình hai giai đoạn}{21}{subsubsection.2.4.1}%
+\contentsline {subsubsection}{\numberline {2.4.2}Kết luận chương II}{22}{subsubsection.2.4.2}%
 \contentsline {section}{CHƯƠNG III: HỆ THỐNG THỰC NGHIỆM VÀ KẾT QUẢ ĐÁNH GIÁ}{23}{subsubsection.2.4.2}%
 \contentsline {subsection}{\numberline {3.1}Hệ thống phần cứng và kịch bản thu thập dữ liệu thực nghiệm}{23}{subsection.3.1}%
 \contentsline {subsubsection}{\numberline {3.1.1}Cấu hình phần cứng và tham số vô tuyến}{23}{subsubsection.3.1.1}%
@@ -56,9 +56,10 @@
 \contentsline {subsubsection}{\numberline {3.3.3}Tích hợp đầu ra Tiny 1D-CNN vào FGO-EKF}{29}{subsubsection.3.3.3}%
 \contentsline {subsection}{\numberline {3.4}Kết quả thực nghiệm và thảo luận}{29}{subsection.3.4}%
 \contentsline {subsubsection}{\numberline {3.4.1}Sai số đo cự ly tĩnh}{29}{subsubsection.3.4.1}%
-\contentsline {subsubsection}{\numberline {3.4.2}Kết quả phân loại trạng thái kênh}{30}{subsubsection.3.4.2}%
-\contentsline {subsubsection}{\numberline {3.4.3}Kết quả định vị bám quỹ đạo động}{31}{subsubsection.3.4.3}%
-\contentsline {subsubsection}{\numberline {3.4.4}Thảo luận}{32}{subsubsection.3.4.4}%
-\contentsline {subsection}{\numberline {3.5}Kết luận chương III}{33}{subsection.3.5}%
-\contentsline {section}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}{34}{subsection.3.5}%
-\contentsline {section}{TÀI LIỆU THAM KHẢO}{36}{Item.23}%
+\contentsline {subsubsection}{\numberline {3.4.2}Kết quả phân loại trạng thái kênh}{31}{subsubsection.3.4.2}%
+\contentsline {subsubsection}{\numberline {3.4.3}Kết quả định vị bám quỹ đạo động}{32}{subsubsection.3.4.3}%
+\contentsline {subsubsection}{\numberline {3.4.4}Nghiên cứu ảnh hưởng kích thước cửa sổ trượt $N$}{34}{subsubsection.3.4.4}%
+\contentsline {subsubsection}{\numberline {3.4.5}Thảo luận}{35}{subsubsection.3.4.5}%
+\contentsline {subsection}{\numberline {3.5}Kết luận chương III}{36}{subsection.3.5}%
+\contentsline {section}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}{37}{subsection.3.5}%
+\contentsline {section}{TÀI LIỆU THAM KHẢO}{39}{Item.25}%

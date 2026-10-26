@@ -1,52 +1,72 @@
 \subsection{Thuật toán định vị FGO-EKF đề xuất}
 \label{sec:fgoekf}
 
-\subsubsection{Tổng quan kiến trúc ba tầng}
+\subsubsection{Tổng quan kiến trúc}
 
-Thuật toán \textbf{FGO-EKF} (\textit{Factor Graph Optimization Extended Kalman Filter}) chuyển đầu ra của Tiny 1D-CNN thành ước lượng vị trí robot theo thời gian. Kiến trúc gồm ba tầng nối tiếp:
+Thuật toán \textbf{FGO-EKF} (\textit{Factor Graph Optimization -- Extended Kalman Filter}) chuyển đầu ra của Tiny 1D-CNN thành ước lượng vị trí robot theo thời gian. Kiến trúc gồm ba khối nối tiếp:
 
 \begin{enumerate}[leftmargin=1.5cm]
-    \item Tầng Tiny 1D-CNN: với mỗi liên kết Tag--Anchor thứ $i$, ước lượng $\hat{b}_i$ và $p_{\text{LOS},i}$ (hoặc nhãn trạng thái kênh tương đương).
-    \item Tầng đồng thuận ưu tiên LOS và tối ưu đồ thị nhân tố: chọn mốc tham chiếu tin cậy, loại bỏ quan sát ngoại lai bằng kiểm định độ dư $\chi^2$ và giải tối ưu hóa đồ thị nhân tố (Factor Graph Optimization).
-    \item Tầng EKF thích nghi: dự báo bằng Odometry+IMU, cập nhật bằng khoảng cách đã bù với ma trận đo $R_k$ phụ thuộc độ tin cậy kênh.
+    \item \textbf{Khối Tiny 1D-CNN:} với mỗi liên kết Tag--Anchor thứ $i$, ước lượng sai lệch cự ly $\hat{b}_i$ và xác suất tầm nhìn thẳng $p_{\text{LOS},i}$, từ đó bù khoảng cách đo thô.
+    \item \textbf{Khối EKF thích nghi:} dự báo bằng Odometry, cập nhật tuần tự bằng khoảng cách đã bù với ma trận phương sai đo $R_{i,k}$ thay đổi theo độ tin cậy kênh, hình học Anchor và kiểm định độ dư.
+    \item \textbf{Khối tối ưu đồ thị nhân tố cửa sổ trượt:} giải bài toán bình phương tối thiểu phi tuyến trên $N$ tư thế gần nhất, trong đó nút gốc của cửa sổ được neo vào hậu nghiệm của EKF (tiên nghiệm), nhờ đó tránh trôi trạng thái mà vẫn tái tuyến tính hóa toàn bộ đoạn quỹ đạo gần nhất.
 \end{enumerate}
 
-\figplaceholder{fig:fgoekf_pipeline}{Sơ đồ tổng quan thuật toán FGO-EKF: Tiny 1D-CNN, tối ưu hóa đồ thị nhân tố và EKF tích hợp cảm biến}{Vẽ pipeline: CIR/PHY → Tiny CNN → bù bias / pLOS → Factor Graph Optimization → EKF (Odom+IMU)}
+\figplaceholder{fig:fgoekf_pipeline}{Sơ đồ tổng quan thuật toán FGO-EKF: Tiny 1D-CNN, EKF thích nghi và tối ưu hóa đồ thị nhân tố cửa sổ trượt neo bằng tiên nghiệm EKF}{Vẽ pipeline: CIR/PHY → Tiny CNN → bù bias / pLOS → EKF thích nghi → Factor Graph (cửa sổ N=4, neo tiên nghiệm EKF) → vị trí tối ưu}
 
 \subsubsection{Bù sai lệch cự ly từ mô hình học sâu}
 
 Với khoảng cách đo thô $d_{\text{meas},i}$ từ SS-TWR tới Anchor $\mathbf{a}_i$, khoảng cách sau bù được lấy:
 \begin{equation}
-\tilde{d}_i = d_{\text{meas},i} - \hat{b}_i
+\tilde{d}_i = \max\!\big(10,\; d_{\text{meas},i} - \hat{b}_i\big)\ \text{[mm]}
 \label{eq:bias_comp}
 \end{equation}
-Việc bù $\hat{b}_i$ nhằm kéo quan sát NLOS gần hơn với khoảng cách hình học thật, thay vì loại bỏ hoàn toàn liên kết khi số Anchor hạn chế.
+Việc bù $\hat{b}_i$ nhằm kéo quan sát NLOS về gần khoảng cách hình học thật, thay vì loại bỏ hoàn toàn liên kết. Điều này đặc biệt quan trọng khi số Anchor hạn chế: trong thực nghiệm chỉ có $M=4$ Anchor, và khi hai Anchor bị che đồng thời, việc loại bỏ sẽ làm mất khả năng quan sát hình học 2D.
 
-\subsubsection{Đồng thuận ưu tiên Anchor LOS}
+\subsubsection{Phương sai đo thích nghi ba tầng}
 
-Trong môi trường trong nhà, nhiều Anchor có thể đồng thời bị che bởi cùng một nhóm vật cản. Nếu chỉ lấy ``số đông'' quan sát gần nhau về mặt khoảng cách dư, nhóm NLOS có thể lấn át một Anchor LOS còn lại. FGO-EKF ưu tiên Anchor có $p_{\text{LOS},i}$ cao nhất làm mốc tham chiếu, rồi đánh giá các liên kết còn lại qua thống kê độ dư chuẩn hóa:
+Phương sai đo của từng liên kết được điều chỉnh bằng tích ba hệ số:
 \begin{equation}
-\gamma_i = \frac{\big(\tilde{d}_i - \lVert \hat{\mathbf{p}}_k^- - \mathbf{a}_i \rVert\big)^2}{\sigma_i^2}
-\label{eq:chi2_residual}
-\end{equation}
-Nếu $\gamma_i$ vượt ngưỡng $\chi^2$ đã chọn, liên kết $i$ bị coi là ngoại lai trong chu kỳ hiện tại và không tham gia cập nhật (hoặc bị giảm trọng số mạnh).
-
-\subsubsection{Cập nhật EKF với phương sai đo thích nghi}
-
-Pha dự báo tuân theo~\eqref{eq:ekf_predict}. Ở pha cập nhật, phương sai đo của từng Anchor được điều chỉnh theo độ tin cậy LOS:
-\begin{equation}
-\sigma_i^2 = \sigma_{\text{base}}^2 \cdot \big(1 + \alpha(1-p_{\text{LOS},i})\big)
+R_{i,k} = R_{\text{base}} \cdot \gamma_{\text{LOS}}(i,k) \cdot \gamma_{\text{GDOP}}(k) \cdot \gamma_{\text{NIS}}(i,k)
 \label{eq:adaptive_R}
 \end{equation}
-Anchor có $p_{\text{LOS}}$ cao nhận phương sai nhỏ (trọng số lớn hơn); Anchor nghi ngờ NLOS nhận phương sai lớn hơn, giảm ảnh hưởng lên bước cập nhật trạng thái. Kết hợp~\eqref{eq:bias_comp}--\eqref{eq:adaptive_R} tạo thành vòng lặp định vị thích nghi theo điều kiện kênh từng liên kết và từng thời điểm.
+trong đó $R_{\text{base}} = (120\text{ mm})^2$ và:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Hệ số độ tin cậy LOS:} $\gamma_{\text{LOS}} = 1/\max(0{,}1,\,p_{\text{LOS},i})^2$. Anchor chắc chắn LOS giữ $\gamma_{\text{LOS}}\approx 1$; Anchor bị che nặng ($p_{\text{LOS}}\le 0{,}25$) có $\gamma_{\text{LOS}}\ge 16$.
+    \item \textbf{Hệ số hình học (GDOP):} $\gamma_{\text{GDOP}} = \max\!\big(1,\ \text{GDOP}_k/\text{GDOP}_{\text{nominal}}\big)$ với $\text{GDOP}_k = \sqrt{\mathrm{Tr}\big((\mathbf{H}_k^\top \mathbf{H}_k)^{-1}\big)}$, $\mathbf{H}_k$ là ma trận Jacobian hướng từ vị trí dự báo tới các Anchor và $\text{GDOP}_{\text{nominal}} = 1{,}5$. Cấu hình hình học xấu làm tăng phương sai đo trên toàn bộ Anchor.
+    \item \textbf{Hệ số kiểm định độ dư $\chi^2$:} với độ dư chuẩn hóa $\epsilon_{i,k} = (\tilde{d}_i - \lVert \hat{\mathbf{p}}_k^- - \mathbf{a}_i \rVert)^2 / S_{i,k}$, ngưỡng $\chi^2_{1,0{,}95}=3{,}841$:
+    \begin{equation}
+    \gamma_{\text{NIS}} =
+    \begin{cases}
+        1, & \epsilon_{i,k} \le 3{,}841,\\
+        \epsilon_{i,k}/3{,}841, & \epsilon_{i,k} > 3{,}841.
+    \end{cases}
+    \end{equation}
+    Hệ số này chặn các quan sát ngoại lai còn sót lại sau bước bù bias bằng cách tăng phương sai tương ứng thay vì loại bỏ cứng.
+\end{itemize}
+
+\subsubsection{EKF tiên nghiệm và tối ưu đồ thị nhân tố cửa sổ trượt}
+
+Pha dự báo của EKF tuân theo~\eqref{eq:ekf_predict}, pha cập nhật thực hiện tuần tự trên từng Anchor với $R_{i,k}$ ở~\eqref{eq:adaptive_R}. Hậu nghiệm $(\mathbf{x}_k^{\text{EKF}}, \mathbf{P}_k^{\text{EKF}})$ tóm tắt toàn bộ lịch sử từ thời điểm $0$ đến $k$.
+
+Trên cửa sổ trượt kích thước $N$ (chọn $N=4$, tương ứng khoảng $0{,}2$ s ở $20{,}24$ Hz), vector trạng thái là $\mathcal{X}_k = [\mathbf{x}_{k-N+1}^\top, \dots, \mathbf{x}_k^\top]^\top$ và bài toán tối ưu được viết dưới dạng cực đại hậu nghiệm:
+\begin{equation}
+\mathcal{X}_k^{*} = \arg\min_{\mathcal{X}_k}\Big\{ J_{\text{prior}} + J_{\text{odom}} + J_{\text{range}} \Big\}
+\label{eq:fgo_cost}
+\end{equation}
+gồm ba loại nhân tố:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Nhân tố tiên nghiệm (neo EKF):} $J_{\text{prior}} = \lVert \mathbf{x}_{k-N+1} - \mathbf{x}_{k-N+1}^{\text{EKF}} \rVert^2_{\mathbf{\Omega}_{\text{prior}}}$ với $\mathbf{\Omega}_{\text{prior}} = (\mathbf{P}_{k-N+1}^{\text{EKF}})^{-1}$, ngăn cửa sổ bị trôi khỏi hệ quy chiếu toàn cục.
+    \item \textbf{Nhân tố Odometry:} $J_{\text{odom}} = \sum_{j} \lVert \mathbf{x}_{j+1} - (\mathbf{x}_j + \Delta\mathbf{u}_{j+1}) \rVert^2_{\mathbf{Q}_j^{-1}}$, liên kết các tư thế liên tiếp.
+    \item \textbf{Nhân tố đo cự ly:} $J_{\text{range}} = \sum_{j}\sum_{i} \rho\big(\lVert \tilde{d}_{i,j} - \lVert \mathbf{x}_j - \mathbf{a}_i \rVert \rVert^2_{R_{i,j}^{-1}}\big)$ với $\rho(s) = \log(1+s)$ là hàm mất mát Cauchy, giảm ảnh hưởng của ngoại lai.
+\end{itemize}
+Bài toán được giải bằng phương pháp Gauss--Newton: ở vòng lặp $m$, phương trình chuẩn $(\mathbf{J}^\top \mathbf{\Omega} \mathbf{J})\,\Delta\mathcal{X}^{(m)} = -\mathbf{J}^\top \mathbf{\Omega}\,\mathbf{e}^{(m)}$ được giải với giá trị khởi tạo lấy từ quỹ đạo EKF, vì vậy chỉ cần $1$--$2$ vòng lặp để hội tụ. Tư thế cuối cửa sổ $\mathbf{x}_k^{*}$ là kết quả định vị đầu ra.
 
 \subsubsection{Các phương pháp đối chuẩn}
 
 Để đánh giá đóng góp của từng thành phần, khóa luận so sánh FGO-EKF với:
 \begin{itemize}[leftmargin=1.5cm]
-    \item Baseline EKF chỉ dùng khoảng cách UWB;
-    \item EKF + SF: có Odometry/IMU ở pha dự báo nhưng chưa bù NLOS bằng Tiny CNN;
-    \item KalmanNet: học hệ số khuếch đại Kalman từ dữ liệu \cite{revach2022};
-    \item CNN-SF-EKF: có Tiny CNN bù bias và sensor fusion nhưng không có tầng đồng thuận $\chi^2$ ưu tiên LOS.
+    \item \textbf{SF-EKF (Baseline):} EKF kết hợp cảm biến (Odometry ở pha dự báo), chỉ dùng khoảng cách UWB thô, chưa bù NLOS;
+    \item \textbf{CNN-EKF:} có Tiny 1D-CNN bù bias và phương sai thích nghi nhưng không có khối tối ưu đồ thị nhân tố;
+    \item \textbf{Pure-FGO:} chỉ tối ưu đồ thị nhân tố cửa sổ trượt, không có tiên nghiệm EKF neo nút gốc.
 \end{itemize}
-Việc tách các biến thể giúp làm rõ vai trò riêng của bù bias và của cơ chế đồng thuận trong kết quả Chương~III.
+Việc tách các biến thể giúp làm rõ vai trò riêng của bù bias, của tối ưu đồ thị nhân tố và của việc neo tiên nghiệm EKF trong kết quả Chương~III.

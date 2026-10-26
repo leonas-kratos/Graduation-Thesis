@@ -7,21 +7,23 @@
 Khóa luận nghiên cứu cải thiện định vị UWB trong nhà dưới tác động của NLOS bằng cách kết hợp mô hình học sâu siêu nhẹ Tiny 1D-CNN với thuật toán bám quỹ đạo FGO-EKF. Các kết quả chính:
 
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Hệ thống và dữ liệu thực nghiệm:} Triển khai trên DecaWave DWM1001 (DW1000 + nRF52832) gắn xe tự hành có Odometry và IMU. Dữ liệu gồm đo tĩnh năm trạng thái kênh (làm rõ sự tăng mạnh phương sai ở NLOS xuyên tường), $140.000$ mẫu động với vector $57$ đặc trưng (50 mẫu CIR quanh First Path + 7 đặc trưng PHY), và hai quỹ đạo đánh giá (vuông $2400\times 3618\text{ mm}$, chữ nhật $8294\times 3609\text{ mm}$).
+    \item \textbf{Hệ thống và dữ liệu thực nghiệm:} Triển khai trên DecaWave DWM1001 (DW1000 + nRF52832) gắn xe tự hành có Odometry và IMU; vector đặc trưng $57$ chiều (50 mẫu CIR quanh First Path + 7 đặc trưng PHY); ba quỹ đạo đánh giá (vuông $2400\times 3618\text{ mm}$, chữ nhật $8294\times 3609\text{ mm}$, chữ nhật có vật cản che Anchor 3 và 4).
 
-    \item \textbf{Tiny 1D-CNN và lượng hóa INT8:} Mô hình dưới khoảng $10.000$ tham số đạt Acc INT8 $95{,}23\%$ (bốn lớp) và $89{,}69\%$ (năm lớp). Sau PTQ INT8, kích thước giảm từ khoảng $42{,}5\text{ KB}$ xuống khoảng $18\text{ KB}$, độ trễ suy luận trên CPU máy tính khoảng $0{,}003\text{ ms}$, chênh lệch độ chính xác so với FP32 nhỏ.
+    \item \textbf{Tiny 1D-CNN và lượng hóa INT8:} Mô hình dưới khoảng $10.000$ tham số phân loại ba trạng thái kênh (LOS / Board / Table) và ước lượng bias cự ly; sau PTQ INT8, kích thước giảm từ khoảng $42{,}4\text{ KB}$ xuống $17{,}92\text{ KB}$ với độ chính xác $92{,}74\%$, chênh lệch so với FP32 dưới $0{,}1$ điểm phần trăm.
 
-    \item \textbf{Thuật toán FGO-EKF:} Kết hợp ba tầng -- Tiny 1D-CNN ước lượng bias và độ tin cậy LOS, đồng thuận kiểm định $\chi^2$ ưu tiên Anchor LOS, và EKF tích hợp Odometry/IMU với phương sai đo thích nghi.
+    \item \textbf{Thuật toán FGO-EKF:} Kết hợp Tiny 1D-CNN bù bias và ước lượng độ tin cậy LOS, EKF với phương sai đo thích nghi ba tầng (LOS, GDOP, $\chi^2$) và tối ưu đồ thị nhân tố cửa sổ trượt $N=4$ được neo bằng tiên nghiệm EKF.
 
-    \item \textbf{Hiệu năng bám quỹ đạo:} So với Baseline EKF, Contour RMSE giảm khoảng $60{,}3\%$ trên quỹ đạo vuông ($216{,}05\rightarrow 85{,}85\text{ mm}$) và khoảng $52{,}6\%$ trên quỹ đạo chữ nhật ($265{,}49\rightarrow 125{,}82\text{ mm}$). Tầng đồng thuận giúp giảm thêm sai số cực đoan so với biến thể chỉ bù bias; trên cùng tập đánh giá, kết quả cũng tốt hơn KalmanNet về chỉ số Contour RMSE.
+    \item \textbf{Hiệu năng bám quỹ đạo:} So với Baseline EKF, P2P MAE giảm $55{,}8\%$ (vuông, $281{,}87\rightarrow 124{,}55\text{ mm}$), $54{,}2\%$ (chữ nhật, $276{,}98\rightarrow 126{,}88\text{ mm}$) và $59{,}3\%$ (Board Rect, $213{,}66\rightarrow 86{,}88\text{ mm}$). Neo tiên nghiệm EKF cải thiện thêm $10{,}2\%$--$31{,}8\%$ so với Pure-FGO, rõ nhất khi hai Anchor bị che trong thời gian dài. Trên quỹ đạo vuông, Pure-FGO nhỉnh hơn nhẹ về Contour MAE.
+
+    \item \textbf{Khả năng chạy thời gian thực:} Chuỗi suy luận CNN bốn Anchor và FGO-EKF trên Raspberry Pi~4 mất khoảng $1{,}74\text{ ms}$ ($3{,}5\%$ chu kỳ $49{,}4\text{ ms}$ ở $20{,}24$ Hz); bộ giải Gauss--Newton hội tụ sau $1$--$2$ vòng lặp.
 \end{enumerate}
 
 \subsection*{2. Hướng phát triển}
 
 \begin{enumerate}[leftmargin=1.5cm]
-    \item Triển khai suy luận INT8 và FGO-EKF thời gian thực trên robot (CMSIS-NN / máy tính biên), đo độ trễ và tiêu thụ năng lượng trên phần cứng đích.
+    \item Triển khai trọn vẹn suy luận INT8 trên vi điều khiển gắn trực tiếp vào nút UWB (CMSIS-NN), đo độ trễ và tiêu thụ năng lượng trên phần cứng đích; mở rộng khảo sát thêm nhiều loại vật cản và khoảng cách đo.
 
-    \item Mở rộng sang kịch bản người mang Tag di chuyển (không có Odometry bánh xe), thích nghi mô hình động và cơ chế đồng thuận.
+    \item Mở rộng sang kịch bản người mang Tag di chuyển (không có Odometry bánh xe), thích nghi mô hình động và phương sai đo.
 
     \item Khảo sát trên chip UWB thế hệ mới tuân IEEE 802.15.4z (ví dụ DW3000), khai thác thêm STS và/hoặc đo góc (AoA/PDoA) nếu phần cứng hỗ trợ.
 \end{enumerate}
