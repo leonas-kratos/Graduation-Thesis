@@ -16,6 +16,14 @@ Chương trình định vị thời gian thực bằng thuật toán đề xuấ
       Cửa sổ trượt W bước (mặc định W=4, ~0.2s), neo EKF tại nút gốc, giải bằng Gauss-Newton.
   - Đầu ra: In nổi bật X: ... mm, Y: ... mm theo thời gian thực.
   - Tự động lưu toàn bộ dữ liệu vào file CSV đến khi người dùng ấn Ctrl+C để dừng thu mẫu.
+
+CHANGELOG (sửa lỗi drift đứng yên):
+  [FIX 1] Trừ bias TRƯỚC khi chiếu 3D->2D (tránh khuếch đại lỗi do hệ số r3d/r2d >> 1).
+  [FIX 2] Khởi tạo bằng cự ly đã bù AI (corr_ranges) thay vì cự ly thô; nhờ đó vị trí
+          khóa ban đầu khớp đúng với nghiệm bộ lọc, loại bỏ drift hội tụ chậm.
+  [FIX 3] Q_base * 0.5 khi đứng yên (v≈0) thay vì * 4.0 — đứng yên nên tin trạng thái hơn.
+  [FIX 4] Sau mỗi lần giải FGO, cập nhật lại buf_priors bằng poses đã tối ưu trước khi
+          cắt W-1 phần tử (tránh neo prior cũ gây kéo bộ lọc về vị trí trước).
 """
 
 import argparse
@@ -120,7 +128,7 @@ def solve_sliding_fgo(
 
                 v = float(c.get("v", 0.0))
                 deg = float(c.get("deg", 0.0))
-                theta = -np.radians(deg)
+                theta = np.radians(deg)
                 delta = np.array([v * np.cos(theta) * dt, v * np.sin(theta) * dt])
 
                 pos_k1 = x[2 * (k + 1): 2 * (k + 1) + 2]
@@ -240,46 +248,57 @@ class RealtimeFGOEKFTracker:
         self.last_ts = now
 
         if v is not None and deg is not None and abs(v) > 0.05:
-            theta = -np.radians(deg)
+            theta = np.radians(deg)
             dx = v * np.cos(theta) * dt
             dy = v * np.sin(theta) * dt
-            self.state = self.state + np.array([dx, dy])
+            # KHÔNG ghi vào self.state ở đây — chỉ tính cục bộ như offline
+            state_pred = self.state + np.array([dx, dy])
             v_scale = 1.0 + (v / 100.0) ** 2
             Q_k = self.Q_base * v_scale * (dt / 0.05)
         else:
-            Q_k = self.Q_base * 4.0 * (dt / 0.05)
+            state_pred = self.state.copy()
+            # [FIX 3] Đứng yên: giảm Q thay vì tăng — tin trạng thái hơn khi không di chuyển
+            Q_k = self.Q_base * 0.5 * (dt / 0.05)
 
-        self.P = self.P + Q_k
-        return self.state.copy(), self.P.copy(), Q_k.copy()
+        P_pred = self.P + Q_k
+        return state_pred, P_pred, Q_k
 
     def process_cycle(self, cycle_t, v, deg, cycle_ranges_3d, cycle_biases, cycle_plos):
         """
         Xử lý 1 chu kỳ UWB hoàn chỉnh (gồm đủ các anchor):
-          1. Chiếu 3D -> 2D theo h=1200mm.
-          2. Bù bias AI -> cự ly 2D hiệu chỉnh.
-          3. Nếu chưa khởi tạo: Dùng LSE 4-Anchor khóa ngay vị trí ban đầu (0s chờ).
-          4. Dự báo EKF + Tính GDOP + NIS Gating.
-          5. Tối ưu đồ thị nhân tố FGO cửa sổ trượt W bước.
+          1. [FIX 1] Trừ bias TRƯỚC khi chiếu 3D->2D để tránh khuếch đại sai số.
+          2. [FIX 2] Khởi tạo bằng nghiệm LSE từ cự ly đã bù AI.
+          3. Dự báo EKF + Tính GDOP + NIS Gating.
+          4. [FIX 4] Sau FGO: cập nhật buf_priors = poses tối ưu trước khi slide.
         """
-        # 1. Chiếu 3D -> 2D (cự ly thô không bù AI)
+        # [FIX 1] Trừ bias AI TRƯỚC rồi mới chiếu 3D -> 2D
+        # Đảm bảo cự ly thô (raw_ranges_2d) và cự ly bù AI (corr_ranges_2d)
+        # đều dùng cùng một công thức chiếu, chỉ khác nhau đầu vào r_3d.
         raw_ranges_2d = {}
         corr_ranges_2d = {}
         for aid in self.anchor_keys:
             if aid not in cycle_ranges_3d:
                 continue
-            r3d = cycle_ranges_3d[aid]
-            r2d = self.project_3d_to_2d(r3d)
-            raw_ranges_2d[aid] = r2d
-            b_hat = cycle_biases.get(aid, 0.0)
-            corr_ranges_2d[aid] = max(10.0, r2d - b_hat)
+            r3d = float(cycle_ranges_3d[aid])
+            b_hat = float(cycle_biases.get(aid, 0.0))
 
-        # Giải LSE thô 4 anchor (chuẩn Baseline không AI) làm tham chiếu độc lập
+            # Cự ly thô 2D (không bù AI) — dùng cho baseline LSE
+            raw_ranges_2d[aid] = self.project_3d_to_2d(r3d)
+
+            # [FIX 1] Trừ bias trên miền 3D trước khi chiếu, tránh hệ số r3d/r2d khuếch đại lỗi
+            r3d_corr = max(self.anchor_height + 10.0, r3d - b_hat)
+            corr_ranges_2d[aid] = self.project_3d_to_2d(r3d_corr)
+
+        # Giải LSE thô 4 anchor (Baseline không AI) làm tham chiếu độc lập
         pos_lse = solve_lse_full(self.anchor_keys, self.anchors, raw_ranges_2d)
 
-        # 3. Khóa vị trí tức thì bằng LSE 4 anchor ngay từ chu kỳ đầu tiên
+        # [FIX 2] Khởi tạo bằng nghiệm LSE từ cự ly đã bù AI
+        # Đảm bảo vị trí khóa ban đầu khớp với nghiệm bộ lọc → không có drift hội tụ
         if not self.initialized:
-            if pos_lse is not None:
-                self.initialize(pos_lse, timestamp=cycle_t)
+            pos_corr_lse = solve_lse_full(self.anchor_keys, self.anchors, corr_ranges_2d)
+            init_pos = pos_corr_lse if pos_corr_lse is not None else pos_lse
+            if init_pos is not None:
+                self.initialize(init_pos, timestamp=cycle_t)
             return self.state.copy(), pos_lse, corr_ranges_2d
 
         # 4. Dự báo EKF từ trạng thái đã khóa chính xác
@@ -307,7 +326,7 @@ class RealtimeFGOEKFTracker:
             c_factor = 1.0 if nis <= chi2_thresh else (chi2_thresh / nis)
             c_weights[aid] = float(np.clip(c_factor, 0.02, 1.0))
 
-        # 5. Đẩy vào sliding window buffer
+        # 5. Đẩy vào sliding window buffer (push TRƯỚC, slide SAU — giống offline)
         self.buf_cycles.append({"t": cycle_t, "v": v, "deg": deg})
         self.buf_priors.append(x_pred)
         self.buf_P_preds.append(P_pred)
@@ -316,34 +335,61 @@ class RealtimeFGOEKFTracker:
         self.buf_plos.append(cycle_plos)
         self.buf_gdop.append(gdop)
 
-        # Giới hạn kích thước cửa sổ trượt W
-        if len(self.buf_cycles) > self.window_size:
-            self.buf_cycles.pop(0)
-            self.buf_priors.pop(0)
-            self.buf_P_preds.pop(0)
-            self.buf_corr_r.pop(0)
-            self.buf_cw.pop(0)
-            self.buf_plos.pop(0)
-            self.buf_gdop.pop(0)
+        W = self.window_size
 
-        # 6. Tối ưu đồ thị nhân tố FGO trên cửa sổ trượt
-        poses, P_last = solve_sliding_fgo(
-            self.buf_cycles,
-            self.buf_priors,
-            self.buf_P_preds,
-            self.anchor_keys,
-            self.anchors,
-            self.buf_corr_r,
-            self.buf_cw,
-            self.buf_plos,
-            Q_odom=Q_k,
-            R_base=self.R_base,
-            gdop_list=self.buf_gdop,
-            n_iter=4
-        )
+        # 6. Chỉ gọi FGO khi đủ W bước — giống hệt offline
+        if len(self.buf_cycles) >= W:
+            poses, P_last = solve_sliding_fgo(
+                self.buf_cycles[-W:],
+                self.buf_priors[-W:],
+                self.buf_P_preds[-W:],
+                self.anchor_keys,
+                self.anchors,
+                self.buf_corr_r[-W:],
+                self.buf_cw[-W:],
+                self.buf_plos[-W:],
+                Q_odom=Q_k,
+                R_base=self.R_base,
+                gdop_list=self.buf_gdop[-W:],
+                n_iter=4,
+            )
+            self.state = poses[-1].copy()
+            self.P = P_last.copy()
 
-        self.state = poses[-1].copy()
-        self.P = P_last.copy()
+            # [FIX 4] Cập nhật buf_priors bằng poses đã tối ưu TRƯỚC khi cắt W-1 phần tử.
+            # Tránh neo prior cũ (x_pred thô) kéo bộ lọc về vị trí trước.
+            offset = len(self.buf_cycles) - W
+            for i in range(W):
+                self.buf_priors[offset + i] = poses[i].copy()
+
+            # Slide: giữ lại W-1 phần tử (giống offline buf = buf[-(W-1):])
+            self.buf_cycles  = self.buf_cycles[-(W - 1):]
+            self.buf_priors  = self.buf_priors[-(W - 1):]
+            self.buf_P_preds = self.buf_P_preds[-(W - 1):]
+            self.buf_corr_r  = self.buf_corr_r[-(W - 1):]
+            self.buf_cw      = self.buf_cw[-(W - 1):]
+            self.buf_plos    = self.buf_plos[-(W - 1):]
+            self.buf_gdop    = self.buf_gdop[-(W - 1):]
+
+        else:
+            # Chưa đủ window: EKF sequential update thông thường (giống offline)
+            self.state = x_pred.copy()
+            self.P = P_pred.copy()
+            for aid in sorted(self.anchor_keys,
+                              key=lambda a: c_weights.get(a, 1.0), reverse=True):
+                if aid not in corr_ranges_2d:
+                    continue
+                pa = self.anchors[aid]
+                pred_dist = float(np.linalg.norm(self.state - pa))
+                if pred_dist < 1e-4:
+                    continue
+                H_row = ((self.state - pa) / pred_dist).reshape(1, 2)
+                R_k = self.R_base / max(1e-3, c_weights.get(aid, 1.0))
+                inn = corr_ranges_2d[aid] - pred_dist
+                S = float((H_row @ self.P @ H_row.T + R_k)[0, 0])
+                K = (self.P @ H_row.T) / S
+                self.state = self.state + (K * inn).flatten()
+                self.P = (np.eye(2) - K @ H_row) @ self.P
 
         return self.state.copy(), pos_lse, corr_ranges_2d
 
@@ -468,7 +514,7 @@ def main():
     tracker = RealtimeFGOEKFTracker(anchors, anchor_height=args.height, window_size=args.window)
 
     # ── BƯỚC KHÓA VỊ TRÍ BAN ĐẦU: Thu thập đủ 4 Anchor để giải LSE trước khi in ─
-    print("⏳ Đang nhận tín hiệu 4 Anchor để khóa vị trí ban đầu bằng 4-Anchor LSE...")
+    print("⏳ Đang nhận tín hiệu 4 Anchor để khóa vị trí ban đầu bằng 4-Anchor LSE (bù AI)...")
     warmup_ranges = {}
     warmup_biases = {}
     warmup_plos = {}
@@ -512,7 +558,7 @@ def main():
         if len(warmup_ranges) >= len(anchor_keys):
             break
 
-    # Khóa ngay vị trí xuất phát chính xác
+    # Khóa ngay vị trí xuất phát chính xác (bằng cự ly đã bù AI qua process_cycle)
     cur_pos, cur_lse, _ = tracker.process_cycle(
         cycle_t=time.time(),
         v=0.0,
@@ -523,7 +569,7 @@ def main():
     )
     if robot_reader:
         robot_reader.reset_yaw_zero()
-    print(f"🎯 ĐÃ KHÓA VỊ TRÍ XUẤT PHÁT (4-Anchor LSE): X = {cur_pos[0]:.1f} mm ({cur_pos[0]/1000.0:.3f} m), Y = {cur_pos[1]:.1f} mm ({cur_pos[1]/1000.0:.3f} m)")
+    print(f"🎯 ĐÃ KHÓA VỊ TRÍ XUẤT PHÁT (4-Anchor LSE + bù AI): X = {cur_pos[0]:.1f} mm ({cur_pos[0]/1000.0:.3f} m), Y = {cur_pos[1]:.1f} mm ({cur_pos[1]/1000.0:.3f} m)")
     print("🧭 ĐÃ RESET GÓC HƯỚNG YAW VỀ 0.0° (Khóa mốc hướng xuất phát theo bản đồ)")
 
     print("-" * 72)
@@ -645,9 +691,10 @@ def main():
                 else:
                     state_str = "NLOS (Table)"
 
-            # Hạ 3D về 2D với h = 1200mm
-            r2d = tracker.project_3d_to_2d(rng_raw)
-            rng_corr_2d = max(10.0, r2d - bias_hat)
+            # [FIX 1] Chiếu 3D->2D sau khi đã trừ bias (nhất quán với process_cycle)
+            r2d = tracker.project_3d_to_2d(rng_raw)  # thô, dùng cho CSV
+            r3d_corr_csv = max(tracker.anchor_height + 10.0, rng_raw - bias_hat)
+            rng_corr_2d = tracker.project_3d_to_2d(r3d_corr_csv)
 
             curr_cycle_ranges[aid] = rng_raw
             curr_cycle_biases[aid] = bias_hat
@@ -665,6 +712,9 @@ def main():
                     cycle_plos=curr_cycle_plos
                 )
                 anchors_in_cycle.clear()
+                curr_cycle_ranges.clear()
+                curr_cycle_biases.clear()
+                curr_cycle_plos.clear()
             elif cur_pos is None:
                 cur_pos = tracker.state.copy()
 
