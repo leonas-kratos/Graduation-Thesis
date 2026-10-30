@@ -5,9 +5,9 @@
 
 Quy trình được tổ chức thành hai giai đoạn tách biệt về thời điểm và môi trường thực thi.
 
-\textbf{Giai đoạn ngoại tuyến (máy tính):} Thu thập CIR/PHY và dữ liệu chuyển động; trích xuất vector $57$ chiều; chuẩn hóa; huấn luyện Tiny 1D-CNN (phân loại và/hoặc đa nhiệm); lượng hóa INT8; đánh giá phân loại và chạy mô phỏng/đánh giá quỹ động FGO-EKF trên dữ liệu ghi sẵn.
+\textbf{Giai đoạn ngoại tuyến (máy tính):} Thu thập CIR/PHY và dữ liệu chuyển động của robot; trích xuất vector $57$ chiều; chuẩn hóa Z-score; huấn luyện mô hình Tiny 1D-CNN đa nhiệm (phân loại LOS/NLOS và hồi quy Range Bias); lượng hóa INT8; đánh giá độ chính xác suy luận và kiểm thử thuật toán CNN-EKF trên dữ liệu ghi sẵn.
 
-\textbf{Giai đoạn tại biên (thời gian thực):} Toàn bộ chuỗi suy luận Tiny 1D-CNN và FGO-EKF chạy trực tiếp trên máy tính biên Raspberry Pi~4 gắn robot với tần số khoảng $20{,}24$ Hz; mô hình INT8 được nạp riêng lên vi điều khiển STM32F401RET6 để đo thử nghiệm khả năng triển khai (kích thước bộ nhớ, thời gian suy luận) như một bài kiểm chứng tính khả thi.
+\textbf{Giai đoạn tại biên (thời gian thực):} Toàn bộ chuỗi suy luận Tiny 1D-CNN (được tối ưu hóa bằng công cụ thuần Pure NumPy C-BLAS) và bộ lọc thích nghi CNN-EKF chạy trực tiếp trên máy tính biên Raspberry Pi~4 gắn trên robot xe tự hành ở tần số $20{,}24$ Hz; vi điều khiển STM32 ghi nhận và truyền thông dữ liệu Odometry/IMU. Đồng thời, mô hình INT8 được nạp thử nghiệm lên vi điều khiển STM32F401RET6 để kiểm chứng kích thước bộ nhớ và độ trễ nhúng.
 
 Các bước chính được tóm tắt trong Bảng~\ref{tab:pipeline_steps}.
 
@@ -26,16 +26,16 @@ Các bước chính được tóm tắt trong Bảng~\ref{tab:pipeline_steps}.
         4 & Huấn luyện Tiny 1D-CNN (phân loại / đa nhiệm) & Máy tính & Trọng số FP32 & Đã thực hiện \\
         5 & Lượng hóa PTQ INT8 (TFLite) & Máy tính & Mô hình $\sim 18\text{ KB}$ & Đã thực hiện \\
         6 & Đánh giá phân loại FP32/INT8 & Máy tính & Acc, F1, latency & Đã thực hiện \\
-        7 & Hiện thực và đánh giá FGO-EKF trên quỹ đạo ghi sẵn & Máy tính & P2P/Contour error & Đã thực hiện \\
-        8 & Nhúng suy luận INT8 + FGO-EKF thời gian thực trên robot & MCU / máy tính biên & Định vị online & Hướng phát triển \\
+        7 & Đánh giá CNN-EKF trên 3 tập mẫu quỹ đạo & Máy tính & P2P/Contour error & Đã thực hiện \\
+        8 & Đánh giá thực nghiệm 3 lần chạy thật trên Pi 4 & Raspberry Pi 4 + Xe AGV & Độ lặp lại, Phương sai & Đã thực hiện \\
         \bottomrule
     \end{tabular}%
     }
 \end{table}
 
-\figplaceholder{fig:pipeline_overview}{Sơ đồ quy trình từ thu thập dữ liệu đến đánh giá FGO-EKF và hướng triển khai nhúng}{Vẽ flowchart 8 bước tương ứng bảng quy trình}
+\figplaceholder{fig:pipeline_overview}{Sơ đồ quy trình từ thu thập dữ liệu đến đánh giá CNN-EKF và triển khai thời gian thực trên xe tự hành}{Vẽ flowchart 8 bước tương ứng bảng quy trình}
 
-Trong phạm vi khóa luận, các bước 1--7 đã được thực hiện và báo cáo ở Chương~III. Bước 8 là hướng phát triển tiếp theo; các số liệu độ trễ suy luận hiện tại chủ yếu đo trên CPU máy tính với runtime TensorFlow Lite, chưa phải đo đầy đủ trên MCU đích.
+Trong phạm vi khóa luận, toàn bộ các bước 1--8 đã được thực hiện trọn vẹn và báo cáo chi tiết ở Chương~III.
 
 \subsubsection{Kết luận chương II}
 
@@ -44,9 +44,9 @@ Chương này đã trình bày phương pháp đề xuất với các điểm ch
 \begin{itemize}[leftmargin=1.5cm]
     \item Đầu vào là vector $57$ chiều (cửa sổ CIR $50$ mẫu quanh FP kết hợp $7$ đặc trưng PHY), được chuẩn hóa Z-score trước khi đưa vào mạng.
 
-    \item Kiến trúc Tiny 1D-CNN dùng xương sống Conv1D siêu nhẹ (dưới khoảng $10.000$ tham số), có thể mở rộng thành đa nhiệm với nhánh phân loại trạng thái kênh và nhánh hồi quy Range Bias; mô hình được lượng hóa INT8 để hướng tới triển khai nhúng.
+    \item Kiến trúc Tiny 1D-CNN dùng xương sống Conv1D siêu nhẹ (dưới khoảng $10.000$ tham số), mở rộng thành cấu trúc đa nhiệm với nhánh phân loại trạng thái kênh và nhánh hồi quy Range Bias; mô hình được lượng hóa INT8 để tối ưu hóa tài nguyên phần cứng.
 
-    \item Thuật toán FGO-EKF kết hợp ba khối: bù khoảng cách bằng Tiny 1D-CNN, EKF với phương sai đo thích nghi ba tầng (độ tin cậy LOS, GDOP, kiểm định $\chi^2$), và tối ưu đồ thị nhân tố cửa sổ trượt ($N=4$) được neo bằng tiên nghiệm EKF.
+    \item Thuật toán CNN-EKF tích hợp hài hòa hai cơ chế: bù trừ sai lệch cự ly từ mạng nơ-ron và bộ lọc Kalman mở rộng với ma trận phương sai đo thích nghi ba tầng (độ tin cậy LOS, GDOP và kiểm định $\chi^2$ NIS), kết hợp đồng bộ hóa ma trận nhiễu quá trình $Q_k$ theo bước thời gian thực tế $\Delta t$.
 
-    \item Quy trình phát triển tách rõ phần đã đánh giá ngoại tuyến và phần triển khai thời gian thực còn lại, bảo đảm các kết luận ở Chương~III gắn với số liệu đã kiểm chứng.
+    \item Quy trình phát triển gồm hai giai đoạn rõ ràng: đánh giá ngoại tuyến trên máy tính và triển khai thời gian thực tại biên trên Raspberry Pi 4 kết hợp nền tảng xe tự hành.
 \end{itemize}

@@ -64,11 +64,18 @@ A_1 &= (0,\; 0)\text{ mm}, &\quad A_2 &= (0,\; 5909)\text{ mm}, \\
 A_3 &= (10236,\; 5909)\text{ mm}, &\quad A_4 &= (10236,\; 0)\text{ mm}
 \end{aligned}
 \end{equation}
-Tag UWB được gắn trên xe tự hành và di chuyển theo các quỹ đạo khép kín trong phòng với các vật cản thực tế phân bố ngẫu nhiên (bàn làm việc, bảng biểu, người di chuyển):
+Tag UWB được gắn trên xe tự hành và di chuyển theo các quỹ đạo khép kín trong phòng với các vật cản thực tế phân bố ngẫu nhiên (bàn làm việc, bảng biểu, người di chuyển). Quá trình di chuyển của xe được điều khiển trực tiếp bởi người vận hành với vận tốc trung bình thực tế khoảng $0{,}17\text{ m/s}$ (xe chuyển động không đều, có các giai đoạn tăng tốc, hãm dừng và giảm tốc vào cua $90^\circ$).
+
+Các đợt thực nghiệm chuyển động được thiết kế thành hai kịch bản rõ ràng:
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textit{Quỹ đạo thẳng ($6163\text{ mm}$):} Xe chuyển động thẳng tịnh tiến từ tọa độ $(301, 789)\text{ mm}$ đến $(6163, 789)\text{ mm}$, gồm $3.621$ mẫu chu kỳ đo. Tập dữ liệu này được sử dụng để huấn luyện mô hình Tiny CNN học quan hệ hồi quy giữa đặc trưng xung CIR/PHY và độ lệch cự ly thực tế (Range Bias $\hat{b}_i$).
-    \item \textit{Quỹ đạo vuông ($2400 \times 3618\text{ mm}$):} Xe xuất phát từ tọa độ $(6163, 789)\text{ mm}$ và hoàn thành vòng di chuyển khép kín, ghi nhận $6.281$ mẫu chu kỳ đo.
-    \item \textit{Quỹ đạo chữ nhật ($8294 \times 3609\text{ mm}$):} Xe xuất phát từ $(301, 789)\text{ mm}$ và di chuyển theo chu vi chữ nhật bao quát diện tích lớn của phòng thí nghiệm, ghi nhận $11.371$ mẫu chu kỳ đo.
+    \item \textbf{Kịch bản 1 -- Thu mẫu huấn luyện và kiểm thử mô hình (Offline Dataset):} Đo đạc trên 3 trường hợp quỹ đạo điển hình nhằm thu thập mẫu và kiểm thử khả năng thích nghi của giải thuật, trong đó mỗi trường hợp được đo đúng một lần độc lập:
+    \begin{itemize}
+        \item \textit{Quỹ đạo vuông ($2400 \times 3618\text{ mm}$):} Xe xuất phát từ $(6163, 789)\text{ mm}$, hoàn thành một vòng khép kín trong $77{,}48\text{ s}$, ghi nhận $6.280$ dòng CIR ($1.570$ chu kỳ 4-Anchor).
+        \item \textit{Quỹ đạo chữ nhật ($8294 \times 3609\text{ mm}$):} Xe xuất phát từ $(301, 789)\text{ mm}$, di chuyển qua vùng Fresnel bị che chắn bởi cụm bàn học lớn ở giữa phòng, hoàn thành vòng trong $140{,}59\text{ s}$, ghi nhận $11.370$ dòng CIR ($2.842$ chu kỳ 4-Anchor).
+        \item \textit{Quỹ đạo chữ nhật có tấm bảng cản (Board Rectangle):} Xe di chuyển trong $113{,}67\text{ s}$ với hai tấm bảng gỗ dày che trực tiếp liên kết tới Anchor $A_3$ và $A_4$, ghi nhận $9.199$ dòng CIR ($2.299$ chu kỳ 4-Anchor).
+    \end{itemize}
+
+    \item \textbf{Kịch bản 2 -- Chạy thực tế trên xe tự hành (Realtime Car Runs):} Nhằm đánh giá độ chính xác và kiểm chứng tính ổn định (độ lặp lại) của thuật toán đề xuất khi vận hành trên thiết bị nhúng Raspberry Pi 4, hệ thống thực hiện chạy thực nghiệm lặp lại 3 lần độc lập trên quỹ đạo chữ nhật chuẩn của phòng thí nghiệm ($8610 \times 3180\text{ mm}$). Mỗi lần chạy ghi nhận từ $14.000$ đến hơn $15.000$ mẫu CIR (kéo dài hơn $3$ phút), đủ lớn để kiểm tra thống kê về sai số trung bình, trung vị và phương sai qua các lần chạy.
 \end{itemize}
 
 \subsubsection{Định dạng dữ liệu ghi nhận và trích xuất đặc trưng}

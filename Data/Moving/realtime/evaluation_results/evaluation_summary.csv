@@ -1,0 +1,13 @@
+file,trajectory,algorithm,RMSE_cm,Mean_cm,Median_cm,P95_cm,Max_cm,N
+cnn_ekf_realtime_20261027_203008.csv,realtime,CNNEKF,9.65,7.85,6.83,19.0,29.9,15079
+cnn_ekf_realtime_20261027_203008.csv,realtime,LSE,26.7,20.12,15.33,53.51,126.58,15079
+cnn_ekf_realtime_20261029_172604.csv,realtime,CNNEKF,9.78,7.79,6.65,18.3,42.77,15036
+cnn_ekf_realtime_20261029_172604.csv,realtime,LSE,24.59,18.31,13.82,52.62,127.84,15036
+cnn_ekf_realtime_20261029_173000.csv,realtime,CNNEKF,9.51,7.71,6.65,18.33,29.24,15301
+cnn_ekf_realtime_20261029_173000.csv,realtime,LSE,26.33,20.15,16.41,51.9,166.86,15301
+ekf_realtime_20261027_191142.csv,realtime,EKF,19.19,15.39,13.15,35.09,68.69,9136
+ekf_realtime_20261027_191142.csv,realtime,LSE,24.38,18.04,13.46,52.03,115.99,9136
+ekf_realtime_20261029_173459.csv,realtime,EKF,22.37,17.64,15.06,43.05,81.28,14403
+ekf_realtime_20261029_173459.csv,realtime,LSE,26.05,19.6,15.55,52.01,130.32,14403
+ekf_realtime_20261029_174318.csv,realtime,EKF,21.23,16.92,13.77,40.49,67.84,14636
+ekf_realtime_20261029_174318.csv,realtime,LSE,24.54,18.54,14.71,49.34,118.76,14636

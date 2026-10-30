@@ -1,16 +1,16 @@
 \subsection{Kết luận chương III}
 \label{sec:ketluan3}
 
-Chương này đã trình bày hệ thống thực nghiệm, quy trình huấn luyện--lượng hóa Tiny 1D-CNN và kết quả đánh giá trên bài toán phân loại trạng thái kênh cũng như bám quỹ đạo động. Các kết quả chính:
+Chương này đã trình bày toàn diện hệ thống thực nghiệm, quy trình huấn luyện--lượng hóa mô hình Tiny 1D-CNN và kết quả đánh giá thực tế của thuật toán định vị đề xuất CNN-EKF. Các kết luận chính bao gồm:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item Đo cự ly tĩnh xác nhận Board gây bias ${\sim}562\text{ mm}$ và Table gây bias ${\sim}187\text{ mm}$ so với LOS ($\text{MAE} = 21{,}30\text{ mm}$), khẳng định sự cần thiết của bước nhận diện và bù trước khi đưa vào bộ lọc.
+    \item \textbf{Đo cự ly tĩnh:} Kết quả đo thực nghiệm xác nhận sai lệch hệ thống nghiêm trọng do vật cản gây ra (Board gây bias ${\sim}562\text{ mm}$, Table gây bias ${\sim}187\text{ mm}$ so với mức chuẩn của LOS là $\text{MAE} = 21{,}30\text{ mm}$), chứng minh tính bắt buộc của bước nhận diện và bù trừ sai số trước khi dung hợp bộ lọc.
 
-    \item Tiny 1D-CNN ba lớp (LOS / Board / Table) đạt Acc FP32 $= 92{,}79\%$; sau PTQ INT8 kích thước giảm còn $17{,}92\text{ KB}$ với chênh lệch độ chính xác $< 0{,}1\%$.
+    \item \textbf{Hiệu năng mô hình học sâu nhúng:} Mô hình Tiny 1D-CNN đạt độ chính xác phân loại $92{,}79\%$ ở định dạng FP32; sau lượng hóa PTQ INT8, kích thước giảm mạnh xuống còn $17{,}92\text{ KB}$ (nén $2{,}37$ lần) với độ chính xác đạt $92{,}74\%$ (chênh lệch dưới $0{,}1\%$), đáp ứng hoàn hảo yêu cầu cài đặt trên bộ nhớ của các vi điều khiển STM32/Cortex-M4.
 
-    \item FGO-EKF ($N=4$) giảm P2P MAE từ $54{,}2\%$ đến $59{,}3\%$ so với SF-EKF trên cả ba quỹ đạo; việc neo cửa sổ đồ thị nhân tố bằng tiên nghiệm EKF cho cải thiện thêm $10{,}2\%$--$31{,}8\%$ so với Pure-FGO.
+    \item \textbf{Đánh giá Kịch bản 1 (3 tập mẫu quỹ đạo):} Thuật toán đề xuất CNN-EKF giảm rõ rệt sai số bám quỹ đạo so với Baseline EKF (Contour RMSE giảm $59{,}9\%$ trên quỹ đạo vuông, $53{,}2\%$ trên chữ nhật có bàn cản, và $36{,}2\%$ trên chữ nhật có bảng cản), chứng minh khả năng triệt tiêu trôi dạt do NLOS của tầng bù Range Bias và kiểm định phương sai ba tầng.
 
-    \item Trên kịch bản vật cản Board (Anchor 3 và 4 bị che đồng thời khoảng $45$ s), FGO-EKF đạt $\text{P2P MAE} = 86{,}88\text{ mm}$ và $\text{Contour MAE} = 62{,}13\text{ mm}$, so với $213{,}66\text{ mm}$ của SF-EKF và $131{,}33\text{ mm}$ của CNN-EKF.
+    \item \textbf{Đánh giá Kịch bản 2 (3 lần chạy thật trên xe tự hành):} Trong điều kiện xe chạy thực tế với vận tốc trung bình khoảng $0{,}17\text{ m/s}$ (chuyển động không đều do người điều khiển), CNN-EKF đạt độ chính xác xuất sắc với RMSE trung vị chỉ **$9{,}65\text{ cm}$** ($96{,}5\text{ mm}$) và sai số trung vị chỉ **$6{,}71\text{ cm}$**. Phương sai sai số qua 3 lần chạy đạt mức siêu nhỏ **$0{,}0182\text{ cm}^2$** (độ lệch chuẩn $\pm 0{,}14\text{ cm}$), chứng minh tính ổn định và độ lặp lại vượt bậc (ổn định hơn EKF gấp 142 lần).
 
-    \item Khảo sát cửa sổ $N=1\ldots4$ cho thấy bước nhảy lớn nhất ở $N=1\rightarrow 2$ ($16$--$29\%$); toàn bộ chuỗi suy luận trên Raspberry Pi~4 chỉ tốn khoảng $1{,}74\text{ ms}$ mỗi chu kỳ đo $49{,}4\text{ ms}$.
+    \item \textbf{Tính khả thi thực thi thời gian thực:} Toàn bộ chuỗi suy luận 4 Anchor và bộ lọc CNN-EKF trên máy tính biên Raspberry Pi~4 chỉ tiêu tốn khoảng $1{,}2\text{ ms}$ cho mỗi chu kỳ đo $49{,}4\text{ ms}$ ở tần số $20{,}24\text{ Hz}$ (chiếm chưa đầy $2{,}5\%$ năng lực CPU), bảo đảm tính đáp ứng thời gian thực tuyệt đối cho bài toán dẫn đường robot tự hành.
 \end{itemize}

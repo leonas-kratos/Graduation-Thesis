@@ -1,13 +1,13 @@
 \contentsline {figure}{\numberline {1.1}{\ignorespaces Dạng sóng CIR đầy đủ 1016 điểm mẫu của một số trạng thái kênh truyền thu thập trên DWM1001, kèm cửa sổ 50 mẫu quanh xung đầu tiên}}{8}{figure.caption.4}%
 \contentsline {figure}{\numberline {1.2}{\ignorespaces Phóng to cửa sổ 50 mẫu quanh xung đầu tiên của các trạng thái kênh truyền}}{9}{figure.caption.5}%
 \contentsline {figure}{\numberline {2.1}{\ignorespaces Sơ đồ kiến trúc Tiny 1D-CNN đa nhiệm (xương sống Conv1D dùng chung và hai nhánh đầu ra)}}{17}{figure.caption.8}%
-\contentsline {figure}{\numberline {2.2}{\ignorespaces Sơ đồ tổng quan thuật toán FGO-EKF: Tiny 1D-CNN, EKF thích nghi và tối ưu hóa đồ thị nhân tố cửa sổ trượt neo bằng tiên nghiệm EKF}}{19}{figure.caption.9}%
-\contentsline {figure}{\numberline {2.3}{\ignorespaces Sơ đồ quy trình từ thu thập dữ liệu đến đánh giá FGO-EKF và hướng triển khai nhúng}}{22}{figure.caption.11}%
-\contentsline {figure}{\numberline {3.1}{\ignorespaces Đường cong mất mát / độ chính xác trên tập huấn luyện và kiểm định}}{28}{figure.caption.15}%
-\contentsline {figure}{\numberline {3.2}{\ignorespaces Phân bố sai số cự ly (thô, bias dự đoán và sau hiệu chỉnh) theo điều kiện: (a) LOS, (b) Board NLOS, (c) Table NLOS, (d) đa đường/góc, (e) quỹ đạo Board Rectangle, (f) toàn bộ kịch bản.}}{30}{figure.caption.17}%
-\contentsline {figure}{\numberline {3.3}{\ignorespaces Dạng sóng CIR quanh xung đầu tiên (FP) của ba trạng thái kênh: (a) LOS, (b) vật cản Table (NLOS nhẹ), (c) vật cản Board (NLOS nặng). Vùng tô màu là cửa sổ đầu vào $50$ mẫu $[\text {FP}-2,\ \text {FP}+47]$.}}{31}{figure.caption.18}%
-\contentsline {figure}{\numberline {3.4}{\ignorespaces Ma trận nhầm lẫn trên tập kiểm tra (FP32 và INT8)}}{32}{figure.caption.20}%
-\contentsline {figure}{\numberline {3.5}{\ignorespaces So sánh quỹ đạo 2D thực nghiệm giữa các phương pháp: (a) Vuông ($2400{\times }3618$ mm), (b) Chữ nhật ($8294{\times }3609$ mm), (c) Board Rect (vật cản Anchor 3 và 4).}}{33}{figure.caption.22}%
-\contentsline {figure}{\numberline {3.6}{\ignorespaces Sai số tức thời theo thời gian trên ba quỹ đạo: $e_x(t)$ (cột trái), $e_y(t)$ (cột giữa) và sai số Euclid $\lVert e(t)\rVert _2$ (cột phải).}}{33}{figure.caption.23}%
-\contentsline {figure}{\numberline {3.7}{\ignorespaces Tọa độ $x(t)$ (cột trái) và $y(t)$ (cột phải) ước lượng so với tham chiếu trên ba quỹ đạo.}}{34}{figure.caption.24}%
-\contentsline {figure}{\numberline {3.8}{\ignorespaces Hàm phân bố tích lũy (CDF) của sai số P2P và Contour trên ba kịch bản thực nghiệm.}}{34}{figure.caption.25}%
+\contentsline {figure}{\numberline {2.2}{\ignorespaces Sơ đồ tổng quan thuật toán định vị đề xuất CNN-EKF: Tiny 1D-CNN đa nhiệm bù Range Bias, ước lượng xác suất $p_{\text {LOS}}$ và bộ lọc EKF với ma trận phương sai đo thích nghi ba tầng}}{19}{figure.caption.9}%
+\contentsline {figure}{\numberline {2.3}{\ignorespaces Sơ đồ quy trình từ thu thập dữ liệu đến đánh giá CNN-EKF và triển khai thời gian thực trên xe tự hành}}{23}{figure.caption.11}%
+\contentsline {figure}{\numberline {3.1}{\ignorespaces Đường cong mất mát / độ chính xác trên tập huấn luyện và kiểm định}}{30}{figure.caption.15}%
+\contentsline {figure}{\numberline {3.2}{\ignorespaces Phân bố sai số cự ly (thô, bias dự đoán và sau hiệu chỉnh) theo điều kiện: (a) LOS, (b) Board NLOS, (c) Table NLOS, (d) đa đường/góc, (e) quỹ đạo Board Rectangle, (f) toàn bộ kịch bản.}}{32}{figure.caption.17}%
+\contentsline {figure}{\numberline {3.3}{\ignorespaces Dạng sóng CIR quanh xung đầu tiên (FP) của ba trạng thái kênh: (a) LOS, (b) vật cản Table (NLOS nhẹ), (c) vật cản Board (NLOS nặng). Vùng tô màu là cửa sổ đầu vào $50$ mẫu $[\text {FP}-2,\ \text {FP}+47]$.}}{33}{figure.caption.18}%
+\contentsline {figure}{\numberline {3.4}{\ignorespaces Ma trận nhầm lẫn trên tập kiểm tra (FP32 và INT8)}}{34}{figure.caption.20}%
+\contentsline {figure}{\numberline {3.5}{\ignorespaces So sánh quỹ đạo 2D thực nghiệm giữa các phương pháp: (a) Vuông ($2400{\times }3618$ mm), (b) Chữ nhật ($8294{\times }3609$ mm), (c) Board Rect (vật cản Anchor 3 và 4).}}{35}{figure.caption.22}%
+\contentsline {figure}{\numberline {3.6}{\ignorespaces Sai số tức thời theo thời gian trên ba quỹ đạo: $e_x(t)$ (cột trái), $e_y(t)$ (cột giữa) và sai số Euclid $\lVert e(t)\rVert _2$ (cột phải).}}{35}{figure.caption.23}%
+\contentsline {figure}{\numberline {3.7}{\ignorespaces Tọa độ $x(t)$ (cột trái) và $y(t)$ (cột phải) ước lượng so với tham chiếu trên ba quỹ đạo.}}{36}{figure.caption.24}%
+\contentsline {figure}{\numberline {3.8}{\ignorespaces Hàm phân bố tích lũy (CDF) của sai số P2P và Contour trên ba kịch bản thực nghiệm.}}{36}{figure.caption.25}%

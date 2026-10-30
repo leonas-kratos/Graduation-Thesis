@@ -562,9 +562,9 @@ def run_cnn_ekf_tracking(cycles, anchor_keys, anchors, init_pos, model=None, sca
             dx = v * np.cos(theta_rad) * dt
             dy = v * np.sin(theta_rad) * dt
             state = state + np.array([dx, dy])
-            Q_k = Q_base * (1.0 + (v / 100.0)**2)
+            Q_k = Q_base * (1.0 + (v / 100.0)**2) * (dt / 0.05)
         else:
-            Q_k = Q_base * 4.0
+            Q_k = Q_base * 4.0 * (dt / 0.05)
 
         P = P + Q_k
 

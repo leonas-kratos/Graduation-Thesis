@@ -4,26 +4,30 @@
 
 \subsection*{1. Kết luận}
 
-Khóa luận nghiên cứu cải thiện định vị UWB trong nhà dưới tác động của NLOS bằng cách kết hợp mô hình học sâu siêu nhẹ Tiny 1D-CNN với thuật toán bám quỹ đạo FGO-EKF. Các kết quả chính:
+Khóa luận nghiên cứu giải pháp cải thiện độ chính xác định vị UWB trong nhà dưới tác động của điều kiện phi tầm nhìn thẳng (NLOS) bằng việc kết hợp mô hình học sâu siêu nhẹ Tiny 1D-CNN với thuật toán lọc bám quỹ đạo thích nghi CNN-EKF. Các kết quả nghiên cứu chính đạt được bao gồm:
 
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Hệ thống và dữ liệu thực nghiệm:} Triển khai trên DecaWave DWM1001 (DW1000 + nRF52832) gắn xe tự hành có Odometry và IMU; vector đặc trưng $57$ chiều (50 mẫu CIR quanh First Path + 7 đặc trưng PHY); ba quỹ đạo đánh giá (vuông $2400\times 3618\text{ mm}$, chữ nhật $8294\times 3609\text{ mm}$, chữ nhật có vật cản che Anchor 3 và 4).
+    \item \textbf{Hệ thống và dữ liệu thực nghiệm:} Triển khai hoàn chỉnh trên nút UWB DecaWave DWM1001 (DW1000 + nRF52832) gắn trên nền tảng robot xe tự hành trang bị Odometry và IMU; xây dựng vector đặc trưng kết hợp $57$ chiều (50 mẫu CIR quanh First Path và 7 đặc trưng kênh vật lý PHY) cho phép nắm bắt trọn vẹn đặc tính hình thái và suy hao năng lượng của kênh truyền.
 
-    \item \textbf{Tiny 1D-CNN và lượng hóa INT8:} Mô hình dưới khoảng $10.000$ tham số phân loại ba trạng thái kênh (LOS / Board / Table) và ước lượng bias cự ly; sau PTQ INT8, kích thước giảm từ khoảng $42{,}4\text{ KB}$ xuống $17{,}92\text{ KB}$ với độ chính xác $92{,}74\%$, chênh lệch so với FP32 dưới $0{,}1$ điểm phần trăm.
+    \item \textbf{Mô hình học sâu siêu nhẹ và lượng hóa INT8:} Thiết kế thành công kiến trúc mạng nơ-ron tích chập 1D (dưới $10.000$ tham số) đa nhiệm, vừa phân loại xác suất truyền thẳng $p_{\text{LOS}}$ vừa hồi quy giá trị Range Bias; sau khi lượng hóa sau huấn luyện (PTQ) sang định dạng số nguyên 8-bit (INT8), dung lượng mô hình giảm $2{,}37$ lần (xuống chỉ còn $17{,}92\text{ KB}$ Flash) với độ chính xác đạt $92{,}74\%$ và độ trễ suy luận chỉ $0{,}003\text{ ms}$.
 
-    \item \textbf{Thuật toán FGO-EKF:} Kết hợp Tiny 1D-CNN bù bias và ước lượng độ tin cậy LOS, EKF với phương sai đo thích nghi ba tầng (LOS, GDOP, $\chi^2$) và tối ưu đồ thị nhân tố cửa sổ trượt $N=4$ được neo bằng tiên nghiệm EKF.
+    \item \textbf{Thuật toán định vị CNN-EKF đề xuất:} Dung hợp hài hòa giữa bước bù trừ sai lệch Range Bias từ mô hình học sâu, ma trận nhiễu quá trình $Q_k$ đồng bộ theo bước thời gian thực tế $\Delta t$, và bộ lọc Kalman mở rộng với ma trận phương sai đo thích nghi ba tầng (độ tin cậy LOS, suy giảm hình học GDOP và kiểm định $\chi^2$ NIS), loại bỏ hoàn toàn các cấu trúc trễ đa epoch phức tạp để tập trung tối ưu hóa tính toán tại biên.
 
-    \item \textbf{Hiệu năng bám quỹ đạo:} So với Baseline EKF, P2P MAE giảm $55{,}8\%$ (vuông, $281{,}87\rightarrow 124{,}55\text{ mm}$), $54{,}2\%$ (chữ nhật, $276{,}98\rightarrow 126{,}88\text{ mm}$) và $59{,}3\%$ (Board Rect, $213{,}66\rightarrow 86{,}88\text{ mm}$). Neo tiên nghiệm EKF cải thiện thêm $10{,}2\%$--$31{,}8\%$ so với Pure-FGO, rõ nhất khi hai Anchor bị che trong thời gian dài. Trên quỹ đạo vuông, Pure-FGO nhỉnh hơn nhẹ về Contour MAE.
+    \item \textbf{Đánh giá thực nghiệm qua hai kịch bản toàn diện:}
+    \begin{itemize}
+        \item \textit{Kịch bản 1 (Kiểm thử trên 3 tập mẫu quỹ đạo):} CNN-EKF chứng minh khả năng kháng nhiễu và bù sai lệch vượt trội so với Baseline EKF (Contour RMSE giảm từ $36{,}2\%$ đến $59{,}9\%$), và giảm từ $58\%$ đến $68\%$ so với giải thuật bình phương tối thiểu LSE thô.
+        \item \textit{Kịch bản 2 (Kiểm chứng tính ổn định qua 3 lần chạy thật trên xe tự hành):} Trong điều kiện xe chạy thực tế với vận tốc trung bình khoảng $0{,}17\text{ m/s}$ (xe chuyển động không đều do người điều khiển), CNN-EKF đạt độ chính xác xuất sắc với sai số RMSE trung vị chỉ **$9{,}65\text{ cm}$** ($96{,}5\text{ mm}$), sai số trung vị chỉ **$6{,}71\text{ cm}$**, và phương sai sai số qua 3 lần chạy đạt mức siêu nhỏ **$0{,}0182\text{ cm}^2$** (độ lệch chuẩn $\pm 0{,}14\text{ cm}$, ổn định hơn EKF gấp 142 lần).
+    \end{itemize}
 
-    \item \textbf{Khả năng chạy thời gian thực:} Chuỗi suy luận CNN bốn Anchor và FGO-EKF trên Raspberry Pi~4 mất khoảng $1{,}74\text{ ms}$ ($3{,}5\%$ chu kỳ $49{,}4\text{ ms}$ ở $20{,}24$ Hz); bộ giải Gauss--Newton hội tụ sau $1$--$2$ vòng lặp.
+    \item \textbf{Khả năng triển khai thời gian thực tại biên:} Toàn bộ chuỗi thuật toán từ trích xuất đặc trưng, suy luận Tiny 1D-CNN bằng công cụ Pure NumPy C-BLAS đến cập nhật CNN-EKF chạy mượt mà trên máy tính biên Raspberry Pi~4 ở tần số $20{,}24\text{ Hz}$ với tổng thời gian xử lý chỉ khoảng $1{,}2\text{ ms}$ (chiếm $< 2{,}5\%$ chu kỳ trích mẫu), chứng minh tính khả thi ứng dụng thực tiễn cao cho các phương tiện tự hành trong công nghiệp.
 \end{enumerate}
 
 \subsection*{2. Hướng phát triển}
 
 \begin{enumerate}[leftmargin=1.5cm]
-    \item Triển khai trọn vẹn suy luận INT8 trên vi điều khiển gắn trực tiếp vào nút UWB (CMSIS-NN), đo độ trễ và tiêu thụ năng lượng trên phần cứng đích; mở rộng khảo sát thêm nhiều loại vật cản và khoảng cách đo.
+    \item Triển khai trọn vẹn mô hình INT8 lên vi điều khiển gắn trực tiếp tại nút UWB bằng thư viện CMSIS-NN, khảo sát chi tiết mức độ tiêu thụ năng lượng và độ bền pin trong các kịch bản mạng cảm biến năng lượng thấp.
 
-    \item Mở rộng sang kịch bản người mang Tag di chuyển (không có Odometry bánh xe), thích nghi mô hình động và phương sai đo.
+    \item Mở rộng bài toán định vị sang kịch bản người đi bộ mang thiết bị Tag di chuyển trong nhà (khi không có cảm biến đo quãng đường bánh xe Odometry), xây dựng mô hình chuyển động PDR kết hợp IMU thích nghi.
 
-    \item Khảo sát trên chip UWB thế hệ mới tuân IEEE 802.15.4z (ví dụ DW3000), khai thác thêm STS và/hoặc đo góc (AoA/PDoA) nếu phần cứng hỗ trợ.
+    \item Nghiên cứu tích hợp trên các thế hệ chip vô tuyến UWB mới tuân chuẩn IEEE 802.15.4z (như DecaWave DW3000), khai thác thêm trường mã bảo mật STS và khả năng đo góc tới của tín hiệu (AoA/PDoA) để tăng cường độ chính xác định vị chỉ với số lượng Anchor tối thiểu.
 \end{enumerate}
