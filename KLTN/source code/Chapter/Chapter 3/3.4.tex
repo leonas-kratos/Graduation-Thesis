@@ -77,9 +77,9 @@ Kết quả thống kê sai số của Kịch bản 1 được tổng hợp tron
         \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
         & \textbf{RMSE} & \textbf{MAE} & \textbf{RMSE} & \textbf{MAE} & \textbf{RMSE} & \textbf{MAE} \\
         \midrule
-        Baseline LSE (Thuần UWB)  & $262{,}33$ & $197{,}15$ & $309{,}97$ & $220{,}77$ & $237{,}70$ & $181{,}06$ \\
-        Baseline EKF (Thô + Odom) & $210{,}18$ & $181{,}06$ & $272{,}14$ & $197{,}86$ & $194{,}59$ & $157{,}45$ \\
-        \textbf{CNN-EKF (Đề xuất)} & $\mathbf{84{,}27}$ & $\mathbf{69{,}09}$ & $\mathbf{127{,}35}$ & $\mathbf{93{,}83}$ & $\mathbf{124{,}24}$ & $\mathbf{101{,}47}$ \\
+        Baseline LSE (Thuần UWB)  & $262{,}33$ & $197{,}15$ & $239{,}80$ & $176{,}07$ & $237{,}70$ & $181{,}06$ \\
+        Baseline EKF (Thô + Odom) & $210{,}18$ & $181{,}06$ & $180{,}33$ & $145{,}90$ & $194{,}59$ & $157{,}45$ \\
+        \textbf{CNN-EKF (Đề xuất)} & $\mathbf{84{,}27}$ & $\mathbf{69{,}09}$ & $\mathbf{105{,}89}$ & $\mathbf{84{,}61}$ & $\mathbf{124{,}24}$ & $\mathbf{101{,}47}$ \\
         \bottomrule
     \end{tabular}
 \end{table}
@@ -169,7 +169,7 @@ Bảng~\ref{tab:tracking_scenario2_detail} trình bày số liệu đo đạc ch
 
 \begin{enumerate}[leftmargin=1.5cm]
     \item \textbf{Cải thiện vượt trội của CNN-EKF trên các tập mẫu (Kịch bản 1):} 
-    So với Baseline EKF, CNN-EKF giảm sai số Contour RMSE từ $210{,}18 \rightarrow 84{,}27\text{ mm}$ ($-59{,}9\%$) trên quỹ đạo vuông, từ $272{,}14 \rightarrow 127{,}35\text{ mm}$ ($-53{,}2\%$) trên quỹ đạo chữ nhật có bàn cản, và từ $194{,}59 \rightarrow 124{,}24\text{ mm}$ ($-36{,}2\%$) trên quỹ đạo chữ nhật có tấm bảng cản. So với LSE thô, mức cải thiện đạt tới $58\%$--$68\%$. Điều này khẳng định vai trò cốt lõi của việc sử dụng mạng Tiny 1D-CNN để triệt tiêu sai số đo Range Bias và cơ chế phương sai thích nghi ba tầng để chặn đứng các gai nhiễu NLOS.
+    So với Baseline EKF, CNN-EKF giảm sai số Contour RMSE từ $210{,}18 \rightarrow 84{,}27\text{ mm}$ ($-59{,}9\%$) trên Quỹ đạo 1, từ $180{,}33 \rightarrow 105{,}89\text{ mm}$ ($-41{,}3\%$) trên Quỹ đạo 2, và từ $194{,}59 \rightarrow 124{,}24\text{ mm}$ ($-36{,}2\%$) trên Quỹ đạo 3. So với LSE thô ($239{,}80 - 262{,}33\text{ mm}$), mức cải thiện của CNN-EKF đạt từ $47{,}7\%$ đến $67{,}9\%$. Kết quả này khẳng định tính tương đồng cao giữa dữ liệu thu mẫu offline và chuyển động bám đường thực tế, đồng thời làm nổi bật vai trò cốt lõi của mạng Tiny 1D-CNN trong việc bù Range Bias và cơ chế phương sai thích nghi giúp triệt tiêu hoàn toàn các gai nhiễu NLOS.
 
     \item \textbf{Độ chính xác và tính ổn định khi chạy thật trên xe tự hành (Kịch bản 2):} 
     Khi triển khai trực tiếp trên phần cứng nhúng xe tự hành, thuật toán CNN-EKF đạt độ chính xác ấn tượng với sai số RMSE trung vị chỉ **$9{,}65\text{ cm}$** ($96{,}5\text{ mm}$) và sai số trung vị chỉ **$6{,}71\text{ cm}$**. Đặc biệt, phương sai sai số RMSE qua 3 lần chạy độc lập chỉ vỏn vẹn **$0{,}0182\text{ cm}^2$** (độ lệch chuẩn $\pm 0{,}14\text{ cm}$ giữa ba lần chạy: $9{,}65\text{ cm} \rightarrow 9{,}78\text{ cm} \rightarrow 9{,}51\text{ cm}$), chứng minh thuật toán có tính lặp lại cực kỳ cao, không bị ảnh hưởng bởi tính ngẫu nhiên của môi trường vô tuyến hay thao tác lái xe.
