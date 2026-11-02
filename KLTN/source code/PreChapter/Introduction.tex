@@ -6,56 +6,42 @@
 
 \subsection*{Tính cấp thiết của đề tài}
 
-Các dịch vụ dựa trên vị trí trong nhà đang được ứng dụng rộng rãi trong quản lý kho bãi, giám sát an toàn lao động, điều hướng robot tự hành và nhiều lĩnh vực khác. Trong số các công nghệ định vị vô tuyến hiện có, công nghệ băng siêu rộng (Ultra-Wideband -- UWB) đạt độ chính xác ở mức dưới decimet nhờ băng thông lớn, cho phép đo thời gian truyền sóng với độ phân giải thời gian cao.
+Trong xu thế tự động hóa công nghiệp và kho vận thông minh (Logistics 4.0), robot di động tự hành (Autonomous Mobile Robot -- AMR) đóng vai trò thiết yếu trong việc vận chuyển và bốc dỡ hàng hóa. Để vận hành an toàn và tối ưu, yêu cầu tiên quyết là hệ thống phải xác định vị trí của AMR với độ chính xác cao và độ trễ thấp. Trong số các công nghệ định vị vô tuyến trong nhà hiện nay, công nghệ băng siêu rộng (Ultra-Wideband -- UWB) nổi lên như một giải pháp hàng đầu nhờ băng thông truyền dẫn lớn, cho phép đo thời gian bay (Time-of-Flight) với độ phân giải cao và đạt sai số lý thuyết ở cấp độ decimet.
 
-Hạn chế lớn của định vị UWB trong môi trường thực tế là hiện tượng truyền sóng phi tầm nhìn thẳng (NLOS). Khi đường truyền thẳng giữa Tag và Anchor bị che chắn, xung đầu tiên mà máy thu phát hiện được đến muộn hơn đường truyền trực tiếp, gây sai số đo cự ly dương có hệ thống. Độ lớn sai số phụ thuộc vật liệu và độ dày vật cản. Do sai số mang tính hệ thống, việc hiệu chỉnh đòi hỏi nhận dạng được trạng thái kênh truyền và, trong điều kiện lý tưởng, ước lượng được mức lệch cự ly tương ứng.
-
-Về triển khai, có hai ràng buộc đối lập cần cân nhắc đồng thời. Nếu đưa toàn bộ chuỗi đáp ứng xung kênh truyền (Channel Impulse Response -- CIR) gồm $1016$ điểm mẫu về máy chủ trung tâm, kênh vô tuyến dễ bị nghẽn khi số thiết bị tăng và thời lượng pin của nút di động suy giảm nhanh. Ngược lại, nếu đưa mô hình học sâu lớn xuống chạy trực tiếp trên vi điều khiển của nút mạng, dung lượng bộ nhớ và năng lực tính toán thường không đủ. Việc dung hòa hai ràng buộc này là điều kiện quan trọng để hiện thực hóa hệ thống định vị UWB quy mô lớn trên thiết bị nhúng.
+Tuy nhiên, thách thức lớn nhất của hệ thống UWB trong môi trường công nghiệp thực tế là hiện tượng phi tầm nhìn thẳng (NLOS). Khi đường truyền sóng trực tiếp giữa Tag (gắn trên AMR) và Anchor (cố định trong nhà xưởng) bị che khuất bởi máy móc, kệ hàng hoặc con người, xung tín hiệu bị tán xạ và truyền qua vật cản, gây ra sai số dịch dương có hệ thống (Positive Systematic Bias) từ vài chục centimet đến hàng mét. Các bộ lọc định vị truyền thống như EKF kết hợp Odometry thuần túy không thể triệt tiêu được sai số có kỳ vọng khác không này, dẫn đến ước lượng vị trí bị lệch khỏi quỹ đạo mong muốn. Do đó, việc nghiên cứu một giải pháp học sâu gọn nhẹ có khả năng nhận dạng kênh truyền, bù sai lệch cự ly tức thời và tích hợp thích nghi vào thuật toán định vị bám quỹ đạo động là nhiệm vụ có tính ứng dụng thực tiễn rất cao.
 
 \subsection*{Mục tiêu nghiên cứu}
 
-Mục tiêu tổng thể của đề tài là cải thiện độ chính xác định vị UWB trong nhà ở cả môi trường tầm nhìn thẳng (LOS) và phi tầm nhìn thẳng (NLOS). Khóa luận tập trung giải quyết đồng bộ từ tầng nhận dạng đặc trưng kênh truyền đến tầng kết hợp định vị bám quỹ đạo động. Các mục tiêu cụ thể gồm:
+Mục tiêu chính của đề tài là nâng cao độ chính xác và tính ổn định của hệ thống định vị UWB cho robot di động tự hành AMR hoạt động trong môi trường có vật cản che khuất (NLOS). Các mục tiêu cụ thể gồm:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item Phân tích đặc trưng hình thái của chuỗi CIR và đặc trưng kênh vật lý PHY trong các kịch bản thực nghiệm khác nhau nhằm làm rõ cơ chế gây sai số cự ly theo từng trạng thái kênh.
+    \item Phân tích đáp ứng xung kênh truyền (CIR) và các đặc trưng lớp vật lý (PHY) trích xuất từ phần cứng UWB trong các kịch bản thực tế nhằm làm rõ cơ chế gây sai lệch cự ly.
 
-    \item Thiết kế và huấn luyện kiến trúc học sâu siêu nhẹ (dưới $10.000$ tham số) có khả năng phân biệt trạng thái kênh truyền, đồng thời ước lượng sai lệch cự ly (Range Bias) để bù vào phép đo.
+    \item Thiết kế và huấn luyện mô hình học sâu siêu nhẹ Tiny 1D-CNN (dưới $10.000$ tham số) có khả năng đồng thời phân loại trạng thái kênh (LOS/NLOS) và hồi quy ước lượng mức sai lệch cự ly (Range Bias).
 
-    \item Lượng hóa mô hình sang định dạng số nguyên 8-bit (INT8) phù hợp ràng buộc bộ nhớ và tính toán của vi điều khiển trên nút UWB.
+    \item Xây dựng và hiện thực hóa thuật toán định vị bám quỹ đạo động \textbf{CNN-EKF} tích hợp Odometry, IMU và UWB với cơ chế thích nghi ba tầng (xác suất LOS, hình học GDOP và kiểm định Chi-bình phương NIS) để loại bỏ quan sát NLOS xấu và duy trì tính ổn định động học.
 
-    \item Đề xuất và hiện thực hóa thuật toán định vị bám quỹ đạo \textbf{CNN-EKF} (\textit{Convolutional Neural Network -- Extended Kalman Filter}) tích hợp Odometry, IMU, EKF với ma trận quá trình $Q_k$ đồng bộ bước thời gian thực tế và phương sai đo thích nghi ba tầng (xác suất LOS, GDOP và kiểm định Chi-bình phương NIS) nhằm triệt tiêu sai số trong điều kiện NLOS.
-
-    \item Đánh giá thực nghiệm toàn diện thông qua hai kịch bản: (1) Kịch bản thu mẫu huấn luyện và kiểm thử mô hình trên 3 trường hợp quỹ đạo điển hình (vuông, chữ nhật và chữ nhật có vật cản che), mỗi trường hợp đo một lần độc lập; (2) Kịch bản chạy thực tế trên xe tự hành lặp lại 3 lần độc lập với vận tốc trung bình khoảng $0{,}17\text{ m/s}$ (xe được điều khiển vận hành nên chuyển động không đều) để đánh giá độ chính xác, trung vị và phương sai kiểm chứng tính ổn định của giải thuật.
-\end{itemize}
-
-\subsection*{Phương pháp nghiên cứu}
-
-Khóa luận kết hợp nghiên cứu lý thuyết và thực nghiệm:
-
-\begin{itemize}[leftmargin=1.5cm]
-    \item \textit{Nghiên cứu lý thuyết:} Phân tích mô hình toán học của kênh truyền UWB và nguồn gốc sai số NLOS; lý thuyết lọc Kalman mở rộng (EKF) tích hợp động học robot vi sai; nguyên lý kiểm định độ dư $\chi^2$; nguyên lý lượng hóa affine và suy luận số nguyên 8-bit.
-
-    \item \textit{Nghiên cứu thực nghiệm:} Xây dựng hệ thống thu thập dữ liệu trên phần cứng UWB DWM1001 và nền tảng xe tự hành; xây dựng luồng tiền xử lý đặc trưng $57$ chiều; huấn luyện và lượng hóa mô hình INT8; hiện thực hóa thuật toán CNN-EKF và đánh giá sai số bám quỹ đạo trên tập kiểm tra độc lập cũng như trong các lần chạy thực tế.
+    \item Đánh giá thực nghiệm toàn diện trên robot AMR qua hai kịch bản: (1) Kiểm thử trên 3 tập mẫu quỹ đạo điển hình; (2) Kiểm chứng tính ổn định (độ lặp lại) qua 3 lần chạy thật độc lập trên xe AMR tại biên bằng máy tính nhúng Raspberry Pi~4.
 \end{itemize}
 
 \subsection*{Đối tượng và phạm vi nghiên cứu}
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textit{Đối tượng nghiên cứu:} Chuỗi đáp ứng xung kênh truyền và tham số kênh vật lý từ chip DecaWave DW1000; tín hiệu chuyển động từ Odometry bánh xe và IMU; kỹ thuật thiết kế mô hình học sâu cho thiết bị nhúng và thuật toán lọc định vị thích nghi.
+    \item \textit{Đối tượng nghiên cứu:} Tín hiệu xung kênh truyền CIR và tham số PHY từ chip DecaWave DW1000; dữ liệu cảm biến Odometry và IMU trên robot AMR; kiến trúc mạng học sâu 1D-CNN và thuật toán lọc Kalman thích nghi.
 
-    \item \textit{Phạm vi nghiên cứu:} Bài toán phân loại ba trạng thái kênh (LOS, Board, Table) kèm hồi quy sai lệch cự ly trên dữ liệu thực nghiệm; bài toán định vị bám quỹ đạo 2D cho robot xe tự hành trong không gian phòng thí nghiệm khoảng $10{,}2\text{ m} \times 5{,}9\text{ m}$ với ba quỹ đạo mẫu (vuông, chữ nhật, chữ nhật có vật cản) và các lần chạy thực tế trên xe. Các chỉ số đánh giá gồm độ chính xác phân loại, kích thước mô hình, độ trễ suy luận, cùng sai số bám quỹ đạo 2D (P2P MAE, P2P RMSE, P2P P90, Contour MAE, Contour RMSE, sai số trung vị và phương sai).
+    \item \textit{Phạm vi nghiên cứu:} Đánh giá trên nền tảng phần cứng module DWM1001 và robot AMR hoạt động trong không gian phòng thí nghiệm ($10{,}2\text{ m} \times 5{,}9\text{ m}$). Hệ thống được đánh giá qua các chỉ số sai số quỹ đạo (Contour RMSE, MAE, Median), độ ổn định phương sai qua các lần chạy và thời gian tính toán thực thi thời gian thực trên Raspberry Pi~4.
 \end{itemize}
 
 \subsection*{Bố cục của khóa luận}
 
-Ngoài phần lời mở đầu, tóm tắt, kết luận và tài liệu tham khảo, khóa luận gồm ba chương nội dung:
+Khóa luận được cấu trúc thành ba chương chính:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textit{Chương I -- Tổng quan về định vị trong nhà bằng công nghệ UWB và bài toán NLOS:} Trình bày nguyên lý định vị UWB, mô hình toán học của chuỗi CIR, nguồn gốc và ảnh hưởng của sai số NLOS, các nhóm phương pháp nhận dạng trạng thái kênh truyền, cùng ràng buộc khi triển khai tính toán tại nút mạng.
+    \item \textit{Chương I -- Tổng quan về định vị trong nhà bằng công nghệ UWB và bài toán NLOS:} Tổng quan về nguyên lý UWB, mô hình kênh truyền CIR, nguồn gốc sai số NLOS và các phương pháp giải quyết hiện nay.
 
-    \item \textit{Chương II -- Cơ sở lý thuyết và phương pháp đề xuất:} Trình bày cơ sở lượng hóa số nguyên 8-bit, kiến trúc Tiny 1D-CNN đa nhiệm, khung lọc EKF tích hợp đa cảm biến và thuật toán CNN-EKF đề xuất.
+    \item \textit{Chương II -- Cơ sở lý thuyết và phương pháp đề xuất:} Trình bày vector đặc trưng kết hợp $57$ chiều, kiến trúc mạng Tiny 1D-CNN đa nhiệm và thuật toán định vị bám quỹ đạo CNN-EKF thích nghi đề xuất.
 
-    \item \textit{Chương III -- Hệ thống thực nghiệm và kết quả đánh giá:} Trình bày cấu hình phần cứng và xe tự hành, kịch bản thu thập dữ liệu, quy trình trích xuất đặc trưng $57$ chiều, huấn luyện và lượng hóa mô hình, kết quả sai số cự ly tĩnh, hiệu năng phân loại, cùng hai kịch bản đánh giá quỹ đạo: kiểm thử trên 3 tập mẫu và kiểm chứng tính ổn định qua 3 lần chạy thật trên xe tự hành.
+    \item \textit{Chương III -- Hệ thống thực nghiệm và kết quả đánh giá:} Trình bày cấu hình robot AMR, quy trình thu thập dữ liệu, kết quả sai số cự ly, độ chính xác phân loại kênh và kết quả định vị qua hai kịch bản thực nghiệm.
 \end{itemize}
 
 \clearpage

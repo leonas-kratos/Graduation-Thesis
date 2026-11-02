@@ -42,7 +42,7 @@ Mục tiêu thiết kế của khóa luận là giữ được năng lực phân
 
 \subsubsection{Thách thức triển khai tại biên trên vi điều khiển}
 
-Trong các kịch bản định vị quy mô lớn như giám sát an toàn trong nhà xưởng, quản lý tài sản trong kho bãi hoặc dẫn đường cho xe tự hành AGV, quyết định nhận dạng trạng thái kênh cần cân nhắc đồng thời các ràng buộc sau:
+Trong các kịch bản định vị quy mô lớn như giám sát an toàn trong nhà xưởng, quản lý tài sản trong kho bãi hoặc dẫn đường cho robot di động tự hành AMR, quyết định nhận dạng trạng thái kênh cần cân nhắc đồng thời các ràng buộc sau:
 
 \begin{itemize}[leftmargin=1.5cm]
     \item \textbf{Băng thông truyền thông và năng lượng:} Mỗi chuỗi CIR gồm $1016$ điểm mẫu, tương đương hơn $2\text{ KB}$ dữ liệu thô cho một phép đo. Nếu toàn bộ chuỗi được truyền về máy chủ, kênh vô tuyến dễ nghẽn khi số thiết bị tăng, đồng thời năng lượng phát tăng làm giảm thời lượng pin. Xu hướng hợp lý là chuyển phần suy luận về biên: thực hiện tại vi điều khiển của nút mạng và chỉ truyền đi kết quả đã cô đọng (nhãn, xác suất LOS, ước lượng bias).

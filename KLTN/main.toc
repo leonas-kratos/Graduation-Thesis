@@ -1,65 +1,65 @@
-\contentsline {section}{DANH MỤC CÁC TỪ VIẾT TẮT}{vii}{Doc-Start}%
-\contentsline {section}{DANH MỤC HÌNH VẼ}{viii}{section*.1}%
+\contentsline {section}{DANH MỤC CÁC TỪ VIẾT TẮT}{vi}{Doc-Start}%
+\contentsline {section}{DANH MỤC HÌNH VẼ}{vii}{section*.1}%
 \contentsline {section}{DANH MỤC BẢNG BIỂU}{viii}{section*.2}%
-\contentsline {section}{TÓM TẮT}{x}{section*.2}%
+\contentsline {section}{TÓM TẮT}{ix}{section*.2}%
 \contentsline {section}{LỜI MỞ ĐẦU}{1}{section*.2}%
-\contentsline {section}{CHƯƠNG I: TỔNG QUAN VỀ ĐỊNH VỊ TRONG NHÀ BẰNG CÔNG NGHỆ UWB VÀ BÀI TOÁN NLOS}{4}{section*.2}%
-\contentsline {subsection}{\numberline {1.1}Tổng quan về công nghệ định vị trong nhà sử dụng băng siêu rộng}{4}{subsection.1.1}%
-\contentsline {subsubsection}{\numberline {1.1.1}Khái niệm và đặc trưng tín hiệu băng siêu rộng}{4}{subsubsection.1.1.1}%
-\contentsline {subsubsection}{\numberline {1.1.2}Lịch sử phát triển và quá trình chuẩn hóa}{4}{subsubsection.1.1.2}%
-\contentsline {subsubsection}{\numberline {1.1.3}Nguyên lý đo cự ly và các phương pháp định vị}{5}{subsubsection.1.1.3}%
-\contentsline {subsubsection}{\numberline {1.1.4}Ưu điểm và hạn chế của UWB trong bài toán định vị trong nhà}{6}{subsubsection.1.1.4}%
-\contentsline {subsection}{\numberline {1.2}Đặc trưng kênh truyền CIR và hiện tượng phi tầm nhìn thẳng}{6}{subsection.1.2}%
-\contentsline {subsubsection}{\numberline {1.2.1}Mô hình toán học của đáp ứng xung kênh truyền}{6}{subsubsection.1.2.1}%
-\contentsline {subsubsection}{\numberline {1.2.2}Trạng thái tầm nhìn thẳng và phi tầm nhìn thẳng}{7}{subsubsection.1.2.2}%
-\contentsline {subsubsection}{\numberline {1.2.3}Phân tích đặc trưng tín hiệu CIR qua dữ liệu thực nghiệm}{8}{subsubsection.1.2.3}%
-\contentsline {subsubsection}{\numberline {1.2.4}Ảnh hưởng của sai số NLOS tới bài toán định vị và các hướng xử lý}{9}{subsubsection.1.2.4}%
-\contentsline {subsection}{\numberline {1.3}Các phương pháp nhận dạng NLOS và thách thức triển khai trên thiết bị tài nguyên hạn chế}{10}{subsection.1.3}%
-\contentsline {subsubsection}{\numberline {1.3.1}Nhóm phương pháp dựa trên ngưỡng và đặc trưng thống kê}{10}{subsubsection.1.3.1}%
-\contentsline {subsubsection}{\numberline {1.3.2}Nhóm phương pháp học máy truyền thống}{11}{subsubsection.1.3.2}%
-\contentsline {subsubsection}{\numberline {1.3.3}Nhóm phương pháp học sâu}{11}{subsubsection.1.3.3}%
-\contentsline {subsubsection}{\numberline {1.3.4}So sánh tổng hợp các nhóm phương pháp}{11}{subsubsection.1.3.4}%
-\contentsline {subsubsection}{\numberline {1.3.5}Thách thức triển khai tại biên trên vi điều khiển}{12}{subsubsection.1.3.5}%
-\contentsline {subsection}{\numberline {1.4}Kết luận chương I}{13}{subsection.1.4}%
-\contentsline {section}{CHƯƠNG II: CƠ SỞ LÝ THUYẾT VÀ PHƯƠNG PHÁP ĐỀ XUẤT}{14}{subsection.1.4}%
-\contentsline {subsection}{\numberline {2.1}Cơ sở lý thuyết của các kỹ thuật được sử dụng}{14}{subsection.2.1}%
-\contentsline {subsubsection}{\numberline {2.1.1}Vector đặc trưng kết hợp CIR--PHY và chuẩn hóa Z-score}{14}{subsubsection.2.1.1}%
-\contentsline {subsubsection}{\numberline {2.1.2}Mạng tích chập một chiều cho chuỗi CIR}{14}{subsubsection.2.1.2}%
-\contentsline {subsubsection}{\numberline {2.1.3}Lượng hóa số nguyên 8-bit và suy luận số nguyên}{15}{subsubsection.2.1.3}%
-\contentsline {subsubsection}{\numberline {2.1.4}Lọc Kalman mở rộng và mô hình động học robot 2D}{15}{subsubsection.2.1.4}%
-\contentsline {subsection}{\numberline {2.2}Kiến trúc mô hình Tiny 1D-CNN đa nhiệm}{16}{subsection.2.2}%
-\contentsline {subsubsection}{\numberline {2.2.1}Mục tiêu thiết kế}{16}{subsubsection.2.2.1}%
-\contentsline {subsubsection}{\numberline {2.2.2}Cấu trúc mạng dùng chung và các nhánh đầu ra}{16}{subsubsection.2.2.2}%
-\contentsline {subsubsection}{\numberline {2.2.3}Hàm mất mát và chiến lược huấn luyện}{17}{subsubsection.2.2.3}%
-\contentsline {subsubsection}{\numberline {2.2.4}Lượng hóa INT8 và ý nghĩa triển khai nhúng}{18}{subsubsection.2.2.4}%
-\contentsline {subsection}{\numberline {2.3}Thuật toán định vị CNN-EKF đề xuất}{18}{subsection.2.3}%
-\contentsline {subsubsection}{\numberline {2.3.1}Tổng quan kiến trúc}{18}{subsubsection.2.3.1}%
-\contentsline {subsubsection}{\numberline {2.3.2}Bù sai lệch cự ly từ mô hình học sâu}{19}{subsubsection.2.3.2}%
-\contentsline {subsubsection}{\numberline {2.3.3}Phương sai đo thích nghi ba tầng}{19}{subsubsection.2.3.3}%
-\contentsline {subsubsection}{\numberline {2.3.4}Cập nhật trạng thái tuần tự trong CNN-EKF}{21}{subsubsection.2.3.4}%
-\contentsline {subsubsection}{\numberline {2.3.5}Các phương pháp đối chuẩn trong nghiên cứu}{21}{subsubsection.2.3.5}%
-\contentsline {subsection}{\numberline {2.4}Quy trình phát triển và kết luận chương II}{22}{subsection.2.4}%
-\contentsline {subsubsection}{\numberline {2.4.1}Quy trình hai giai đoạn}{22}{subsubsection.2.4.1}%
-\contentsline {subsubsection}{\numberline {2.4.2}Kết luận chương II}{23}{subsubsection.2.4.2}%
-\contentsline {section}{CHƯƠNG III: HỆ THỐNG THỰC NGHIỆM VÀ KẾT QUẢ ĐÁNH GIÁ}{24}{subsubsection.2.4.2}%
-\contentsline {subsection}{\numberline {3.1}Hệ thống phần cứng và kịch bản thu thập dữ liệu thực nghiệm}{24}{subsection.3.1}%
-\contentsline {subsubsection}{\numberline {3.1.1}Cấu hình phần cứng và tham số vô tuyến}{24}{subsubsection.3.1.1}%
-\contentsline {subsubsection}{\numberline {3.1.2}Quy trình thu thập và các kịch bản thực nghiệm}{25}{subsubsection.3.1.2}%
-\contentsline {subsubsection}{\numberline {3.1.3}Định dạng dữ liệu ghi nhận và trích xuất đặc trưng}{27}{subsubsection.3.1.3}%
-\contentsline {subsection}{\numberline {3.2}Tiền xử lý dữ liệu và phân chia tập dữ liệu}{28}{subsection.3.2}%
-\contentsline {subsubsection}{\numberline {3.2.1}Trích xuất vector đặc trưng kết hợp 57 chiều}{28}{subsubsection.3.2.1}%
-\contentsline {subsubsection}{\numberline {3.2.2}Chuẩn hóa dữ liệu}{28}{subsubsection.3.2.2}%
-\contentsline {subsubsection}{\numberline {3.2.3}Phân chia tập dữ liệu}{28}{subsubsection.3.2.3}%
-\contentsline {subsection}{\numberline {3.3}Huấn luyện mô hình, lượng hóa số nguyên và tích hợp CNN-EKF}{29}{subsection.3.3}%
-\contentsline {subsubsection}{\numberline {3.3.1}Cấu hình huấn luyện Tiny 1D-CNN}{29}{subsubsection.3.3.1}%
-\contentsline {subsubsection}{\numberline {3.3.2}Lượng hóa số nguyên 8-bit (INT8)}{30}{subsubsection.3.3.2}%
-\contentsline {subsubsection}{\numberline {3.3.3}Tích hợp đầu ra Tiny 1D-CNN vào CNN-EKF}{31}{subsubsection.3.3.3}%
-\contentsline {subsection}{\numberline {3.4}Kết quả thực nghiệm và thảo luận}{31}{subsection.3.4}%
-\contentsline {subsubsection}{\numberline {3.4.1}Sai số đo cự ly tĩnh}{31}{subsubsection.3.4.1}%
-\contentsline {subsubsection}{\numberline {3.4.2}Kết quả phân loại trạng thái kênh}{33}{subsubsection.3.4.2}%
-\contentsline {subsubsection}{\numberline {3.4.3}Kịch bản 1: Đánh giá định vị trên 3 tập mẫu quỹ đạo thực nghiệm}{34}{subsubsection.3.4.3}%
-\contentsline {subsubsection}{\numberline {3.4.4}Kịch bản 2: Đánh giá độ ổn định qua 3 lần chạy thật trên xe tự hành}{36}{subsubsection.3.4.4}%
-\contentsline {subsubsection}{\numberline {3.4.5}Thảo luận và nhận xét khoa học}{38}{subsubsection.3.4.5}%
-\contentsline {subsection}{\numberline {3.5}Kết luận chương III}{39}{subsection.3.5}%
-\contentsline {section}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}{41}{subsection.3.5}%
-\contentsline {section}{TÀI LIỆU THAM KHẢO}{43}{Item.23}%
+\contentsline {section}{CHƯƠNG I: TỔNG QUAN VỀ ĐỊNH VỊ TRONG NHÀ BẰNG CÔNG NGHỆ UWB VÀ BÀI TOÁN NLOS}{3}{section*.2}%
+\contentsline {subsection}{\numberline {1.1}Tổng quan về công nghệ định vị trong nhà sử dụng băng siêu rộng}{3}{subsection.1.1}%
+\contentsline {subsubsection}{\numberline {1.1.1}Khái niệm và đặc trưng tín hiệu băng siêu rộng}{3}{subsubsection.1.1.1}%
+\contentsline {subsubsection}{\numberline {1.1.2}Lịch sử phát triển và quá trình chuẩn hóa}{3}{subsubsection.1.1.2}%
+\contentsline {subsubsection}{\numberline {1.1.3}Nguyên lý đo cự ly và các phương pháp định vị}{4}{subsubsection.1.1.3}%
+\contentsline {subsubsection}{\numberline {1.1.4}Ưu điểm và hạn chế của UWB trong bài toán định vị trong nhà}{5}{subsubsection.1.1.4}%
+\contentsline {subsection}{\numberline {1.2}Đặc trưng kênh truyền CIR và hiện tượng phi tầm nhìn thẳng}{5}{subsection.1.2}%
+\contentsline {subsubsection}{\numberline {1.2.1}Mô hình toán học của đáp ứng xung kênh truyền}{5}{subsubsection.1.2.1}%
+\contentsline {subsubsection}{\numberline {1.2.2}Trạng thái tầm nhìn thẳng và phi tầm nhìn thẳng}{6}{subsubsection.1.2.2}%
+\contentsline {subsubsection}{\numberline {1.2.3}Phân tích đặc trưng tín hiệu CIR qua dữ liệu thực nghiệm}{7}{subsubsection.1.2.3}%
+\contentsline {subsubsection}{\numberline {1.2.4}Ảnh hưởng của sai số NLOS tới bài toán định vị và các hướng xử lý}{8}{subsubsection.1.2.4}%
+\contentsline {subsection}{\numberline {1.3}Các phương pháp nhận dạng NLOS và thách thức triển khai trên thiết bị tài nguyên hạn chế}{9}{subsection.1.3}%
+\contentsline {subsubsection}{\numberline {1.3.1}Nhóm phương pháp dựa trên ngưỡng và đặc trưng thống kê}{9}{subsubsection.1.3.1}%
+\contentsline {subsubsection}{\numberline {1.3.2}Nhóm phương pháp học máy truyền thống}{10}{subsubsection.1.3.2}%
+\contentsline {subsubsection}{\numberline {1.3.3}Nhóm phương pháp học sâu}{10}{subsubsection.1.3.3}%
+\contentsline {subsubsection}{\numberline {1.3.4}So sánh tổng hợp các nhóm phương pháp}{10}{subsubsection.1.3.4}%
+\contentsline {subsubsection}{\numberline {1.3.5}Thách thức triển khai tại biên trên vi điều khiển}{11}{subsubsection.1.3.5}%
+\contentsline {subsection}{\numberline {1.4}Kết luận chương I}{12}{subsection.1.4}%
+\contentsline {section}{CHƯƠNG II: CƠ SỞ LÝ THUYẾT VÀ PHƯƠNG PHÁP ĐỀ XUẤT}{13}{subsection.1.4}%
+\contentsline {subsection}{\numberline {2.1}Cơ sở lý thuyết của các kỹ thuật được sử dụng}{13}{subsection.2.1}%
+\contentsline {subsubsection}{\numberline {2.1.1}Vector đặc trưng kết hợp CIR--PHY và chuẩn hóa Z-score}{13}{subsubsection.2.1.1}%
+\contentsline {subsubsection}{\numberline {2.1.2}Mạng tích chập một chiều cho chuỗi CIR}{13}{subsubsection.2.1.2}%
+\contentsline {subsubsection}{\numberline {2.1.3}Lượng hóa số nguyên 8-bit và suy luận số nguyên}{14}{subsubsection.2.1.3}%
+\contentsline {subsubsection}{\numberline {2.1.4}Lọc Kalman mở rộng và mô hình động học robot 2D}{14}{subsubsection.2.1.4}%
+\contentsline {subsection}{\numberline {2.2}Kiến trúc mô hình Tiny 1D-CNN đa nhiệm}{15}{subsection.2.2}%
+\contentsline {subsubsection}{\numberline {2.2.1}Mục tiêu thiết kế}{15}{subsubsection.2.2.1}%
+\contentsline {subsubsection}{\numberline {2.2.2}Cấu trúc mạng dùng chung và các nhánh đầu ra}{15}{subsubsection.2.2.2}%
+\contentsline {subsubsection}{\numberline {2.2.3}Hàm mất mát và chiến lược huấn luyện}{16}{subsubsection.2.2.3}%
+\contentsline {subsubsection}{\numberline {2.2.4}Lượng hóa INT8 và ý nghĩa triển khai nhúng}{17}{subsubsection.2.2.4}%
+\contentsline {subsection}{\numberline {2.3}Thuật toán định vị CNN-EKF đề xuất}{17}{subsection.2.3}%
+\contentsline {subsubsection}{\numberline {2.3.1}Tổng quan kiến trúc}{17}{subsubsection.2.3.1}%
+\contentsline {subsubsection}{\numberline {2.3.2}Bù sai lệch cự ly từ mô hình học sâu}{18}{subsubsection.2.3.2}%
+\contentsline {subsubsection}{\numberline {2.3.3}Phương sai đo thích nghi ba tầng}{18}{subsubsection.2.3.3}%
+\contentsline {subsubsection}{\numberline {2.3.4}Cập nhật trạng thái tuần tự trong CNN-EKF}{20}{subsubsection.2.3.4}%
+\contentsline {subsubsection}{\numberline {2.3.5}Các phương pháp đối chuẩn trong nghiên cứu}{20}{subsubsection.2.3.5}%
+\contentsline {subsection}{\numberline {2.4}Quy trình phát triển và kết luận chương II}{21}{subsection.2.4}%
+\contentsline {subsubsection}{\numberline {2.4.1}Quy trình hai giai đoạn}{21}{subsubsection.2.4.1}%
+\contentsline {subsubsection}{\numberline {2.4.2}Kết luận chương II}{22}{subsubsection.2.4.2}%
+\contentsline {section}{CHƯƠNG III: HỆ THỐNG THỰC NGHIỆM VÀ KẾT QUẢ ĐÁNH GIÁ}{23}{subsubsection.2.4.2}%
+\contentsline {subsection}{\numberline {3.1}Hệ thống phần cứng và kịch bản thu thập dữ liệu thực nghiệm}{23}{subsection.3.1}%
+\contentsline {subsubsection}{\numberline {3.1.1}Cấu hình phần cứng và tham số vô tuyến}{23}{subsubsection.3.1.1}%
+\contentsline {subsubsection}{\numberline {3.1.2}Quy trình thu thập và các kịch bản thực nghiệm}{24}{subsubsection.3.1.2}%
+\contentsline {subsubsection}{\numberline {3.1.3}Định dạng dữ liệu ghi nhận và trích xuất đặc trưng}{26}{subsubsection.3.1.3}%
+\contentsline {subsection}{\numberline {3.2}Tiền xử lý dữ liệu và phân chia tập dữ liệu}{27}{subsection.3.2}%
+\contentsline {subsubsection}{\numberline {3.2.1}Trích xuất vector đặc trưng kết hợp 57 chiều}{27}{subsubsection.3.2.1}%
+\contentsline {subsubsection}{\numberline {3.2.2}Chuẩn hóa dữ liệu}{27}{subsubsection.3.2.2}%
+\contentsline {subsubsection}{\numberline {3.2.3}Phân chia tập dữ liệu}{27}{subsubsection.3.2.3}%
+\contentsline {subsection}{\numberline {3.3}Huấn luyện mô hình, lượng hóa số nguyên và tích hợp CNN-EKF}{28}{subsection.3.3}%
+\contentsline {subsubsection}{\numberline {3.3.1}Cấu hình huấn luyện Tiny 1D-CNN}{28}{subsubsection.3.3.1}%
+\contentsline {subsubsection}{\numberline {3.3.2}Lượng hóa số nguyên 8-bit (INT8)}{29}{subsubsection.3.3.2}%
+\contentsline {subsubsection}{\numberline {3.3.3}Tích hợp đầu ra Tiny 1D-CNN vào CNN-EKF}{30}{subsubsection.3.3.3}%
+\contentsline {subsection}{\numberline {3.4}Kết quả thực nghiệm và thảo luận}{30}{subsection.3.4}%
+\contentsline {subsubsection}{\numberline {3.4.1}Sai số đo cự ly tĩnh}{30}{subsubsection.3.4.1}%
+\contentsline {subsubsection}{\numberline {3.4.2}Kết quả phân loại trạng thái kênh}{32}{subsubsection.3.4.2}%
+\contentsline {subsubsection}{\numberline {3.4.3}Kịch bản 1: Đánh giá định vị trên 3 tập mẫu quỹ đạo thực nghiệm}{33}{subsubsection.3.4.3}%
+\contentsline {subsubsection}{\numberline {3.4.4}Kịch bản 2: Đánh giá độ ổn định qua 3 lần chạy thật trên xe tự hành}{35}{subsubsection.3.4.4}%
+\contentsline {subsubsection}{\numberline {3.4.5}Thảo luận và nhận xét khoa học}{37}{subsubsection.3.4.5}%
+\contentsline {subsection}{\numberline {3.5}Kết luận chương III}{38}{subsection.3.5}%
+\contentsline {section}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}{40}{subsection.3.5}%
+\contentsline {section}{TÀI LIỆU THAM KHẢO}{42}{Item.23}%
