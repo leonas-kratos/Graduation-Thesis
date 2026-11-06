@@ -38,23 +38,33 @@ Tùy theo điều kiện lan truyền giữa Tag và Anchor, kênh truyền đư
 \subsubsection{Phân tích đặc trưng tín hiệu CIR qua dữ liệu thực nghiệm}
 \label{subsec:phan_tich_cir}
 
-Hình \ref{fig:cir_all_labels} minh họa dạng sóng CIR đầy đủ $1016$ điểm mẫu thu thập từ hệ thống DWM1001 trong một số điều kiện điển hình (ví dụ LOS, Board, Glass) ở cùng cự ly tham chiếu.
+Hình \ref{fig:cir_all_labels} minh họa dạng sóng CIR đầy đủ $1016$ điểm mẫu thu thập từ hệ thống DWM1001 trong ba điều kiện kênh truyền thực tế khảo sát: LOS, vật cản mặt bàn kim loại/gỗ (Table) và vật cản tấm gỗ dày (Board) ở cùng cự ly tham chiếu.
 
-\figplaceholder{fig:cir_all_labels}{Dạng sóng CIR đầy đủ 1016 điểm mẫu của một số trạng thái kênh truyền thu thập trên DWM1001, kèm cửa sổ 50 mẫu quanh xung đầu tiên}{Vẽ/chèn đồ thị CIR 1016 mẫu theo từng nhãn; cửa sổ FP trừ 2 đến FP cộng 47}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\linewidth]{images/cir_all_labels.png}
+    \caption{Dạng sóng CIR đầy đủ 1016 điểm mẫu của 3 trạng thái kênh truyền (LOS, Table, Board) thu thập trên DWM1001, kèm vùng đánh dấu cửa sổ 50 mẫu quanh xung đầu tiên (First Path).}
+    \label{fig:cir_all_labels}
+\end{figure}
 
 Từ dạng sóng CIR thực nghiệm có thể rút ra một số nhận xét định tính:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Kênh LOS:} Trước vị trí xung đầu tiên, biên độ CIR chủ yếu dao động quanh mức nền nhiễu. Khi sóng trực tiếp tới, biên độ tăng nhanh tạo xung dốc và hẹp; sau đỉnh, năng lượng thường suy giảm nhanh nếu không có phản xạ mạnh phía sau.
-    \item \textbf{Kênh có vật cản hấp thụ/tán xạ mạnh (ví dụ Board):} Đỉnh xung đầu tiên thường bị suy giảm rõ hơn, đồng thời xuất hiện chuỗi phản xạ thứ cấp kéo dài phía sau.
-    \item \textbf{Kênh có vật cản phản xạ/khúc xạ (ví dụ Glass):} Đỉnh xung đầu tiên có thể vẫn cao gần với LOS, nhưng đuôi xung thường dao động mạnh hơn với nhiều đỉnh phụ.
+    \item \textbf{Kênh LOS:} Trước vị trí xung đầu tiên, biên độ CIR chủ yếu dao động quanh mức nền nhiễu. Khi sóng trực tiếp tới, biên độ tăng rất nhanh tạo sườn xung dốc và hẹp; năng lượng tập trung chủ yếu vào xung đầu tiên.
+    \item \textbf{Kênh có vật cản tán xạ/nhiễu xạ (Table):} Khi bị chắn bởi mép và mặt bàn, xung trực tiếp bị suy giảm một phần biên độ và xuất hiện các thành phần tán xạ mạnh ngay sau xung đầu, làm đỉnh cực đại có thể bị dời ra phía sau.
+    \item \textbf{Kênh có vật cản hấp thụ/suy giảm mạnh (Board):} Tấm gỗ dày làm suy hao mạnh năng lượng của xung truyền thẳng; đỉnh xung đầu tiên bị là phẳng và lẫn vào nền phản xạ đa đường, gây ra độ trễ phát hiện First Path lớn dẫn đến sai số cự ly dương đáng kể.
 \end{itemize}
 
-\figplaceholder{fig:cir_fp_window_zoom}{Phóng to cửa sổ 50 mẫu quanh xung đầu tiên của các trạng thái kênh truyền}{Phóng to CIR quanh First Path: 2 mẫu trước và 48 mẫu sau; so sánh độ dốc, đỉnh và đuôi xung}
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\linewidth]{images/cir_fp_window_zoom.png}
+    \caption{Phóng to cửa sổ 50 mẫu quanh xung đầu tiên (First Path) của 3 trạng thái kênh truyền (LOS, Table, Board).}
+    \label{fig:cir_fp_window_zoom}
+\end{figure}
 
-Hình \ref{fig:cir_fp_window_zoom} thể hiện cận cảnh cửa sổ $50$ mẫu quanh xung đầu tiên (hai mẫu nhiễu nền phía trước và bốn mươi tám mẫu bao trùm đỉnh xung cùng thành phần đa đường ban đầu). Phần lớn thông tin mang tính phân biệt (độ dốc sườn xung, biên độ đỉnh, tương quan giữa đỉnh và đỉnh phụ, tốc độ suy giảm năng lượng) tập trung trong phạm vi này. Việc rút gọn từ $1016$ mẫu xuống $50$ mẫu loại bỏ phần lớn dữ liệu ở vùng nhiễu xa, giảm kích thước đầu vào mà vẫn giữ năng lực phân biệt cơ bản.
+Hình \ref{fig:cir_fp_window_zoom} thể hiện cận cảnh cửa sổ $50$ mẫu quanh xung đầu tiên (hai mẫu nhiễu nền phía trước và bốn mươi tám mẫu bao trùm đỉnh xung cùng thành phần đa đường ban đầu). Phần lớn thông tin mang tính phân biệt (độ dốc sườn xung, biên độ đỉnh, tương quan giữa đỉnh và đỉnh phụ, tốc độ suy giảm năng lượng) tập trung trong phạm vi này. Việc rút gọn từ $1016$ mẫu xuống $50$ mẫu loại bỏ phần lớn dữ liệu ở vùng nhiễu xa, giảm kích thước đầu vào mà vẫn giữ trọn vẹn năng lực phân biệt 3 trạng thái kênh truyền cơ bản.
 
-Một quan sát thực tế là mức độ khó của bài toán không đồng đều giữa các trạng thái. Một số vật cản làm suy giảm mạnh xung đầu tiên nên dễ phân biệt với LOS; một số khác chủ yếu làm thay đổi cấu trúc đuôi xung nên dễ bị nhầm với LOS hơn. Đây là lý do khóa luận kết hợp cả cửa sổ CIR cục bộ và các đặc trưng PHY toàn cục ở Chương II và Chương III.
+Một quan sát thực tế là mức độ khó của bài toán không đồng đều giữa các trạng thái. Trong khi trạng thái Board làm suy giảm mạnh biên độ nên dễ phân biệt với LOS, trạng thái Table lại tạo ra cấu trúc xung phức tạp hơn do phản xạ từ mặt phẳng bàn. Do đó, khóa luận xây dựng mô hình mạng nơ-ron tích chập 1 chiều (1D-CNN) để tự động học các đặc trưng hình thái này phục vụ phân loại kênh và hồi quy sai số khoảng cách (Range Bias) ở Chương II.
 
 \subsubsection{Ảnh hưởng của sai số NLOS tới bài toán định vị và các hướng xử lý}
 

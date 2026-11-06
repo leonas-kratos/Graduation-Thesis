@@ -1,0 +1,270 @@
+Debug/Core/Src/project/task/battery.o: Core/Src/project/task/battery.c \
+ Core/Inc/project/ros/battery_node.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rclc/node.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/node.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/allocator.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/allocator.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/macros.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/configuration_flags.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/rcutils_ret.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/visibility_control.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/visibility_control_macros.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/context.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/init.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/init_options.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/discovery_options.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/macros.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/ret_types.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/visibility_control.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/domain_id.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/localhost.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/security_options.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/init_options.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/macros.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/types.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/types.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/logging.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/error_handling.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/snprintf.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/testing/fault_injection.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/time.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/char_array.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/events_statuses.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/incompatible_qos.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/qos_policy_kind.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/incompatible_type.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/liveliness_changed.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/liveliness_lost.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/matched.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/message_lost.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/offered_deadline_missed.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/requested_deadline_missed.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/serialized_message.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/uint8_array.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/subscription_content_filter_options.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/array_list.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/hash_map.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/string_array.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/qsort.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/string_map.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/time.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/visibility_control.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/guard_condition.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/node_options.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/domain_id.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/srv/get_type_description.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/srv/detail/get_type_description__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/string.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/primitives_sequence.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/detail/type_description__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/detail/individual_type_description__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/detail/field__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/detail/field_type__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/detail/type_source__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/detail/key_value__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/service_msgs/msg/detail/service_event_info__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/builtin_interfaces/msg/detail/time__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/srv/detail/get_type_description__functions.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/action_type_support_struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/message_type_support_struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/type_description/type_description__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/type_description/individual_type_description__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/type_description/field__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/type_description/field_type__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/type_description/type_source__struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/type_hash.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/sha256.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/visibility_control.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_typesupport_interface/macros.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/service_type_support_struct.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/rosidl_generator_c__visibility_control.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/srv/detail/get_type_description__type_support.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rclc/types.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/time.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rclc/init.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rclc/visibility_control.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rclc/publisher.h \
+ micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/publisher.h \
+ Core/Inc/project/ros/global.h Core/Inc/project/task/init.h \
+ Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.h
+
+Core/Inc/project/ros/battery_node.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rclc/node.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/node.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/allocator.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/allocator.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/macros.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/configuration_flags.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/rcutils_ret.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/visibility_control.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/visibility_control_macros.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/context.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/init.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/init_options.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/discovery_options.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/macros.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/ret_types.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/visibility_control.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/domain_id.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/localhost.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/security_options.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/init_options.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/macros.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/types.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/types.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/logging.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/error_handling.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/snprintf.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/testing/fault_injection.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/time.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/char_array.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/events_statuses.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/incompatible_qos.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/qos_policy_kind.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/incompatible_type.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/liveliness_changed.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/liveliness_lost.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/matched.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/message_lost.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/offered_deadline_missed.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/events_statuses/requested_deadline_missed.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/serialized_message.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/uint8_array.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/subscription_content_filter_options.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/array_list.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/hash_map.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/string_array.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/qsort.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/types/string_map.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rmw/time.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/visibility_control.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/guard_condition.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/node_options.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/domain_id.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/srv/get_type_description.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/srv/detail/get_type_description__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/string.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/primitives_sequence.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/detail/type_description__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/detail/individual_type_description__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/detail/field__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/detail/field_type__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/detail/type_source__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/detail/key_value__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/service_msgs/msg/detail/service_event_info__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/builtin_interfaces/msg/detail/time__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/srv/detail/get_type_description__functions.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/action_type_support_struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/message_type_support_struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/type_description/type_description__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/type_description/individual_type_description__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/type_description/field__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/type_description/field_type__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/type_description/type_source__struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/type_hash.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcutils/sha256.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/visibility_control.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_typesupport_interface/macros.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rosidl_runtime_c/service_type_support_struct.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/msg/rosidl_generator_c__visibility_control.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/type_description_interfaces/srv/detail/get_type_description__type_support.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rclc/types.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/time.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rclc/init.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rclc/visibility_control.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rclc/publisher.h:
+
+micro_ros_stm32cubemx_utils/microros_static_library_ide/libmicroros/include/rcl/publisher.h:
+
+Core/Inc/project/ros/global.h:
+
+Core/Inc/project/task/init.h:
+
+Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS_V2/cmsis_os2.h:

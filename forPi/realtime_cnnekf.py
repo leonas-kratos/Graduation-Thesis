@@ -192,7 +192,7 @@ def main():
     parser.add_argument("--sim-fps", type=float, default=20.0, help="Tốc độ replay giả lập (Hz)")
     parser.add_argument("--speed", type=float, default=DEFAULT_TELEOP_SPEED, help=f"Vận tốc lái xe tiến/lùi (m/s, mặc định: {DEFAULT_TELEOP_SPEED})")
     parser.add_argument("--turn", type=float, default=DEFAULT_TELEOP_TURN, help=f"Vận tốc lái xe xoay (rad/s, mặc định: {DEFAULT_TELEOP_TURN})")
-    parser.add_argument("--turn-pulse", type=float, default=0.10, help="Thời lượng một nhịp xung xoay (giây, mặc định 0.10s = 100ms)")
+    parser.add_argument("--turn-pulse", type=float, default=0.65, help="Thời lượng giữ lệnh xoay (giây, mặc định 0.65s giống make terminal)")
     parser.add_argument("--no-teleop", action="store_true", help="Tắt tính năng điều khiển xe bằng bàn phím")
     parser.add_argument("--no-classify", action="store_true", help="Chạy chế độ chỉ hồi quy Bias (Regression Only), bỏ qua nhánh phân loại NLOS (Ablation w/o Classification)")
     args = parser.parse_args()

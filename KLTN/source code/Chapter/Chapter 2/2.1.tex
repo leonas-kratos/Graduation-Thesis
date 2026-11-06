@@ -1,74 +1,87 @@
-\subsection{Cơ sở lý thuyết của các kỹ thuật được sử dụng}
+\subsection{Mạng nơ-ron tích chập một chiều nhận dạng kênh truyền và ước lượng sai số}
+\label{sec:cnn_model}
 
-Mục này trình bày các khối nền tảng dùng trong khóa luận: trích xuất và chuẩn hóa đặc trưng đầu vào, mạng tích chập một chiều siêu nhẹ, lượng hóa số nguyên 8-bit, và khung lọc Kalman mở rộng tích hợp đa cảm biến. Các nội dung này là tiền đề để trình bày kiến trúc Tiny 1D-CNN ở mục~\ref{sec:tiny_cnn} và thuật toán CNN-EKF ở mục~\ref{sec:cnnekf}.
+\subsubsection{Cơ sở lý thuyết của mạng nơ-ron tích chập một chiều (1D-CNN)}
 
-\subsubsection{Vector đặc trưng kết hợp CIR--PHY và chuẩn hóa Z-score}
+Mạng nơ-ron tích chập một chiều (1D-CNN) đặc biệt phù hợp với việc xử lý chuỗi tín hiệu thời gian hoặc chuỗi dạng sóng như CIR, nhờ khả năng tự động học các đặc trưng bất biến tịnh tiến cục bộ: độ dốc sườn xung đầu tiên, biên độ xung và cấu trúc suy hao của các thành phần đa đường.
 
-Thay vì đưa toàn bộ $1016$ điểm mẫu CIR thô vào mô hình, khóa luận dùng cửa sổ cục bộ quanh xung đầu tiên (First Path -- FP) kết hợp các chỉ số kênh vật lý do chip DW1000 cung cấp. Vector đầu vào có dạng:
+Phép tích chập một chiều của chuỗi tín hiệu đầu vào $u[n]$ với một bộ lọc học được $\mathbf{w}$ có kích thước kernel $K$ và độ lệch (bias) $b$ được định nghĩa bởi:
 \begin{equation}
-\mathbf{x} = \left[ \mathbf{x}_{\text{CIR}},\; \mathbf{x}_{\text{PHY}} \right] \in \mathbb{R}^{57}
-\label{eq:feature_57}
+v[n] = (u * w)[n] + b = \sum_{k=0}^{K-1} w[k]\, u[n+k] + b
+\label{eq:conv1d}
 \end{equation}
-trong đó
+Trong kiến trúc mạng nơ-ron tích chập, sau mỗi tầng tích chập thường đi kèm các khối xử lý chuẩn hóa và hàm kích hoạt phi tuyến:
+\begin{itemize}[leftmargin=1.5cm]
+    \item \textbf{Chuẩn hóa theo lô (Batch Normalization):} Chuẩn hóa phân bố đầu ra của các tầng ẩn về phân bố có trung bình bằng 0 và phương sai bằng 1, giúp tăng tốc độ hội tụ và giảm độ nhạy đối với việc khởi tạo trọng số ban đầu.
+    \item \textbf{Hàm kích hoạt phi tuyến (ReLU):} Hàm kích hoạt $f(x) = \max(0, x)$ đưa tính phi tuyến vào mạng, giúp mô hình học được các ranh giới quyết định phức tạp giữa các loại vật cản khác nhau mà không gặp hiện tượng triệt tiêu gradient (vanishing gradient).
+    \item \textbf{Tầng gộp cực đại (Max Pooling 1D):} Giảm độ phân giải của chuỗi đặc trưng bằng cách lấy giá trị cực đại trong một cửa sổ trượt kích thước $P$:
+    \begin{equation}
+    y[m] = \max_{p=0,\dots,P-1} v[m \cdot S + p]
+    \end{equation}
+    với $S$ là bước trượt (stride). Khối Max Pooling giúp giảm kích thước tensor biểu diễn, tăng trường tiếp nhận (receptive field) của các tầng sau và giảm thiểu nguy cơ quá khớp (overfitting).
+\end{itemize}
+
+\subsubsection{Kiến trúc mạng 1D-CNN đa nhiệm}
+
+Mô hình mạng nơ-ron tích chập 1D-CNN đa nhiệm được thiết kế nhằm thực hiện đồng thời hai nhiệm vụ: (1) Phân loại 3 trạng thái kênh truyền thực tế (LOS, Table, Board) nhằm cung cấp xác suất tin cậy $p_{\text{LOS}}$; và (2) Hồi quy giá trị sai lệch khoảng cách $\hat{b}$ (Range Bias) theo từng quan sát đo.
+
+Đầu vào của mạng là chuỗi 50 mẫu CIR quanh xung đầu tiên, được chuẩn hóa và đưa vào mạng dưới dạng tensor $(50, 1)$. Kiến trúc xương sống gồm hai khối tích chập một chiều (Conv1D) nối tiếp với tầng gộp cực đại (MaxPooling1D), sau đó được duỗi phẳng và nối vào tầng ẩn kết nối đầy đủ (Dense) dùng chung trước khi rẽ thành hai nhánh đầu ra chuyên biệt. Cấu trúc chi tiết được trình bày trong Bảng~\ref{tab:tiny_cnn_layers}.
+
+\begin{table}[H]
+    \centering
+    \caption{Cấu trúc chi tiết mô hình 1D-CNN đa nhiệm phân loại 3 lớp và hồi quy Range Bias}
+    \label{tab:tiny_cnn_layers}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{llcc}
+        \toprule
+        \textbf{Khối / Tầng} & \textbf{Phép biến đổi} & \textbf{Kích thước đầu ra} & \textbf{Ý nghĩa chức năng} \\
+        \midrule
+        Đầu vào CIR & Chuỗi cửa sổ quanh FP & $(50, 1)$ & 2 mẫu trước FP và 48 mẫu sau FP \\
+        Conv1D-1 + BN + ReLU & $16$ bộ lọc, kernel $5$, padding same & $(50, 16)$ & Trích xuất độ dốc sườn xung First Path \\
+        MaxPool1D-1 & Pool size $2$, stride $2$ & $(25, 16)$ & Giảm chiều không gian đặc trưng \\
+        Conv1D-2 + BN + ReLU & $32$ bộ lọc, kernel $3$, padding same & $(25, 32)$ & Trích xuất hình thái tán xạ đa đường \\
+        MaxPool1D-2 & Pool size $2$, stride $2$ & $(12, 32)$ & Nén đặc trưng bậc cao \\
+        Flatten + Dense dùng chung & Dense $32$ nơ-ron, hàm kích hoạt ReLU & $32$ & Vector biểu diễn đặc trưng chung $\mathbf{f}$ \\
+        \midrule
+        \textbf{Nhánh hồi quy Range Bias} & Dense $1$ nơ-ron, tuyến tính & $1$ & Ước lượng độ lệch khoảng cách $\hat{b}$ (mm) \\
+        \textbf{Nhánh phân loại (3 lớp)} & Dense $3$ nơ-ron, hàm Softmax & $3$ & Xác suất phân loại [LOS, Table, Board] \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
+\figplaceholder{fig:tiny_cnn_arch}{Sơ đồ kiến trúc mô hình mạng 1D-CNN đa nhiệm: Xương sống trích xuất đặc trưng CIR dùng chung và hai nhánh đầu ra hồi quy Range Bias cùng phân loại 3 trạng thái kênh}{Vẽ sơ đồ: Input CIR (50, 1) -> Conv1D/BN/ReLU/Pool x2 -> Dense Shared (32) -> Nhánh hồi quy Bias (1) và Nhánh Softmax (3 classes: LOS, Table, Board)}
+
+Quy trình xử lý của mô hình 1D-CNN đa nhiệm:
+\begin{enumerate}[leftmargin=1.5cm]
+    \item Xương sống Conv1D tự động học các mẫu hình dạng sóng cục bộ từ chuỗi CIR 50 điểm mẫu thô mà không cần kỹ thuật trích xuất đặc trưng thủ công.
+    \item Tầng Dense dùng chung tổng hợp thông tin thành vector đặc trưng cô đọng $\mathbf{f} \in \mathbb{R}^{32}$.
+    \item Nhánh hồi quy ước lượng giá trị sai số cự ly:
+    \begin{equation}
+        \hat{b} = \mathbf{w}_{\text{reg}}^{\mathsf{T}}\mathbf{f} + b_{\text{reg}}
+    \end{equation}
+    \item Nhánh phân loại tính toán phân bố xác suất trên $C=3$ lớp (LOS, Table, Board) thông qua hàm Softmax:
+    \begin{equation}
+        P(y = c \mid \mathbf{x}) = \frac{\exp(\mathbf{w}_c^{\mathsf{T}}\mathbf{f} + b_c)}{\sum_{j=1}^{3} \exp(\mathbf{w}_j^{\mathsf{T}}\mathbf{f} + b_j)}, \quad c \in \{0, 1, 2\}
+    \end{equation}
+    trong đó lớp $0$ đại diện cho trạng thái LOS ($p_{\text{LOS}} = P(y=0 \mid \mathbf{x})$), lớp $1$ là Table và lớp $2$ là Board.
+\end{enumerate}
+
+\subsubsection{Hàm mất mát và chiến lược huấn luyện}
+
+Để mạng tối ưu đồng thời cả hai mục tiêu phân loại trạng thái vật cản và bù sai số khoảng cách, hàm mất mát tổng hợp liên hợp được thiết lập:
 \begin{equation}
-\mathbf{x}_{\text{CIR}} = \big[ \text{CIR}[\text{FP}-2],\; \dots,\; \text{CIR}[\text{FP}+47] \big] \in \mathbb{R}^{50}
+\mathcal{L} = \lambda_{\text{cls}}\,\mathcal{L}_{\text{CE}}(y,\hat{y}) + \lambda_{\text{reg}}\,\mathcal{L}_{\text{Huber}}(b,\hat{b})
+\label{eq:multitask_loss}
 \end{equation}
-và
+trong đó $\mathcal{L}_{\text{CE}}$ là hàm mất mát entropy chéo đa lớp (Categorical Cross-Entropy) cho bài toán phân loại 3 nhãn; $\mathcal{L}_{\text{Huber}}$ là hàm mất mát Huber cho bài toán hồi quy sai số khoảng cách:
 \begin{equation}
-\begin{aligned}
-\mathbf{x}_{\text{PHY}} = [ &\text{CIR\_PWR},\; \text{FP\_AMP1},\; \text{FP\_AMP2},\; \text{FP\_AMP3}, \\
-&\text{STDEV\_NOISE},\; \text{MAX\_NOISE},\; d_{\text{meas}} ] \in \mathbb{R}^{7}.
-\end{aligned}
+\mathcal{L}_{\text{Huber}}(b, \hat{b}) =
+\begin{cases}
+\frac{1}{2}(b - \hat{b})^2, & \text{khi } |b - \hat{b}| \le \delta \\
+\delta \cdot \big(|b - \hat{b}| - \frac{1}{2}\delta\big), & \text{ngược lại}
+\end{cases}
 \end{equation}
-Cửa sổ $50$ mẫu tập trung vào sườn lên, đỉnh xung và thành phần đa đường ban đầu; bảy đặc trưng PHY bổ sung thông tin toàn cục về công suất, nhiễu nền và cự ly đo thô.
+Hàm mất mát Huber giúp mô hình hạn chế độ nhạy đối với các điểm ngoại lai có sai số khoảng cách đột biến. Trọng số cân bằng được lựa chọn thực nghiệm để đảm bảo độ dốc gradient từ hai nhánh không áp đảo lẫn nhau trong quá trình huấn luyện.
 
-Do các thành phần có thang đo khác nhau, dữ liệu được chuẩn hóa Z-score theo từng chiều trên tập huấn luyện:
-\begin{equation}
-x'_j = \frac{x_j - \mu_j}{\sigma_j},\qquad j = 1,\dots,57
-\label{eq:zscore}
-\end{equation}
-Các hệ số $\mu_j$, $\sigma_j$ được cố định khi suy luận trên tập kiểm định, tập kiểm tra và khi triển khai, nhằm tránh rò rỉ thống kê giữa các tập.
-
-\subsubsection{Mạng tích chập một chiều cho chuỗi CIR}
-
-Mạng tích chập một chiều (1D-CNN) phù hợp với dữ liệu CIR vì các mẫu liền kề mang cấu trúc cục bộ: sườn xung, đỉnh và đuôi đa đường. Phép tích chập với bộ lọc $\mathbf{w}$ kích thước $K$ trên chuỗi đầu vào $u[n]$ được viết:
-\begin{equation}
-v[n] = \sum_{k=0}^{K-1} w[k]\, u[n+k] + b
-\end{equation}
-Sau mỗi khối tích chập thường đi kèm chuẩn hóa theo lô (Batch Normalization), hàm kích hoạt ReLU và gộp cực đại (Max Pooling) để giảm độ phân giải thời gian, tăng trường tiếp nhận và giảm số tham số ở các tầng sau.
-
-Trong khóa luận, vector $57$ chiều được reshape thành tensor $(57, 1)$ rồi đưa qua hai khối Conv1D nhỏ (16 rồi 32 kênh), sau đó làm phẳng và nối vào các tầng Dense dùng chung cho các nhánh đầu ra. Mục tiêu thiết kế là giữ tổng số tham số dưới khoảng $10.000$, phù hợp bộ nhớ Flash/SRAM của MCU trên module DWM1001.
-
-\subsubsection{Lượng hóa số nguyên 8-bit và suy luận số nguyên}
-
-Lượng hóa affine ánh xạ giá trị thực $r$ sang số nguyên $q$ theo:
-\begin{equation}
-r \approx S \cdot (q - Z)
-\label{eq:quant_affine}
-\end{equation}
-\begin{equation}
-q = \mathrm{clamp}\!\left( \mathrm{round}\!\left(\frac{r}{S}\right) + Z,\; q_{\min},\; q_{\max} \right)
-\label{eq:quant_round}
-\end{equation}
-Với INT8 có dấu, $q_{\min}=-128$, $q_{\max}=127$. Khi cả đầu vào và trọng số đã lượng hóa, phép nhân ma trận/tích chập có thể thực hiện chủ yếu bằng số học số nguyên; hệ số tỷ lệ ghép được xử lý bằng nhân lấy phần cao và dịch bit, giảm phụ thuộc vào FPU \cite{jacob2018}. Khóa luận dùng lượng hóa sau huấn luyện (Post-Training Quantization -- PTQ) với tập hiệu chuẩn lấy từ tập huấn luyện để ước lượng dải động kích hoạt, rồi xuất mô hình TensorFlow Lite INT8 phục vụ triển khai nhúng \cite{cmsisnn}.
-
-\subsubsection{Lọc Kalman mở rộng và mô hình động học robot 2D}
-
-Để bám quỹ đạo xe tự hành, khóa luận dùng bộ lọc Kalman mở rộng (EKF) với trạng thái
-\begin{equation}
-\mathbf{x}_k = [x_k,\; y_k,\; \theta_k]^{\mathsf{T}}
-\end{equation}
-Pha dự báo khai thác vận tốc tịnh tiến $v_k$ từ Odometry và vận tốc góc $\omega_k$ từ IMU:
-\begin{equation}
-\mathbf{x}_k^- = \mathbf{x}_{k-1} +
-\begin{bmatrix}
-v_k\cos\theta_{k-1}\,\Delta t \\
-v_k\sin\theta_{k-1}\,\Delta t \\
-\omega_k\,\Delta t
-\end{bmatrix},\qquad
-P_k^- = F_k P_{k-1} F_k^{\mathsf{T}} + Q_k
-\label{eq:ekf_predict}
-\end{equation}
-trong đó $F_k$ là Jacobian của mô hình chuyển trạng thái và $Q_k$ là hiệp phương sai nhiễu quá trình.
-
-Pha cập nhật dùng các khoảng cách UWB tới Anchor $\mathbf{a}_i$. Với mô hình đo phi tuyến $h_i(\mathbf{x})=\lVert \mathbf{p}-\mathbf{a}_i\rVert$, EKF tuyến tính hóa quanh dự báo và cập nhật theo residual đo. Khi kênh NLOS làm lệch khoảng cách đo, residual không còn tuân theo giả thiết nhiễu Gaussian chuẩn; do đó cần lớp tiền xử lý (bù bias, đánh giá độ tin cậy LOS) và cơ chế loại bỏ/giảm trọng số quan sát ngoại lai trước khi cập nhật. Đây là động lực của thuật toán CNN-EKF ở mục~\ref{sec:cnnekf}.
+Mô hình được tối ưu bằng giải thuật Adam với tốc độ học ban đầu $10^{-3}$, kỹ thuật dừng sớm (Early Stopping) dựa trên mất mát trên tập kiểm định để chống hiện tượng quá khớp. Đầu ra của mô hình gồm giá trị bù cự ly $\hat{b}$ và xác suất $p_{\text{LOS}}$ là nguồn thông tin đầu vào quan trọng cho thuật toán định vị.

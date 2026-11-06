@@ -1,42 +1,5 @@
-\subsection{Huấn luyện mô hình, lượng hóa số nguyên và tích hợp CNN-EKF}
+% Nội dung mục 3.3 sẽ được cập nhật sau
+\subsection{Kết quả đánh giá mô hình học sâu}
+\label{sec:kq_hoc_sau}
 
-\subsubsection{Cấu hình huấn luyện Tiny 1D-CNN}
-
-Kiến trúc Tiny 1D-CNN được giữ ở quy mô dưới khoảng $10.000$ tham số để phù hợp ràng buộc MCU. Đầu vào là vector $57$ đặc trưng đã chuẩn hóa Z-score. Cấu hình huấn luyện chính được tổng hợp trong Bảng~\ref{tab:train_config}.
-
-\begin{table}[H]
-    \centering
-    \caption{Cấu hình huấn luyện và lượng hóa mô hình học sâu nhúng}
-    \label{tab:train_config}
-    \resizebox{\textwidth}{!}{
-    \begin{tabular}{ll}
-        \toprule
-        \textbf{Thành phần} & \textbf{Giá trị} \\
-        \midrule
-        Bộ tối ưu & Adam, tốc độ học ban đầu $10^{-3}$ \\
-        Hàm mất mát phân loại & Categorical Cross-Entropy cho nhánh phân loại LOS/NLOS \\
-        Hàm mất mát bù sai lệch cự ly & Huber Loss cho nhánh hồi quy Range Bias $\hat{b}_i$ \\
-        Kích thước lô (Batch Size) & $256$ \\
-        Số epoch tối đa & $150$ (có dừng sớm) \\
-        Dừng sớm (Early Stopping) & Theo dõi mất mát kiểm định, kiên nhẫn $15$ epoch \\
-        Khóa ngẫu nhiên cố định & $456$ \\
-        Lượng hóa số nguyên & PTQ INT8 với $500$ mẫu hiệu chuẩn từ tập huấn luyện \\
-        \bottomrule
-    \end{tabular}
-    }
-\end{table}
-
-\figplaceholder{fig:train_curves}{Đường cong mất mát / độ chính xác trên tập huấn luyện và kiểm định}{Vẽ learning curve Acc/Loss theo epoch cho cấu hình 4 lớp hoặc 5 lớp}
-
-\subsubsection{Lượng hóa số nguyên 8-bit (INT8)}
-
-Mô hình sau huấn luyện được xuất sang TensorFlow Lite và lượng hóa PTQ INT8. Tập hiệu chuẩn gồm $500$ mẫu lấy từ tập huấn luyện để ước lượng dải động trọng số và kích hoạt. Phép lượng hóa affine:
-\begin{equation}
-q = \mathrm{round}\!\left(\frac{r}{S}\right) + Z
-\label{eq:quant_affine_ptq}
-\end{equation}
-giúp suy luận chủ yếu bằng số nguyên, thuận lợi khi triển khai với CMSIS-NN trên Cortex-M4.
-
-\subsubsection{Tích hợp đầu ra Tiny 1D-CNN vào CNN-EKF}
-
-Với mỗi quan sát tới Anchor thứ $i$, mô hình sinh đồng thời $\hat{b}_i$ và xác suất truyền thẳng $p_{\text{LOS},i}$. Khoảng cách sau bù $\tilde{d}_i = \max(10,\; d_{\text{meas},i}-\hat{b}_i)$ cùng độ tin cậy kênh được đưa vào bộ lọc EKF với ma trận phương sai đo thích nghi ba tầng như đã mô tả ở Mục~2.3. Các siêu tham số ($R_{\text{base}} = 120^2\text{ mm}^2$, ngưỡng $\chi^2 = 3{,}841$, $\text{GDOP}_{\text{nominal}} = 1{,}5$) được duy trì cố định và đồng bộ ma trận nhiễu quá trình $Q_k$ theo bước thời gian $\Delta t$ trên toàn bộ các kịch bản thực nghiệm để bảo đảm tính khách quan và nhất quán của giải thuật.
+Nội dung phần này sẽ được cập nhật sau theo yêu cầu.

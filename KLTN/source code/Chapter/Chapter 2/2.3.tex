@@ -3,14 +3,14 @@
 
 \subsubsection{Tổng quan kiến trúc}
 
-Thuật toán \textbf{CNN-EKF} (\textit{Convolutional Neural Network -- Extended Kalman Filter}) chuyển đổi trực tiếp đầu ra suy luận của mạng Tiny 1D-CNN thành ước lượng vị trí bám quỹ đạo thời gian thực cho robot xe tự hành. Kiến trúc giải thuật gồm hai khối phối hợp chặt chẽ:
+Thuật toán định vị kết hợp \textbf{CNN-EKF} (\textit{Convolutional Neural Network -- Extended Kalman Filter}) được xây dựng bằng cách tích hợp trực tiếp các kết quả từ mô hình mạng nơ-ron 1D-CNN (đã trình bày ở mục~\ref{sec:cnn_model}) vào cấu trúc của bộ lọc Kalman mở rộng (đã trình bày ở mục~\ref{sec:ekf_model}). Kiến trúc của thuật toán gồm hai giai đoạn phối hợp:
 
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Khối suy luận biên Tiny 1D-CNN:} Với mỗi liên kết Tag--Anchor thứ $i$ ($i \in \{1, \dots, M\}$), mạng nơ-ron nhận vector đặc trưng $57$ chiều và ước lượng đồng thời: (1) giá trị sai lệch cự ly $\hat{b}_i$ (Range Bias) để bù trừ trực tiếp vào khoảng cách đo thô; và (2) xác suất truyền thẳng $p_{\text{LOS},i}$ phục vụ điều khiển thích nghi ma trận hiệp phương sai đo $R_{i,k}$.
-    \item \textbf{Khối lọc Kalman mở rộng thích nghi (Adaptive EKF):} Tích hợp mô hình động học vi sai của xe ở pha dự báo (Prediction) đồng bộ theo bước thời gian thực tế $\Delta t$; và pha cập nhật đo đạc (Measurement Update) tuần tự từng Anchor với ma trận hiệp phương sai đo $R_{i,k}$ được điều chỉnh động theo ba tầng kiểm định (độ tin cậy LOS, suy giảm hình học GDOP và kiểm định Chi-bình phương NIS).
+    \item \textbf{Giai đoạn suy luận từ mạng 1D-CNN:} Với mỗi liên kết Tag--Anchor thứ $i$ ($i \in \{1, \dots, M\}$), mạng nơ-ron tiếp nhận chuỗi 50 mẫu CIR quanh First Path và ước lượng đồng thời: (1) giá trị sai lệch cự ly $\hat{b}_i$ (Range Bias) để bù trừ trực tiếp vào khoảng cách đo thô; và (2) xác suất truyền thẳng $p_{\text{LOS},i}$ phục vụ điều khiển thích nghi ma trận hiệp phương sai đo $R_{i,k}$.
+    \item \textbf{Giai đoạn lọc Kalman mở rộng thích nghi:} Tích hợp mô hình động học vi sai của robot AMR ở pha dự báo (Prediction) đồng bộ theo bước thời gian thực tế $\Delta t$; và pha cập nhật đo đạc (Measurement Update) tuần tự từng Anchor với ma trận hiệp phương sai đo $R_{i,k}$ được điều chỉnh động theo ba tầng kiểm định (độ tin cậy LOS, suy giảm hình học GDOP và kiểm định Chi-bình phương NIS).
 \end{enumerate}
 
-\figplaceholder{fig:cnnekf_pipeline}{Sơ đồ tổng quan thuật toán định vị đề xuất CNN-EKF: Tiny 1D-CNN đa nhiệm bù Range Bias, ước lượng xác suất $p_{\text{LOS}}$ và bộ lọc EKF với ma trận phương sai đo thích nghi ba tầng}{Vẽ pipeline: CIR/PHY → Tiny CNN → bù bias / pLOS → EKF thích nghi (Prediction với Odometry + Update tuần tự với Covariance Scaling) → Tọa độ robot}
+\figplaceholder{fig:cnnekf_pipeline}{Sơ đồ tổng quan thuật toán định vị đề xuất CNN-EKF: Mạng 1D-CNN đa nhiệm bù Range Bias, ước lượng xác suất $p_{\text{LOS}}$ và bộ lọc EKF với ma trận phương sai đo thích nghi ba tầng}{Vẽ pipeline: CIR 50 mẫu -> 1D-CNN -> bù bias / pLOS -> EKF thích nghi (Prediction với Odometry + Update tuần tự với Covariance Scaling) -> Tọa độ robot AMR}
 
 \subsubsection{Bù sai lệch cự ly từ mô hình học sâu}
 
@@ -30,11 +30,11 @@ R_{i,k} = R_{\text{base}} \cdot \gamma_{\text{LOS}}(i,k) \cdot \gamma_{\text{GDO
 \end{equation}
 trong đó $R_{\text{base}} = (120\text{ mm})^2 = 14.400\text{ mm}^2$ là phương sai đo danh định trong điều kiện LOS lý tưởng, và:
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Tầng 1 -- Hệ số độ tin cậy LOS ($\gamma_{\text{LOS}}$):} Điều chỉnh dựa trên đầu ra phân loại của mạng Tiny 1D-CNN:
+    \item \textbf{Tầng 1 -- Hệ số độ tin cậy LOS ($\gamma_{\text{LOS}}$):} Điều chỉnh dựa trên đầu ra phân loại của mạng 1D-CNN:
     \begin{equation}
     \gamma_{\text{LOS}}(i,k) = 1.0 + 3.0 \times (1.0 - p_{\text{LOS},i})
     \end{equation}
-    Khi đường truyền là LOS chắc chắn ($p_{\text{LOS},i} \approx 1$), hệ số $\gamma_{\text{LOS}} \approx 1{,}0$, phương sai đo giữ nguyên giá trị chuẩn. Khi đường truyền bị che chắn nặng ($p_{\text{LOS},i} \to 0$), hệ số $\gamma_{\text{LOS}}$ tăng dần lên mức $4{,}0$, tự động làm suy giảm trọng số của Anchor đó trong bước cập nhật Kalman.
+    Khi đường truyền là LOS chắc chắn ($p_{\text{LOS},i} \approx 1$), hệ số $\gamma_{\text{LOS}} \approx 1{,}0$, phương sai đo giữ nguyên giá trị chuẩn. Khi đường truyền bị che chắn bởi bàn hoặc tấm gỗ ($p_{\text{LOS},i} \to 0$), hệ số $\gamma_{\text{LOS}}$ tăng dần lên mức $4{,}0$, tự động làm suy giảm trọng số của Anchor đó trong bước cập nhật Kalman.
 
     \item \textbf{Tầng 2 -- Hệ số suy giảm hình học GDOP ($\gamma_{\text{GDOP}}$):} Đánh giá độ nhạy hình học của mạng Anchor đối với vị trí hiện tại của robot:
     \begin{equation}
@@ -82,7 +82,7 @@ Sau khi duyệt qua toàn bộ $M$ Anchor trong chu kỳ đo, vị trí cập nh
 
 Để làm rõ giá trị khoa học và đóng góp của từng khối chức năng, khóa luận xây dựng hệ thống đối chuẩn gồm ba thuật toán chuẩn mực:
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{1. Baseline LSE (Thuần UWB):} Giải bài toán bình phương tối thiểu đa giác (Multilateration) thuần túy từ cự ly đo UWB thô của 4 Anchor, không sử dụng cảm biến Odometry và không bù sai lệch AI. Đây là mốc đối chuẩn hình học cơ sở.
-    \item \textbf{2. Baseline EKF (Sensor Fusion):} Tích hợp cự ly UWB thô (chưa qua xử lý mạng nơ-ron) với mô hình động học xe tự hành từ Odometry và IMU. Phương pháp này đại diện cho các giải pháp dung hợp cảm biến truyền thống.
-    \item \textbf{3. CNN-EKF (Phương pháp đề xuất):} Tích hợp toàn diện mạng Tiny 1D-CNN bù Range Bias, thích nghi ma trận hiệp phương sai đo ba tầng và đồng bộ bước thời gian $\Delta t$ trên nền tảng EKF.
+    \item \textbf{1. Phương pháp đối chuẩn LSE:} Giải bài toán bình phương tối thiểu đa giác (Multilateration) thuần túy từ cự ly đo UWB thô của các Anchor, không sử dụng cảm biến Odometry và không bù sai lệch mạng nơ-ron.
+    \item \textbf{2. Phương pháp đối chuẩn EKF:} Tích hợp cự ly UWB thô với mô hình động học robot từ Odometry và IMU. Phương pháp này đại diện cho các giải pháp dung hợp cảm biến truyền thống.
+    \item \textbf{3. Phương pháp đề xuất CNN-EKF:} Tích hợp toàn diện mạng 1D-CNN bù Range Bias, thích nghi ma trận hiệp phương sai đo ba tầng và đồng bộ bước thời gian $\Delta t$ trên nền tảng EKF.
 \end{itemize}

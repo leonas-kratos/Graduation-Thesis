@@ -1,15 +1,15 @@
 \subsection{Kết luận chương I}
 
-Chương này đã trình bày cơ sở lý thuyết và bối cảnh nghiên cứu của bài toán định vị trong nhà sử dụng công nghệ UWB. Các nội dung chính được tổng kết như sau:
+Chương này đã trình bày cơ sở lý thuyết và bối cảnh nghiên cứu của bài toán định vị trong nhà sử dụng công nghệ UWB cho robot di động tự hành AMR. Các nội dung chính được tổng kết như sau:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item Công nghệ UWB sử dụng tín hiệu băng thông lớn, cho phép đạt độ phân giải thời gian ở mức nano-giây và đo cự ly với độ chính xác dưới decimet trong điều kiện thuận lợi. Giao thức đo cự ly hai chiều một phía (SS-TWR) đơn giản và phù hợp với nút mạng tài nguyên hạn chế.
+    \item Công nghệ UWB sử dụng tín hiệu xung băng siêu rộng, cho phép đạt độ phân giải thời gian ở mức nano-giây và đo cự ly với độ chính xác cao trong điều kiện thuận lợi. Giao thức đo cự ly hai chiều một phía (SS-TWR) cho phép thu thập khoảng cách và thông tin kênh truyền ổn định.
 
-    \item Chuỗi đáp ứng xung kênh truyền gồm $1016$ điểm mẫu là nguồn thông tin giàu đặc trưng về môi trường lan truyền. Trạng thái kênh được chia thành tầm nhìn thẳng và phi tầm nhìn thẳng; trường hợp NLOS gây sai số đo cự ly dương có hệ thống với độ lớn phụ thuộc vật liệu và hình học vật cản.
+    \item Chuỗi đáp ứng xung kênh truyền (CIR) là nguồn thông tin giàu đặc trưng về môi trường truyền sóng. Hiện tượng NLOS do các vật cản như mặt bàn (Table) hoặc tấm gỗ (Board) gây ra sự suy giảm năng lượng xung đầu tiên, tán xạ đa đường và tạo ra sai số đo cự ly dương (Range Bias) có hệ thống.
 
-    \item Sai số NLOS là nguyên nhân chính làm suy giảm độ chính xác định vị và có thể được xử lý theo hai hướng: giảm trọng số/loại bỏ liên kết bị ảnh hưởng, hoặc ước lượng rồi bù trừ trực tiếp giá trị sai lệch. Cả hai hướng đều cần nhận dạng trạng thái kênh; hướng bù trừ còn cần ước lượng mức lệch theo quan sát.
+    \item Sai số NLOS là nguyên nhân chính làm suy giảm độ chính xác định vị quỹ đạo của AMR. Việc nhận dạng chính xác trạng thái kênh truyền (LOS, Table, Board) và hồi quy lượng sai lệch cự ly là cơ sở then chốt để bù trừ sai số trước khi đưa vào thuật toán định vị.
 
-    \item Các phương pháp nhận dạng hiện có có đánh đổi rõ giữa độ chính xác và chi phí tính toán/bộ nhớ. Khoảng trống nghiên cứu nằm ở việc xây dựng mô hình đủ chính xác để hỗ trợ định vị, đồng thời đủ nhỏ để thực thi trong ràng buộc thiết bị nhúng, rồi tích hợp đầu ra vào thuật toán lọc quỹ đạo.
+    \item Các phương pháp ngưỡng thống kê và học máy truyền thống bộc lộ nhiều hạn chế về khả năng tự trích xuất đặc trưng và tính linh hoạt. Do đó, việc ứng dụng mạng nơ-ron tích chập 1D-CNN để phân loại và bù sai số cự ly là hướng tiếp cận hiệu quả.
 \end{itemize}
 
-Trên cơ sở đó, Chương II trình bày phương pháp đề xuất: kiến trúc Tiny 1D-CNN đa nhiệm, lượng hóa INT8 và thuật toán định vị bám quỹ đạo thích nghi CNN-EKF.
+Trên cơ sở đó, Chương II sẽ trình bày chi tiết phương pháp đề xuất: kiến trúc mạng nơ-ron tích chập đa nhiệm 1D-CNN và thuật toán lọc Kalman mở rộng thích nghi (CNN-EKF) bám quỹ đạo robot AMR.

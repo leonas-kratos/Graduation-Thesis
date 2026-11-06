@@ -1,55 +1,42 @@
-\subsection{Các phương pháp nhận dạng NLOS và thách thức triển khai trên thiết bị tài nguyên hạn chế}
+\subsection{Các phương pháp nhận dạng NLOS và giảm thiểu sai số đo}
 
 \subsubsection{Nhóm phương pháp dựa trên ngưỡng và đặc trưng thống kê}
 
-Nhóm phương pháp này khai thác trực tiếp các đại lượng phần cứng UWB cung cấp sẵn, chẳng hạn hiệu số giữa công suất thu tổng thể và công suất xung đầu tiên, độ nhọn (kurtosis), độ xiên (skewness), thời gian tăng biên độ sườn xung hoặc độ lệch chuẩn nền nhiễu. Tài liệu ứng dụng APS006 của DecaWave định nghĩa tập chỉ số chẩn đoán phục vụ đánh giá điều kiện NLOS dựa trên các đại lượng này \cite{aps006}. Maranò và cộng sự đã hệ thống hóa việc sử dụng đặc trưng thống kê cho nhận dạng và giảm thiểu NLOS, đồng thời chỉ ra rằng ngưỡng quyết định thường cần hiệu chỉnh theo từng môi trường \cite{marano2010}.
+Nhóm phương pháp này khai thác trực tiếp các đại lượng thống kê do phần cứng UWB cung cấp sẵn, chẳng hạn hiệu số giữa công suất thu tổng thể và công suất xung đầu tiên, độ nhọn (kurtosis), độ xiên (skewness), thời gian tăng biên độ sườn xung hoặc độ lệch chuẩn nền nhiễu. Tài liệu ứng dụng APS006 của DecaWave định nghĩa tập chỉ số chẩn đoán phục vụ đánh giá điều kiện NLOS dựa trên các đại lượng này \cite{aps006}. Maranò và cộng sự đã hệ thống hóa việc sử dụng đặc trưng thống kê cho nhận dạng và giảm thiểu NLOS, đồng thời chỉ ra rằng ngưỡng quyết định thường cần hiệu chỉnh theo từng môi trường cụ thể \cite{marano2010}.
 
-Ưu điểm của nhóm này là chi phí tính toán nhỏ, có thể thực thi ngay trên vi điều khiển mà không cần mô hình học máy. Tuy nhiên, do quyết định dựa trên ngưỡng cố định hoặc quy tắc đơn giản, độ chính xác dễ suy giảm khi tính chất vật cản hoặc cấu hình hình học thay đổi. Các đặc trưng thống kê tổng hợp cũng thường chưa đủ để ước lượng định lượng mức lệch cự ly theo từng quan sát.
+Ưu điểm của nhóm này là tốc độ xử lý nhanh và tính toán đơn giản. Tuy nhiên, do quyết định dựa trên ngưỡng cố định hoặc quy tắc tuyến tính đơn giản, độ chính xác nhận dạng dễ suy giảm nghiêm trọng khi tính chất vật cản hoặc cấu hình hình học trong phòng thay đổi. Đặc biệt, các đặc trưng thống kê vô hướng thô không mang đủ thông tin chi tiết về dạng sóng phản xạ đa đường để phân biệt các loại vật cản khác nhau (như LOS, Table hay Board) và không thể ước lượng định lượng mức lệch cự ly (Range Bias) theo từng quan sát.
 
 \subsubsection{Nhóm phương pháp học máy truyền thống}
 
-Nhóm thứ hai sử dụng các mô hình học máy cổ điển như máy vector hỗ trợ, rừng ngẫu nhiên hoặc cây quyết định tăng cường, được huấn luyện trên vector đặc trưng trích xuất thủ công từ chuỗi CIR. Các mô hình này thường cải thiện độ chính xác so với ngưỡng tĩnh và giảm yêu cầu hiệu chỉnh thủ công. Hạn chế nằm ở chỗ chất lượng mô hình phụ thuộc mạnh vào khâu thiết kế đặc trưng, và khi mở rộng số lớp vật cản hoặc chuyển sang hồi quy sai lệch cự ly thường phải thiết kế lại tập đặc trưng.
+Nhóm thứ hai sử dụng các mô hình học máy cổ điển như máy vector hỗ trợ (Support Vector Machine -- SVM), rừng ngẫu nhiên (Random Forest -- RF) hoặc cây quyết định tăng cường (Gradient Boosting), được huấn luyện trên vector đặc trưng trích xuất thủ công từ chuỗi CIR. Các mô hình này cải thiện độ chính xác phân loại so với phương pháp ngưỡng tĩnh và giảm bớt việc hiệu chỉnh ngưỡng thủ công. 
+
+Mặc dù vậy, hạn chế cốt lõi của học máy truyền thống là chất lượng mô hình phụ thuộc hoàn toàn vào khâu kỹ thuật trích xuất đặc trưng thủ công (feature engineering). Khi các dạng vật cản trong nhà xưởng đa dạng và phức tạp, các đặc trưng trích xuất thủ công thường bỏ sót các biến đổi tinh vi trên sườn xung và cấu trúc đa đường cục bộ quanh First Path, đồng thời việc kết hợp giữa bài toán phân loại và hồi quy bù sai số đòi hỏi các mô hình phức tạp tách biệt.
 
 \subsubsection{Nhóm phương pháp học sâu}
 
-Nhóm thứ ba học biểu diễn trực tiếp từ dữ liệu CIR (hoặc CIR kết hợp đặc trưng PHY) bằng các kiến trúc mạng nơ-ron. Mạng tích chập một chiều phù hợp phát hiện mẫu hình cục bộ trên chuỗi CIR như sườn xung và đỉnh phụ; mạng hồi quy bộ nhớ dài--ngắn mô hình hóa quan hệ tuần tự; mạng truyền thẳng đa tầng đóng vai trò bộ phân loại hiệu quả sau khi đầu vào đã được biến đổi. Bregar và Mohorčič đã chứng minh mạng tích chập có thể triển khai trên thiết bị tính toán hạn chế cho định vị trong nhà \cite{bregar2018}. Các công trình gần đây tiếp tục theo hướng giảm chi phí tính toán: Wu và cộng sự đề xuất mô hình TinyML dùng cơ chế tự chú ý với biểu diễn đầu vào gọn \cite{wu2024}; Wang và cộng sự đề xuất kiến trúc không gian trạng thái chọn lọc cho nhận dạng NLOS \cite{wang2026}; Jiang và cộng sự nghiên cứu cắt ngắn chuỗi CIR nhằm giảm khối lượng tính toán khi triển khai trên vi điều khiển \cite{jiang2026}.
+Nhóm thứ ba học biểu diễn trực tiếp từ dữ liệu CIR thô bằng các kiến trúc mạng nơ-ron sâu. Mạng tích chập một chiều (1D-CNN) đặc biệt phù hợp để tự động trích xuất các mẫu hình cục bộ trên chuỗi CIR như độ dốc sườn xung, tỉ số biên độ giữa First Path và đỉnh phản xạ, cũng như hình thái suy giảm của cụm sóng đa đường; mạng hồi quy LSTM mô hình hóa quan hệ chuỗi theo thời gian. Bregar và Mohorčič đã chứng minh mạng tích chập mang lại độ chính xác vượt trội cho phân loại kênh truyền UWB \cite{bregar2018}. Các nghiên cứu gần đây tiếp tục phát triển hướng học biểu diễn trực tiếp trên chuỗi tín hiệu để nhận dạng NLOS và ước lượng sai số cự ly \cite{wu2024, wang2026, jiang2026}.
 
-Các kiến trúc học sâu thường đạt độ chính xác cao nhưng đi kèm số tham số lớn và chi phí tính toán cao. Mạng tích chập nhỏ với vài nghìn đến vài chục nghìn tham số vẫn có thể chấp nhận được trên vi điều khiển; mạng hồi quy đòi hỏi tính toán tuần tự theo bước thời gian nên độ trễ suy luận dễ tăng cao, ít phù hợp với chu kỳ cập nhật vị trí thời gian thực trên MCU phổ thông.
+Mô hình 1D-CNN có khả năng trích xuất các đặc trưng phi tuyến sâu sắc từ chuỗi cửa sổ CIR quanh First Path, cho phép giải quyết đồng thời hai nhiệm vụ: phân loại chính xác các trạng thái kênh truyền thực tế (LOS, Table, Board) và hồi quy chính xác độ lệch khoảng cách (Range Bias) tương ứng.
 
 \subsubsection{So sánh tổng hợp các nhóm phương pháp}
 
-Bảng \ref{tab:nlos_methods} tổng hợp đánh giá định tính các nhóm phương pháp theo tiêu chí quan trọng đối với triển khai tại biên.
+Bảng \ref{tab:nlos_methods} tổng hợp đánh giá định tính các nhóm phương pháp nhận dạng trạng thái kênh truyền và giảm thiểu NLOS.
 
 \begin{table}[H]
     \centering
     \caption{So sánh định tính các nhóm phương pháp nhận dạng trạng thái kênh truyền UWB}
     \label{tab:nlos_methods}
     \resizebox{\textwidth}{!}{
-    \begin{tabular}{lccccc}
+    \begin{tabular}{lcccc}
         \toprule
-        \textbf{Nhóm phương pháp} & \textbf{Độ chính xác} & \textbf{Chi phí tính toán} & \textbf{Chi phí bộ nhớ} & \textbf{Khả năng phân biệt vật cản} & \textbf{Độ bền với môi trường mới} \\
+        \textbf{Nhóm phương pháp} & \textbf{Độ chính xác} & \textbf{Khả năng tự trích xuất đặc trưng} & \textbf{Phân loại chi tiết vật cản} & \textbf{Hồi quy sai số cự ly} \\
         \midrule
-        Ngưỡng và đặc trưng thống kê & Thấp--trung bình & Rất nhỏ & Rất nhỏ & Hạn chế & Kém \\
-        Học máy truyền thống         & Trung bình & Nhỏ & Nhỏ & Trung bình & Trung bình \\
-        Học sâu (CNN, LSTM kích thước lớn) & Cao & Lớn & Lớn & Tốt & Tốt hơn \\
-        Học sâu tối ưu cho nhúng     & Cao & Trung bình--nhỏ & Nhỏ & Tốt & Tốt hơn \\
+        Ngưỡng và đặc trưng thống kê & Thấp--trung bình & Không (chỉ số thô) & Hạn chế & Kém \\
+        Học máy truyền thống         & Trung bình & Phụ thuộc trích xuất thủ công & Trung bình & Trung bình \\
+        Học sâu (1D-CNN)             & Cao & Tự động từ chuỗi CIR & Rất tốt & Rất tốt \\
         \bottomrule
     \end{tabular}
     }
 \end{table}
 
-Mục tiêu thiết kế của khóa luận là giữ được năng lực phân biệt và ước lượng của nhóm học sâu, đồng thời đưa chi phí tính toán và bộ nhớ về mức phù hợp với vi điều khiển trên nút UWB. Khoảng trống này được cụ thể hóa bằng kiến trúc Tiny 1D-CNN đa nhiệm và thuật toán định vị thích nghi CNN-EKF ở Chương II.
-
-\subsubsection{Thách thức triển khai tại biên trên vi điều khiển}
-
-Trong các kịch bản định vị quy mô lớn như giám sát an toàn trong nhà xưởng, quản lý tài sản trong kho bãi hoặc dẫn đường cho robot di động tự hành AMR, quyết định nhận dạng trạng thái kênh cần cân nhắc đồng thời các ràng buộc sau:
-
-\begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Băng thông truyền thông và năng lượng:} Mỗi chuỗi CIR gồm $1016$ điểm mẫu, tương đương hơn $2\text{ KB}$ dữ liệu thô cho một phép đo. Nếu toàn bộ chuỗi được truyền về máy chủ, kênh vô tuyến dễ nghẽn khi số thiết bị tăng, đồng thời năng lượng phát tăng làm giảm thời lượng pin. Xu hướng hợp lý là chuyển phần suy luận về biên: thực hiện tại vi điều khiển của nút mạng và chỉ truyền đi kết quả đã cô đọng (nhãn, xác suất LOS, ước lượng bias).
-
-    \item \textbf{Dung lượng bộ nhớ:} Vi điều khiển trên nút UWB, ví dụ lõi ARM Cortex-M4 của SoC nRF52832 trên module DWM1001 với $512\text{ KB}$ Flash và $64\text{ KB}$ SRAM, có dung lượng hạn chế. Mô hình lớn dễ xung đột với ngăn xếp giao thức định vị và hệ điều hành thời gian thực.
-
-    \item \textbf{Năng lực tính toán và yêu cầu thời gian thực:} Tần số cập nhật vị trí trong ứng dụng thực tế thường từ vài Hz đến vài chục Hz; thời gian suy luận cần đủ nhỏ so với chu kỳ đo. Các MCU phổ thông không phải lúc nào cũng có khối xử lý dấu phẩy động hiệu năng cao, nên suy luận số nguyên 8-bit thường thuận lợi hơn về độ trễ và năng lượng.
-\end{itemize}
-
-Từ các phân tích trên, khóa luận hướng tới kiến trúc học sâu nhẹ, khai thác cửa sổ CIR quanh xung đầu tiên kết hợp đặc trưng PHY, có kích thước đủ nhỏ để lưu trên vi điều khiển UWB, độ trễ suy luận phù hợp định vị thời gian thực, và đầu ra có thể tích hợp trực tiếp vào bộ lọc định vị.
+Trên cơ sở phân tích trên, khóa luận lựa chọn kiến trúc mạng nơ-ron tích chập 1 chiều (1D-CNN) đa nhiệm để trực tiếp xử lý chuỗi mẫu CIR quanh xung đầu tiên, nhận dạng 3 trạng thái kênh truyền (LOS, Table, Board) và ước lượng sai lệch khoảng cách (Range Bias), làm cơ sở dữ liệu đầu vào cho bộ lọc định vị EKF thích nghi bám quỹ đạo robot AMR ở Chương II.

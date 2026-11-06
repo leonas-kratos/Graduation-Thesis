@@ -1,68 +1,68 @@
-\subsection{Kiến trúc mô hình Tiny 1D-CNN đa nhiệm}
-\label{sec:tiny_cnn}
+\subsection{Bộ lọc Kalman mở rộng định vị robot AMR}
+\label{sec:ekf_model}
 
-\subsubsection{Mục tiêu thiết kế}
+\subsubsection{Cơ sở lý thuyết lọc Kalman mở rộng (EKF)}
 
-Mô hình Tiny 1D-CNN được thiết kế để thỏa đồng thời ba yêu cầu:
-\begin{itemize}[leftmargin=1.5cm]
-    \item Khai thác hình thái cục bộ của cửa sổ CIR và thông tin PHY toàn cục;
-    \item Sinh ra tín hiệu phục vụ định vị: xác suất/nhãn trạng thái kênh (phục vụ trọng số đo thích nghi) cùng ước lượng sai lệch cự ly $\hat{b}$ khi cần bù khoảng cách;
-    \item Giữ quy mô dưới khoảng $10.000$ tham số để phù hợp triển khai trên MCU tài nguyên hạn chế sau khi lượng hóa INT8.
-\end{itemize}
+Trong bài toán định vị bám quỹ đạo cho robot di động tự hành AMR hai bánh vi sai, chuyển động của robot trên mặt phẳng hai chiều $(x, y)$ mang tính chất phi tuyến. Bộ lọc Kalman mở rộng (EKF) được sử dụng để ước lượng trạng thái động học thông qua việc tuyến tính hóa cục bộ mô hình hệ thống quanh điểm làm việc hiện tại.
 
-\subsubsection{Cấu trúc mạng dùng chung và các nhánh đầu ra}
-
-Đầu vào là vector $\mathbf{x}\in\mathbb{R}^{57}$ đã chuẩn hóa, được reshape thành $(57,1)$. Luồng xương sống gồm hai khối tích chập một chiều nối tiếp, sau đó là tầng đặc trưng dùng chung và các nhánh đầu ra. Cấu trúc tổng quát được tóm tắt trong Bảng~\ref{tab:tiny_cnn_layers}.
-
-\begin{table}[H]
-    \centering
-    \caption{Cấu trúc tổng quát mô hình Tiny 1D-CNN đa nhiệm}
-    \label{tab:tiny_cnn_layers}
-    \resizebox{\textwidth}{!}{%
-    \begin{tabular}{llcc}
-        \toprule
-        \textbf{Khối / Tầng} & \textbf{Phép biến đổi} & \textbf{Kích thước đầu ra (điển hình)} & \textbf{Ghi chú} \\
-        \midrule
-        Đầu vào + Reshape & $\mathbb{R}^{57}\rightarrow(57,1)$ & $(57,1)$ & CIR cửa sổ + PHY \\
-        Conv1D-1 + BN + ReLU & $16$ lọc, kernel $5$, same & $(57,16)$ & Bắt sườn xung \\
-        MaxPool1D & pool size $2$ & $(28,16)$ & Giảm độ phân giải \\
-        Conv1D-2 + BN + ReLU & $32$ lọc, kernel $3$, same & $(28,32)$ & Đa đường / đuôi xung \\
-        MaxPool1D & pool size $2$ & $(14,32)$ & Nén đặc trưng \\
-        Flatten + Dense dùng chung & $\rightarrow 32$, ReLU & $32$ & Vector đặc trưng chung \\
-        Nhánh hồi quy Range Bias & Dense $\rightarrow 1$, linear & $1$ & $\hat{b}$ \\
-        Nhánh phân loại & Dense $\rightarrow C$, softmax & $C$ & $C\in\{3,4,5\}$ tùy cấu hình \\
-        \midrule
-        \textbf{Quy mô} & & & \textbf{$< 10$k tham số} \\
-        \bottomrule
-    \end{tabular}%
-    }
-\end{table}
-
-\figplaceholder{fig:tiny_cnn_arch}{Sơ đồ kiến trúc Tiny 1D-CNN đa nhiệm (xương sống Conv1D dùng chung và hai nhánh đầu ra)}{Vẽ sơ đồ: Input 57 → Conv1D/Pool ×2 → Dense shared → nhánh Bias và nhánh Softmax}
-
-Luồng xử lý có thể mô tả ngắn gọn như sau:
-\begin{enumerate}[leftmargin=1.5cm]
-    \item Hai khối Conv1D học mẫu hình cục bộ trên chuỗi đặc trưng CIR--PHY.
-    \item Tầng Dense dùng chung tạo vector đặc trưng $\mathbf{f}\in\mathbb{R}^{32}$.
-    \item Nhánh hồi quy ước lượng sai lệch cự ly $\hat{b} = g_{\text{reg}}(\mathbf{f})$.
-    \item Nhánh phân loại sinh phân bố xác suất trên $C$ lớp trạng thái kênh:
-    \begin{equation}
-        P(y=c\mid\mathbf{x}) = \frac{\exp(\mathbf{w}_c^{\mathsf{T}}\mathbf{f}+b_c)}{\sum_{j=1}^{C}\exp(\mathbf{w}_j^{\mathsf{T}}\mathbf{f}+b_j)}.
-    \end{equation}
-    Từ phân bố này có thể suy ra xác suất tầm nhìn thẳng $p_{\text{LOS}}$ (xác suất lớp LOS, hoặc tổng hợp theo nhóm LOS/Other tùy cấu hình triển khai).
-\end{enumerate}
-
-\subsubsection{Hàm mất mát và chiến lược huấn luyện}
-
-Với bài toán phân loại thuần, hàm mất mát là entropy chéo categorical. Với cấu hình đa nhiệm phục vụ CNN-EKF, khóa luận kết hợp:
+Véc-tơ trạng thái của robot AMR tại thời điểm rời rạc $k$ được biểu diễn:
 \begin{equation}
-\mathcal{L} = \lambda_{\text{cls}}\,\mathcal{L}_{\text{CE}}(y,\hat{y}) + \lambda_{\text{reg}}\,\mathcal{L}_{\text{Huber}}(b,\hat{b})
-\label{eq:multitask_loss}
+\mathbf{x}_k = [x_k,\; y_k,\; \theta_k]^{\mathsf{T}}
 \end{equation}
-trong đó $\mathcal{L}_{\text{Huber}}$ giảm ảnh hưởng của mẫu có sai lệch cự ly cực đoan so với MSE thuần. Trong thực nghiệm, có thể huấn luyện theo hai giai đoạn (tiền huấn luyện phân loại trên tập động nhiều nhãn, rồi tinh chỉnh nhánh bias trên quỹ đạo có ground truth khoảng cách), hoặc huấn luyện liên hợp với trọng số $\lambda_{\text{cls}}$, $\lambda_{\text{reg}}$ phù hợp.
+trong đó $(x_k, y_k)$ là tọa độ vị trí 2D trong hệ quy chiếu không gian làm việc và $\theta_k$ là góc hướng của robot.
 
-Bộ tối ưu Adam, kích thước lô $256$, dừng sớm theo mất mát kiểm định và khóa ngẫu nhiên cố định được dùng để bảo đảm tính tái lập. Chi tiết siêu tham số và kết quả lượng hóa được trình bày ở Chương~III.
+\subsubsection{Mô hình chuyển trạng thái từ Odometry và IMU}
 
-\subsubsection{Lượng hóa INT8 và ý nghĩa triển khai nhúng}
+Dựa trên tín hiệu điều khiển vận tốc dài $v_k$ và vận tốc góc quay $\omega_k$ thu nhận từ cảm biến dịch chuyển bánh xe (Odometry) và con quay hồi chuyển (IMU), mô hình chuyển trạng thái phi tuyến của robot bánh vi sai trong khoảng thời gian lấy mẫu $\Delta t$ được xác định bởi:
+\begin{equation}
+\mathbf{x}_k^- = f(\mathbf{x}_{k-1}, \mathbf{u}_k) = \mathbf{x}_{k-1} +
+\begin{bmatrix}
+v_k \cos\theta_{k-1}\,\Delta t \\
+v_k \sin\theta_{k-1}\,\Delta t \\
+\omega_k\,\Delta t
+\end{bmatrix}
+\label{eq:ekf_predict_state}
+\end{equation}
+Ma trận Jacobian tuyến tính hóa $\mathbf{F}_k$ của hàm truyền trạng thái $f(\cdot)$ theo trạng thái $\mathbf{x}_{k-1}$ là:
+\begin{equation}
+\mathbf{F}_k = \left.\frac{\partial f}{\partial \mathbf{x}}\right|_{\mathbf{x}_{k-1}} =
+\begin{bmatrix}
+1 & 0 & -v_k \sin\theta_{k-1}\,\Delta t \\
+0 & 1 & v_k \cos\theta_{k-1}\,\Delta t \\
+0 & 0 & 1
+\end{bmatrix}
+\end{equation}
+Hiệp phương sai sai số trạng thái dự đoán $\mathbf{P}_k^-$ được lan truyền theo:
+\begin{equation}
+\mathbf{P}_k^- = \mathbf{F}_k \mathbf{P}_{k-1} \mathbf{F}_k^{\mathsf{T}} + \mathbf{Q}_k
+\label{eq:ekf_predict_cov}
+\end{equation}
+trong đó $\mathbf{Q}_k$ là ma trận hiệp phương sai nhiễu quá trình, phản ánh độ bất định xuất phát từ hiện tượng trượt bánh xe và nhiễu cảm biến dẫn động.
 
-Sau huấn luyện FP32, mô hình được chuyển sang TensorFlow Lite và lượng hóa PTQ INT8. Mục tiêu không chỉ là giảm dung lượng tệp (thực nghiệm khoảng $42{,}5\text{ KB}\rightarrow\sim 18\text{ KB}$) mà còn cho phép suy luận số nguyên trên MCU Cortex-M, giảm độ trễ và năng lượng so với giả lập số thực. Độ chính xác phân loại sau lượng hóa được kiểm tra trên cùng tập test để bảo đảm sai lệch chấp nhận được trước khi gắn vào chuỗi định vị.
+\subsubsection{Mô hình quan sát khoảng cách UWB và cập nhật Kalman}
+
+Khi nhận được khoảng cách đo $d_i$ từ Tag gắn trên AMR tới Anchor thứ $i$ có tọa độ cố định đã biết $\mathbf{a}_i = [x_{a,i}, y_{a,i}]^{\mathsf{T}}$, hàm đo lường phi tuyến $h_i(\mathbf{x}_k)$ biểu diễn khoảng cách hình học Euclide:
+\begin{equation}
+h_i(\mathbf{x}_k) = \lVert \mathbf{p}_k - \mathbf{a}_i \rVert = \sqrt{(x_k - x_{a,i})^2 + (y_k - y_{a,i})^2}
+\end{equation}
+Ma trận Jacobian đo lường $\mathbf{H}_{i,k}$ tương ứng là:
+\begin{equation}
+\mathbf{H}_{i,k} = \left.\frac{\partial h_i}{\partial \mathbf{x}}\right|_{\mathbf{x}_k^-} =
+\begin{bmatrix}
+\frac{x_k^- - x_{a,i}}{\lVert \hat{\mathbf{p}}_k^- - \mathbf{a}_i \rVert} &
+\frac{y_k^- - y_{a,i}}{\lVert \hat{\mathbf{p}}_k^- - \mathbf{a}_i \rVert} &
+0
+\end{bmatrix}
+\end{equation}
+Sai số đổi mới (innovation residual) giữa khoảng cách đo thực tế và dự báo hình học:
+\begin{equation}
+y_{i,k} = d_i - h_i(\mathbf{x}_k^-)
+\end{equation}
+Độ lợi Kalman $\mathbf{K}_{i,k}$ và trạng thái cập nhật cùng ma trận hiệp phương sai sai số được tính theo:
+\begin{align}
+\mathbf{S}_{i,k} &= \mathbf{H}_{i,k} \mathbf{P}_k^- \mathbf{H}_{i,k}^{\mathsf{T}} + R_{i,k} \\
+\mathbf{K}_{i,k} &= \mathbf{P}_k^- \mathbf{H}_{i,k}^{\mathsf{T}} \mathbf{S}_{i,k}^{-1} \\
+\hat{\mathbf{x}}_k &= \hat{\mathbf{x}}_k^- + \mathbf{K}_{i,k} y_{i,k} \\
+\mathbf{P}_k &= (\mathbf{I} - \mathbf{K}_{i,k} \mathbf{H}_{i,k}) \mathbf{P}_k^-
+\end{align}
+trong đó $R_{i,k}$ là phương sai nhiễu đo lường của Anchor thứ $i$. Khi kênh truyền gặp vật cản NLOS, khoảng cách đo thô $d_i$ bị sai lệch dương lớn, phá vỡ giả thiết nhiễu Gaussian chuẩn của bộ lọc EKF truyền thống và gây sai lệch nghiêm trọng trên quỹ đạo ước lượng.

@@ -36,10 +36,10 @@ import serial.tools.list_ports
 
 DEFAULT_CIR_PORT = "/dev/ttyACM0"
 DEFAULT_CIR_BAUD = 921600
-DEFAULT_ROBOT_PORT = "/dev/ttyUSB1"
+DEFAULT_ROBOT_PORT = "/dev/ttyUSB0"
 DEFAULT_ROBOT_BAUD = 1500000
 
-DEFAULT_TELEOP_SPEED = 0.20  # m/s (~20 cm/s, chuẩn hóa theo tập dữ liệu cũ 18.5 - 20.0 cm/s)
+DEFAULT_TELEOP_SPEED = 0.36  # m/s, giống make terminal (serial_keyboard.py DEFAULT_DRIVE_SPEED)
 DEFAULT_TELEOP_TURN = 1.00   # rad/s (~57.3 deg/s, xoay êm mượt, hạn chế trượt bánh)
 
 N_CIR = 50
@@ -529,7 +529,7 @@ class KeyboardTeleop:
       - [Q] / [Ctrl + C]: Thoát chương trình và lưu CSV an toàn
       - Lệnh xoay dùng thời gian xung ngắn (~100ms) để xoay từng góc nhỏ 10°-15°, tránh bị văng trượt mất kiểm soát.
     """
-    def __init__(self, robot_reader, stop_event=None, speed=DEFAULT_TELEOP_SPEED, turn=DEFAULT_TELEOP_TURN, lease_duration=0.35, turn_pulse_duration=0.10, enabled=True):
+    def __init__(self, robot_reader, stop_event=None, speed=DEFAULT_TELEOP_SPEED, turn=DEFAULT_TELEOP_TURN, lease_duration=0.65, turn_pulse_duration=0.65, enabled=True):
         self.robot_reader = robot_reader
         self.stop_event = stop_event
         self.speed = float(speed)
@@ -589,13 +589,13 @@ class KeyboardTeleop:
                             return
                         elif cmd == 10:
                             with self.lock:
-                                self.speed = min(0.60, round(self.speed + 0.04, 2))
+                                self.speed = min(0.36, round(self.speed + 0.04, 2))
                         elif cmd == 11:
                             with self.lock:
                                 self.speed = max(0.12, round(self.speed - 0.04, 2))
                         elif cmd == 12:
                             with self.lock:
-                                self.turn_pulse_duration = min(0.35, round(self.turn_pulse_duration + 0.02, 2))
+                                self.turn_pulse_duration = min(1.00, round(self.turn_pulse_duration + 0.02, 2))
                         elif cmd == 13:
                             with self.lock:
                                 self.turn_pulse_duration = max(0.06, round(self.turn_pulse_duration - 0.02, 2))
