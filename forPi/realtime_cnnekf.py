@@ -51,7 +51,7 @@ class RealtimeCNNEKFTracker:
         self.use_classification = bool(use_classification)
         self.state = np.mean(list(anchors.values()), axis=0).astype(np.float64)
         self.P = np.eye(2) * 200.0
-        self.Q_base = np.eye(2) * 45.0
+        self.Q_base = np.eye(2) * 10.0
         self.R_base = 120.0 ** 2
         self.last_ts = None
         self.initialized = False
@@ -75,7 +75,7 @@ class RealtimeCNNEKFTracker:
         self.last_ts = now
 
         if v is not None and deg is not None and abs(v) > 0.05:
-            theta = -np.radians(deg)
+            theta = np.radians(deg)
             dx = v * np.cos(theta) * dt
             dy = v * np.sin(theta) * dt
             self.state = self.state + np.array([dx, dy])
@@ -155,8 +155,8 @@ class RealtimeCNNEKFTracker:
             b_hat = cycle_biases.get(aid, 0.0)
             corr_ranges_2d[aid] = max(10.0, r2d - b_hat)
 
-        # Giải LSE thô 4 anchor (chuẩn Baseline không AI) làm tham chiếu độc lập
-        pos_lse = solve_lse_full(self.anchor_keys, self.anchors, raw_ranges_2d)
+        # Giải LSE với cự ly đã hiệu chỉnh bias CNN (CNN-corrected ranges)
+        pos_lse = solve_lse_full(self.anchor_keys, self.anchors, corr_ranges_2d)
 
         if not self.initialized:
             if pos_lse is not None:
