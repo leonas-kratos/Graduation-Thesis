@@ -1,0 +1,13 @@
+run,file,method,RMSE_cm,Mean_cm,Median_cm,P95_cm,N
+Lần 1,cnn_ekf_realtime_20261107_192741.csv,LSE,27.81,21.03,16.61,56.37,11095
+Lần 1,cnn_ekf_realtime_20261107_192741.csv,EKF,23.27,18.5,15.79,44.61,11095
+Lần 1,cnn_ekf_realtime_20261107_192741.csv,CNN-LSE,13.54,10.47,8.65,26.67,11095
+Lần 1,cnn_ekf_realtime_20261107_192741.csv,CNN-EKF,6.28,4.94,3.99,12.21,11095
+Lần 2,cnn_ekf_realtime_20261107_200238.csv,LSE,29.8,22.27,16.65,60.58,11631
+Lần 2,cnn_ekf_realtime_20261107_200238.csv,EKF,25.11,19.83,17.21,48.4,11631
+Lần 2,cnn_ekf_realtime_20261107_200238.csv,CNN-LSE,14.08,10.65,8.8,26.7,11631
+Lần 2,cnn_ekf_realtime_20261107_200238.csv,CNN-EKF,6.59,5.32,4.55,12.95,11631
+Lần 3,cnn_ekf_realtime_20261108_130503.csv,LSE,31.56,23.91,19.03,65.14,12203
+Lần 3,cnn_ekf_realtime_20261108_130503.csv,EKF,26.7,21.65,19.79,49.51,12203
+Lần 3,cnn_ekf_realtime_20261108_130503.csv,CNN-LSE,14.97,11.21,8.84,29.06,12203
+Lần 3,cnn_ekf_realtime_20261108_130503.csv,CNN-EKF,6.54,5.0,3.78,13.96,12203

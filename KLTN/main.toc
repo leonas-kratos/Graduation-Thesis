@@ -13,34 +13,34 @@
 \contentsline {subsubsection}{\numberline {1.2.1}Mô hình toán học của đáp ứng xung kênh truyền}{5}{subsubsection.1.2.1}%
 \contentsline {subsubsection}{\numberline {1.2.2}Trạng thái tầm nhìn thẳng và phi tầm nhìn thẳng}{6}{subsubsection.1.2.2}%
 \contentsline {subsubsection}{\numberline {1.2.3}Phân tích đặc trưng tín hiệu CIR qua dữ liệu thực nghiệm}{7}{subsubsection.1.2.3}%
-\contentsline {subsubsection}{\numberline {1.2.4}Ảnh hưởng của sai số NLOS tới bài toán định vị và các hướng xử lý}{10}{subsubsection.1.2.4}%
-\contentsline {subsection}{\numberline {1.3}Các phương pháp nhận dạng NLOS và giảm thiểu sai số đo}{11}{subsection.1.3}%
-\contentsline {subsubsection}{\numberline {1.3.1}Nhóm phương pháp dựa trên ngưỡng và đặc trưng thống kê}{11}{subsubsection.1.3.1}%
-\contentsline {subsubsection}{\numberline {1.3.2}Nhóm phương pháp học máy truyền thống}{11}{subsubsection.1.3.2}%
-\contentsline {subsubsection}{\numberline {1.3.3}Nhóm phương pháp học sâu}{12}{subsubsection.1.3.3}%
-\contentsline {subsubsection}{\numberline {1.3.4}So sánh tổng hợp các nhóm phương pháp}{12}{subsubsection.1.3.4}%
-\contentsline {subsection}{\numberline {1.4}Kết luận chương I}{12}{subsection.1.4}%
-\contentsline {section}{CHƯƠNG II: CƠ SỞ LÝ THUYẾT VÀ PHƯƠNG PHÁP ĐỀ XUẤT}{14}{subsection.1.4}%
-\contentsline {subsection}{\numberline {2.1}Mạng nơ-ron tích chập một chiều nhận dạng kênh truyền và ước lượng sai số}{14}{subsection.2.1}%
-\contentsline {subsubsection}{\numberline {2.1.1}Cơ sở lý thuyết của mạng nơ-ron tích chập một chiều (1D-CNN)}{14}{subsubsection.2.1.1}%
-\contentsline {subsubsection}{\numberline {2.1.2}Kiến trúc mạng 1D-CNN đa nhiệm}{15}{subsubsection.2.1.2}%
-\contentsline {subsubsection}{\numberline {2.1.3}Hàm mất mát và chiến lược huấn luyện}{16}{subsubsection.2.1.3}%
-\contentsline {subsection}{\numberline {2.2}Bộ lọc Kalman mở rộng định vị robot AMR}{17}{subsection.2.2}%
-\contentsline {subsubsection}{\numberline {2.2.1}Cơ sở lý thuyết lọc Kalman mở rộng (EKF)}{17}{subsubsection.2.2.1}%
-\contentsline {subsubsection}{\numberline {2.2.2}Mô hình chuyển trạng thái từ Odometry và IMU}{17}{subsubsection.2.2.2}%
-\contentsline {subsubsection}{\numberline {2.2.3}Mô hình quan sát khoảng cách UWB và cập nhật Kalman}{18}{subsubsection.2.2.3}%
-\contentsline {subsection}{\numberline {2.3}Thuật toán định vị CNN-EKF đề xuất}{18}{subsection.2.3}%
-\contentsline {subsubsection}{\numberline {2.3.1}Tổng quan kiến trúc}{18}{subsubsection.2.3.1}%
-\contentsline {subsubsection}{\numberline {2.3.2}Bù sai lệch cự ly từ mô hình học sâu}{19}{subsubsection.2.3.2}%
-\contentsline {subsubsection}{\numberline {2.3.3}Phương sai đo thích nghi ba tầng}{20}{subsubsection.2.3.3}%
-\contentsline {subsubsection}{\numberline {2.3.4}Cập nhật trạng thái tuần tự trong CNN-EKF}{21}{subsubsection.2.3.4}%
-\contentsline {subsubsection}{\numberline {2.3.5}Các phương pháp đối chuẩn trong nghiên cứu}{21}{subsubsection.2.3.5}%
-\contentsline {subsection}{\numberline {2.4}Kết luận chương II}{22}{subsection.2.4}%
-\contentsline {section}{CHƯƠNG III: HỆ THỐNG THỰC NGHIỆM VÀ KẾT QUẢ ĐÁNH GIÁ}{23}{subsection.2.4}%
-\contentsline {subsection}{\numberline {3.1}Cấu hình hệ thống thực nghiệm}{23}{subsection.3.1}%
-\contentsline {subsection}{\numberline {3.2}Bộ dữ liệu thực nghiệm}{23}{subsection.3.2}%
-\contentsline {subsection}{\numberline {3.3}Kết quả đánh giá mô hình học sâu}{23}{subsection.3.3}%
-\contentsline {subsection}{\numberline {3.4}Kết quả đánh giá thuật toán định vị bám quỹ đạo}{23}{subsection.3.4}%
-\contentsline {subsection}{\numberline {3.5}Kết luận chương III}{23}{subsection.3.5}%
-\contentsline {section}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}{24}{subsection.3.5}%
-\contentsline {section}{TÀI LIỆU THAM KHẢO}{26}{Item.16}%
+\contentsline {subsubsection}{\numberline {1.2.4}Ảnh hưởng của sai số NLOS tới bài toán định vị và các hướng xử lý}{9}{subsubsection.1.2.4}%
+\contentsline {subsection}{\numberline {1.3}Các phương pháp nhận dạng NLOS và giảm thiểu sai số đo}{10}{subsection.1.3}%
+\contentsline {subsubsection}{\numberline {1.3.1}Nhóm phương pháp dựa trên ngưỡng và đặc trưng thống kê}{10}{subsubsection.1.3.1}%
+\contentsline {subsubsection}{\numberline {1.3.2}Nhóm phương pháp học máy truyền thống}{10}{subsubsection.1.3.2}%
+\contentsline {subsubsection}{\numberline {1.3.3}Nhóm phương pháp học sâu}{11}{subsubsection.1.3.3}%
+\contentsline {subsubsection}{\numberline {1.3.4}So sánh tổng hợp các nhóm phương pháp}{11}{subsubsection.1.3.4}%
+\contentsline {subsection}{\numberline {1.4}Kết luận chương I}{11}{subsection.1.4}%
+\contentsline {section}{CHƯƠNG II: CƠ SỞ LÝ THUYẾT VÀ PHƯƠNG PHÁP ĐỀ XUẤT}{13}{subsection.1.4}%
+\contentsline {subsection}{\numberline {2.1}Mạng nơ-ron tích chập một chiều nhận dạng kênh truyền và ước lượng sai số}{13}{subsection.2.1}%
+\contentsline {subsubsection}{\numberline {2.1.1}Cơ sở lý thuyết của mạng nơ-ron tích chập một chiều (1D-CNN)}{13}{subsubsection.2.1.1}%
+\contentsline {subsubsection}{\numberline {2.1.2}Kiến trúc mạng 1D-CNN đa nhiệm}{14}{subsubsection.2.1.2}%
+\contentsline {subsubsection}{\numberline {2.1.3}Hàm mất mát và chiến lược huấn luyện}{15}{subsubsection.2.1.3}%
+\contentsline {subsection}{\numberline {2.2}Bộ lọc Kalman mở rộng định vị robot AMR}{16}{subsection.2.2}%
+\contentsline {subsubsection}{\numberline {2.2.1}Cơ sở lý thuyết lọc Kalman mở rộng (EKF)}{16}{subsubsection.2.2.1}%
+\contentsline {subsubsection}{\numberline {2.2.2}Mô hình chuyển trạng thái từ Odometry và IMU}{16}{subsubsection.2.2.2}%
+\contentsline {subsubsection}{\numberline {2.2.3}Mô hình quan sát khoảng cách UWB và cập nhật Kalman}{17}{subsubsection.2.2.3}%
+\contentsline {subsection}{\numberline {2.3}Thuật toán định vị CNN-EKF đề xuất}{17}{subsection.2.3}%
+\contentsline {subsubsection}{\numberline {2.3.1}Tổng quan kiến trúc}{17}{subsubsection.2.3.1}%
+\contentsline {subsubsection}{\numberline {2.3.2}Bù sai lệch cự ly từ mô hình học sâu}{18}{subsubsection.2.3.2}%
+\contentsline {subsubsection}{\numberline {2.3.3}Phương sai đo thích nghi ba tầng}{19}{subsubsection.2.3.3}%
+\contentsline {subsubsection}{\numberline {2.3.4}Cập nhật trạng thái tuần tự trong CNN-EKF}{20}{subsubsection.2.3.4}%
+\contentsline {subsubsection}{\numberline {2.3.5}Các phương pháp đối chuẩn trong nghiên cứu}{20}{subsubsection.2.3.5}%
+\contentsline {subsection}{\numberline {2.4}Kết luận chương II}{21}{subsection.2.4}%
+\contentsline {section}{CHƯƠNG III: HỆ THỐNG THỰC NGHIỆM VÀ KẾT QUẢ ĐÁNH GIÁ}{22}{subsection.2.4}%
+\contentsline {subsection}{\numberline {3.1}Cấu hình hệ thống thực nghiệm}{22}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Bộ dữ liệu thực nghiệm}{22}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Kết quả đánh giá mô hình học sâu}{22}{subsection.3.3}%
+\contentsline {subsection}{\numberline {3.4}Kết quả đánh giá thuật toán định vị bám quỹ đạo}{22}{subsection.3.4}%
+\contentsline {subsection}{\numberline {3.5}Kết luận chương III}{22}{subsection.3.5}%
+\contentsline {section}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}{23}{subsection.3.5}%
+\contentsline {section}{TÀI LIỆU THAM KHẢO}{25}{Item.16}%

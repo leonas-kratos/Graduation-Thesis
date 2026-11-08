@@ -511,7 +511,7 @@ def compute_los_prioritized_consensus(state, P_cov, anchor_keys, anchors, correc
 def run_cnn_ekf_tracking(cycles, anchor_keys, anchors, init_pos, model=None, scaler=None, use_sf=True, use_consensus=True, prioritize_los=True):
     state = np.array(init_pos, dtype=np.float64)
     P = np.eye(2, dtype=np.float64) * 200.0
-    Q_base = np.eye(2, dtype=np.float64) * 45.0
+    Q_base = np.eye(2, dtype=np.float64) * 10.0
     R_base = 120.0**2
 
     # Batch pre-compute AI predictions for extreme speed
