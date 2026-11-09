@@ -1,0 +1,47 @@
+{
+  // ===== LaTeX Workshop settings =====
+  // Dùng XeLaTeX để hỗ trợ tiếng Việt Unicode
+  "latex-workshop.latex.recipes": [
+    {
+      "name": "xelatex × 2",
+      "tools": ["xelatex", "xelatex"]
+    },
+    {
+      "name": "xelatex",
+      "tools": ["xelatex"]
+    }
+  ],
+  "latex-workshop.latex.tools": [
+    {
+      "name": "xelatex",
+      "command": "xelatex",
+      "args": [
+        "-synctex=1",
+        "-interaction=nonstopmode",
+        "-file-line-error",
+        "%DOC%"
+      ],
+      "env": {}
+    }
+  ],
+
+  // Auto-compile khi lưu file
+  "latex-workshop.latex.autoBuild.run": "onSave",
+
+  // Recipe mặc định (recipe đầu tiên trong danh sách)
+  "latex-workshop.latex.recipe.default": "first",
+
+  // Dọn file phụ sau khi build thành công
+  "latex-workshop.latex.autoClean.run": "onSucceeded",
+  "latex-workshop.latex.clean.fileTypes": [
+    "*.aux", "*.bbl", "*.blg", "*.fdb_latexmk",
+    "*.fls", "*.log", "*.out", "*.synctex.gz", "*.toc"
+  ],
+
+  // Hiển thị PDF viewer trong VSCode
+  "latex-workshop.view.pdf.viewer": "tab",
+
+  // Luôn dùng main.tex làm file gốc (không compile file con khi mở)
+  "latex-workshop.latex.rootFile.indicator": "root_magic",
+  "latex-workshop.latex.rootFile.doNotPrompt": true
+}

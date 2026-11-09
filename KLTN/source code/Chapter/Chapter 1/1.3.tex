@@ -1,42 +1,20 @@
-\subsection{Các phương pháp nhận dạng NLOS và giảm thiểu sai số đo}
+\subsection{Module UWB}
 
-\subsubsection{Nhóm phương pháp dựa trên ngưỡng và đặc trưng thống kê}
+Mô-đun DWM1001 do Decawave phát triển là một giải pháp phần cứng UWB tích hợp, hỗ trợ các chức năng truyền thông và định vị dựa trên công nghệ băng siêu rộng. Mô-đun được thiết kế với các giao tiếp ngoại vi, hỗ trợ kết nối với vi điều khiển và các nền tảng nhúng, phù hợp cho cả mục đích nghiên cứu, thử nghiệm và triển khai trong các ứng dụng thương mại.
 
-Nhóm phương pháp này khai thác trực tiếp các đại lượng thống kê do phần cứng UWB cung cấp sẵn, chẳng hạn hiệu số giữa công suất thu tổng thể và công suất xung đầu tiên, độ nhọn (kurtosis), độ xiên (skewness), thời gian tăng biên độ sườn xung hoặc độ lệch chuẩn nền nhiễu. Tài liệu ứng dụng APS006 của DecaWave định nghĩa tập chỉ số chẩn đoán phục vụ đánh giá điều kiện NLOS dựa trên các đại lượng này \cite{aps006}. Maranò và cộng sự đã hệ thống hóa việc sử dụng đặc trưng thống kê cho nhận dạng và giảm thiểu NLOS, đồng thời chỉ ra rằng ngưỡng quyết định thường cần hiệu chỉnh theo từng môi trường cụ thể \cite{marano2010}.
-
-Ưu điểm của nhóm này là tốc độ xử lý nhanh và tính toán đơn giản. Tuy nhiên, do quyết định dựa trên ngưỡng cố định hoặc quy tắc tuyến tính đơn giản, độ chính xác nhận dạng dễ suy giảm nghiêm trọng khi tính chất vật cản hoặc cấu hình hình học trong phòng thay đổi. Đặc biệt, các đặc trưng thống kê vô hướng thô không mang đủ thông tin chi tiết về dạng sóng phản xạ đa đường để phân biệt các loại vật cản khác nhau (như LOS, Table hay Board) và không thể ước lượng định lượng mức lệch cự ly (Range Bias) theo từng quan sát.
-
-\subsubsection{Nhóm phương pháp học máy truyền thống}
-
-Nhóm thứ hai sử dụng các mô hình học máy cổ điển như máy vector hỗ trợ (Support Vector Machine -- SVM), rừng ngẫu nhiên (Random Forest -- RF) hoặc cây quyết định tăng cường (Gradient Boosting), được huấn luyện trên vector đặc trưng trích xuất thủ công từ chuỗi CIR. Các mô hình này cải thiện độ chính xác phân loại so với phương pháp ngưỡng tĩnh và giảm bớt việc hiệu chỉnh ngưỡng thủ công. 
-
-Mặc dù vậy, hạn chế cốt lõi của học máy truyền thống là chất lượng mô hình phụ thuộc hoàn toàn vào khâu kỹ thuật trích xuất đặc trưng thủ công (feature engineering). Khi các dạng vật cản trong nhà xưởng đa dạng và phức tạp, các đặc trưng trích xuất thủ công thường bỏ sót các biến đổi tinh vi trên sườn xung và cấu trúc đa đường cục bộ quanh First Path, đồng thời việc kết hợp giữa bài toán phân loại và hồi quy bù sai số đòi hỏi các mô hình phức tạp tách biệt.
-
-\subsubsection{Nhóm phương pháp học sâu}
-
-Nhóm thứ ba học biểu diễn trực tiếp từ dữ liệu CIR thô bằng các kiến trúc mạng nơ-ron sâu. Mạng tích chập một chiều (1D-CNN) đặc biệt phù hợp để tự động trích xuất các mẫu hình cục bộ trên chuỗi CIR như độ dốc sườn xung, tỉ số biên độ giữa First Path và đỉnh phản xạ, cũng như hình thái suy giảm của cụm sóng đa đường; mạng hồi quy LSTM mô hình hóa quan hệ chuỗi theo thời gian. Bregar và Mohorčič đã chứng minh mạng tích chập mang lại độ chính xác vượt trội cho phân loại kênh truyền UWB \cite{bregar2018}. Các nghiên cứu gần đây tiếp tục phát triển hướng học biểu diễn trực tiếp trên chuỗi tín hiệu để nhận dạng NLOS và ước lượng sai số cự ly \cite{wu2024, wang2026, jiang2026}.
-
-Mô hình 1D-CNN có khả năng trích xuất các đặc trưng phi tuyến sâu sắc từ chuỗi cửa sổ CIR quanh First Path, cho phép giải quyết đồng thời hai nhiệm vụ: phân loại chính xác các trạng thái kênh truyền thực tế (LOS, Table, Board) và hồi quy chính xác độ lệch khoảng cách (Range Bias) tương ứng.
-
-\subsubsection{So sánh tổng hợp các nhóm phương pháp}
-
-Bảng \ref{tab:nlos_methods} tổng hợp đánh giá định tính các nhóm phương pháp nhận dạng trạng thái kênh truyền và giảm thiểu NLOS.
-
-\begin{table}[H]
+\begin{figure}[htbp]
     \centering
-    \caption{So sánh định tính các nhóm phương pháp nhận dạng trạng thái kênh truyền UWB}
-    \label{tab:nlos_methods}
-    \resizebox{\textwidth}{!}{
-    \begin{tabular}{lcccc}
-        \toprule
-        \textbf{Nhóm phương pháp} & \textbf{Độ chính xác} & \textbf{Khả năng tự trích xuất đặc trưng} & \textbf{Phân loại chi tiết vật cản} & \textbf{Hồi quy sai số cự ly} \\
-        \midrule
-        Ngưỡng và đặc trưng thống kê & Thấp--trung bình & Không (chỉ số thô) & Hạn chế & Kém \\
-        Học máy truyền thống         & Trung bình & Phụ thuộc trích xuất thủ công & Trung bình & Trung bình \\
-        Học sâu (1D-CNN)             & Cao & Tự động từ chuỗi CIR & Rất tốt & Rất tốt \\
-        \bottomrule
-    \end{tabular}
-    }
-\end{table}
+    \includegraphics[width=0.85\linewidth]{images/DMW1001C.png}
+    \caption{Phần cứng mô-đun DWM1001 và thiết bị UWB sử dụng trong hệ thống.}
+    \label{fig:dwm1001}
+\end{figure}
 
-Trên cơ sở phân tích trên, khóa luận lựa chọn kiến trúc mạng nơ-ron tích chập 1 chiều (1D-CNN) đa nhiệm để trực tiếp xử lý chuỗi mẫu CIR quanh xung đầu tiên, nhận dạng 3 trạng thái kênh truyền (LOS, Table, Board) và ước lượng sai lệch khoảng cách (Range Bias), làm cơ sở dữ liệu đầu vào cho bộ lọc định vị EKF thích nghi bám quỹ đạo robot AMR ở Chương II.
+Trong một hệ thống định vị UWB, các thiết bị thường được phân thành hai loại chính là Anchor và Tag:
+
+\begin{itemize}
+    \item \textbf{Anchor:} Là các thiết bị được bố trí cố định tại những vị trí đã biết trước, với tọa độ $(x,y,z)$ trong hệ tọa độ tham chiếu. Các Anchor đóng vai trò là những điểm tham chiếu để hệ thống xác định vị trí của Tag thông qua phép đo khoảng cách. Độ chính xác định vị phụ thuộc vào độ chính xác tọa độ Anchor, số lượng Anchor, cấu hình hình học bố trí và chất lượng các phép đo khoảng cách. Đối với bài toán định vị ba chiều, thông thường cần tối thiểu 4 Anchor có bố trí hình học phù hợp để xác định vị trí Tag.
+
+    \item \textbf{Tag:} Là thiết bị được gắn lên đối tượng cần xác định vị trí. Trong phương pháp SS-TWR, Tag và Anchor trao đổi các gói tin để thực hiện phép đo khoảng cách. Sau khi thu thập đủ thông tin khoảng cách từ các Anchor, vị trí của Tag được xác định thông qua thuật toán định vị. Kết quả vị trí có thể được truyền ra hệ thống bên ngoài thông qua giao tiếp USB hoặc các giao tiếp hỗ trợ khác.
+\end{itemize}
+
+Trong khuôn khổ khóa luận này, mô-đun DWM1001 được sử dụng làm nền tảng phần cứng để xây dựng hệ thống định vị UWB. Tuy nhiên, thay vì sử dụng firmware thương mại được cung cấp bởi nhà sản xuất, hệ thống sử dụng firmware do sinh viên tự phát triển nhằm chủ động kiểm soát quá trình truyền nhận dữ liệu, đo khoảng cách và thu thập các thông số phục vụ nghiên cứu. Do có sự khác biệt về thuật toán xử lý, giao thức trao đổi dữ liệu và cấu hình hoạt động, các thông số đo đạc cũng như kết quả định vị thu được từ hệ thống có thể khác với những giá trị được công bố khi sử dụng firmware thương mại của nhà sản xuất.

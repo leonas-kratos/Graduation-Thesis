@@ -1,80 +1,118 @@
-\subsection{Đặc trưng kênh truyền CIR và hiện tượng phi tầm nhìn thẳng}
+\subsection{Nguyên lý đo cự ly và các phương pháp định vị}
 
-\subsubsection{Mô hình toán học của đáp ứng xung kênh truyền}
+\subsubsection{Nguyên lý đo cự ly}
 
-Trong hệ thống định vị UWB, độ chính xác đo cự ly phụ thuộc trực tiếp vào khả năng xác định thời điểm tới của thành phần tín hiệu đầu tiên (Time of Arrival -- ToA). Kênh truyền vô tuyến giữa máy phát và máy thu được đặc trưng bởi hàm đáp ứng xung kênh truyền (Channel Impulse Response -- CIR), biểu diễn dưới dạng tổng các thành phần đa đường rời rạc theo thời gian:
-\begin{equation}
-h(t) = \sum_{l=1}^{L} \alpha_l e^{j \phi_l} \delta(t - \tau_l)
-\label{eq:cir_model}
-\end{equation}
-trong đó $L$ là tổng số đường truyền tới được ăng-ten thu; $\alpha_l$, $\phi_l$ và $\tau_l$ lần lượt là biên độ suy hao, pha và thời gian trễ truyền lan của thành phần đa đường thứ $l$; $\delta(\cdot)$ là hàm delta Dirac. Mô hình thống kê kênh truyền UWB trong nhà thường được xây dựng theo cấu trúc cụm (cluster) của Saleh--Valenzuela và được chuẩn hóa trong IEEE 802.15.4a với các loại kênh CM1 đến CM4, tương ứng điều kiện từ tầm nhìn thẳng phạm vi ngắn đến phi tầm nhìn thẳng phạm vi xa \cite{molisch2006}.
-
-Trong các chip thu phát UWB thương mại như DW1000, bộ tích lũy phần cứng ghi nhận biên độ phức của tín hiệu theo từng khoảng thời gian rời rạc. Kết quả được lưu trong vùng đệm gồm $1016$ điểm mẫu, với chu kỳ lấy mẫu xấp xỉ $1\text{ ns}$, tương ứng cửa sổ quan sát khoảng $1\ \mu\text{s}$. Chuỗi mẫu này mang dấu vết của môi trường lan truyền: vị trí, biên độ và độ dốc của xung đầu tiên (First Path), cấu trúc các thành phần đa đường phía sau, cùng mức nền nhiễu. Đây là nguồn thông tin giàu đặc trưng để phân biệt trạng thái kênh truyền.
-
-\subsubsection{Trạng thái tầm nhìn thẳng và phi tầm nhìn thẳng}
-
-Tùy theo điều kiện lan truyền giữa Tag và Anchor, kênh truyền được phân thành hai trạng thái cơ bản:
-
-\begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Tầm nhìn thẳng (Line-of-Sight -- LOS):} Giữa máy phát và máy thu tồn tại đường truyền thẳng không bị vật cản. Thành phần đầu tiên ghi nhận trên CIR chính là đường truyền trực tiếp, thường có biên độ lớn và thời gian đến sớm nhất. Khoảng cách đo được phản ánh khoảng cách hình học:
-    \begin{equation}
-        d_{\text{meas}} = c \cdot \tau_1 = d_{\text{true}} + \epsilon
-    \end{equation}
-    trong đó $\tau_1$ là thời gian đến của xung đầu tiên và $\epsilon$ là nhiễu đo lường ngẫu nhiên, thường ở mức dưới $10\text{ cm}$ trong điều kiện tầm nhìn thẳng tốt.
-
-    \item \textbf{Phi tầm nhìn thẳng (Non-Line-of-Sight -- NLOS):} Đường truyền thẳng bị chắn bởi vật cản như tường, cửa gỗ, cửa kính hoặc cơ thể người. Tùy tính chất vật liệu và hình học vật cản, có thể phân biệt hai trường hợp:
-    \begin{itemize}
-        \item \textit{NLOS suy giảm:} Xung trực tiếp vẫn xuyên qua vật cản nhưng bị suy giảm biên độ. Vận tốc lan truyền trong vật chất nhỏ hơn trong không khí theo hệ số $1/\sqrt{\epsilon_r}$, với $\epsilon_r$ là hằng số điện môi tương đối, nên thời gian truyền bị kéo dài.
-        \item \textit{NLOS tắc nghẽn:} Đường truyền thẳng bị chắn hoàn toàn; máy thu chủ yếu nhận các thành phần phản xạ, tán xạ hoặc nhiễu xạ từ bề mặt khác trong không gian.
-    \end{itemize}
-    Trong cả hai trường hợp, xung đầu tiên mà thuật toán phần cứng phát hiện được thường đến muộn hơn đường truyền thẳng một khoảng trễ dương, dẫn tới sai số đo cự ly có hệ thống theo hướng dương:
-    \begin{equation}
-        d_{\text{meas}} = d_{\text{true}} + c \cdot \tau_{\text{bias}} + \epsilon = d_{\text{true}} + b_{\text{NLOS}} + \epsilon
-        \label{eq:nlos_bias}
-    \end{equation}
-    Giá trị sai lệch $b_{\text{NLOS}}$ phụ thuộc vật liệu, độ dày và vị trí tương đối của vật cản, có thể từ vài chục centimet đến hàng mét. Vì $b_{\text{NLOS}}$ mang tính hệ thống chứ không thuần túy ngẫu nhiên, việc bù trừ đòi hỏi nhận dạng trạng thái kênh và, nếu có thể, ước lượng mức lệch theo từng quan sát.
-\end{enumerate}
-
-\subsubsection{Phân tích đặc trưng tín hiệu CIR qua dữ liệu thực nghiệm}
-\label{subsec:phan_tich_cir}
-
-Hình \ref{fig:cir_all_labels} minh họa dạng sóng CIR đầy đủ $1016$ điểm mẫu thu thập từ hệ thống DWM1001 trong ba điều kiện kênh truyền thực tế khảo sát: LOS, vật cản mặt bàn kim loại/gỗ (Table) và vật cản tấm gỗ dày (Board) ở cùng cự ly tham chiếu.
+Trong các công nghệ định vị trong nhà, UWB nổi bật nhờ khả năng đo khoảng cách với độ chính xác cao so với các công nghệ phổ biến như Wi-Fi, BLE và RFID, như minh họa trong Hình \ref{fig:tech_compare}. Ưu thế này chủ yếu xuất phát từ băng thông tín hiệu lớn, cho phép hệ thống đạt độ phân giải thời gian cao và xác định chính xác thời điểm tín hiệu đến máy thu. Đây là cơ sở để UWB triển khai phương pháp định vị dựa trên thời gian đến (Time of Arrival -- TOA), trong đó khoảng cách được xác định thông qua thời gian truyền tín hiệu và tốc độ ánh sáng.
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.92\linewidth]{images/cir_all_labels.png}
-    \caption{Dạng sóng CIR đầy đủ 1016 điểm mẫu của 3 trạng thái kênh truyền (LOS, Table, Board) thu thập trên DWM1001, kèm vùng đánh dấu cửa sổ 50 mẫu quanh xung đầu tiên (First Path).}
-    \label{fig:cir_all_labels}
+    \includegraphics[width=0.95\textwidth]{images/UWB_BLE_WIFI.jpeg}
+    \caption{So sánh đặc tính của các công nghệ định vị trong nhà}
+    \label{fig:tech_compare}
 \end{figure}
 
-Từ dạng sóng CIR thực nghiệm có thể rút ra một số nhận xét định tính:
+Tuy nhiên, phương pháp TOA một chiều yêu cầu đồng bộ thời gian chính xác giữa máy phát và máy thu. Để khắc phục hạn chế này, các hệ thống UWB thường sử dụng phương pháp đo cự ly hai chiều (Two-Way Ranging -- TWR), trong đó thiết bị chủ động (Tag) và thiết bị mốc (Anchor) trao đổi các bản tin để ước lượng thời gian truyền dựa trên đồng hồ cục bộ của mỗi thiết bị, không yêu cầu đồng bộ tuyệt đối giữa hai đồng hồ.
 
-\begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Kênh LOS:} Trước vị trí xung đầu tiên, biên độ CIR chủ yếu dao động quanh mức nền nhiễu. Khi sóng trực tiếp tới, biên độ tăng rất nhanh tạo sườn xung dốc và hẹp; năng lượng tập trung chủ yếu vào xung đầu tiên.
-    \item \textbf{Kênh có vật cản tán xạ/nhiễu xạ (Table):} Khi bị chắn bởi mép và mặt bàn, xung trực tiếp bị suy giảm một phần biên độ và xuất hiện các thành phần tán xạ mạnh ngay sau xung đầu, làm đỉnh cực đại có thể bị dời ra phía sau.
-    \item \textbf{Kênh có vật cản hấp thụ/suy giảm mạnh (Board):} Tấm gỗ dày làm suy hao mạnh năng lượng của xung truyền thẳng; đỉnh xung đầu tiên bị là phẳng và lẫn vào nền phản xạ đa đường, gây ra độ trễ phát hiện First Path lớn dẫn đến sai số cự ly dương đáng kể.
-\end{itemize}
+Đối với giao thức đo cự ly hai chiều một phía (Single-Sided Two-Way Ranging -- SS-TWR), quá trình đo được thực hiện thông qua hai bản tin. Đầu tiên, Tag gửi bản tin yêu cầu (Poll) đến Anchor và ghi nhận thời điểm phát. Sau khi nhận được bản tin, Anchor chờ một khoảng thời gian xử lý rồi gửi bản tin phản hồi (Response) về Tag. Quá trình trao đổi bản tin được minh họa trong Hình \ref{fig:ss_twr}.
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.92\linewidth]{images/cir_fp_window_zoom.png}
-    \caption{Phóng to cửa sổ 50 mẫu quanh xung đầu tiên (First Path) của 3 trạng thái kênh truyền (LOS, Table, Board).}
-    \label{fig:cir_fp_window_zoom}
+    \includegraphics[width=0.8\textwidth]{images/SSTWR.png}
+    \caption{Sơ đồ trao đổi bản tin trong giao thức SS-TWR}
+    \label{fig:ss_twr}
 \end{figure}
 
-Hình \ref{fig:cir_fp_window_zoom} thể hiện cận cảnh cửa sổ $50$ mẫu quanh xung đầu tiên (hai mẫu nhiễu nền phía trước và bốn mươi tám mẫu bao trùm đỉnh xung cùng thành phần đa đường ban đầu). Phần lớn thông tin mang tính phân biệt (độ dốc sườn xung, biên độ đỉnh, tương quan giữa đỉnh và đỉnh phụ, tốc độ suy giảm năng lượng) tập trung trong phạm vi này. Việc rút gọn từ $1016$ mẫu xuống $50$ mẫu loại bỏ phần lớn dữ liệu ở vùng nhiễu xa, giảm kích thước đầu vào mà vẫn giữ trọn vẹn năng lực phân biệt 3 trạng thái kênh truyền cơ bản.
+Dựa trên thời gian khứ hồi đo được tại Tag và thời gian phản hồi tại Anchor, thời gian truyền một chiều được ước lượng theo:
 
-Một quan sát thực tế là mức độ khó của bài toán không đồng đều giữa các trạng thái. Trong khi trạng thái Board làm suy giảm mạnh biên độ nên dễ phân biệt với LOS, trạng thái Table lại tạo ra cấu trúc xung phức tạp hơn do phản xạ từ mặt phẳng bàn. Do đó, khóa luận xây dựng mô hình mạng nơ-ron tích chập 1 chiều (1D-CNN) để tự động học các đặc trưng hình thái này phục vụ phân loại kênh và hồi quy sai số khoảng cách (Range Bias) ở Chương II.
-
-\subsubsection{Ảnh hưởng của sai số NLOS tới bài toán định vị và các hướng xử lý}
-
-Sai số đo cự ly trong điều kiện NLOS ảnh hưởng trực tiếp tới kết quả định vị. Giả sử Tag cần xác định vị trí $\mathbf{p}$ từ $N$ khoảng cách đo tới các Anchor có vị trí đã biết $\mathbf{a}_i$, bài toán bình phương tối thiểu có trọng số được viết:
 \begin{equation}
-\hat{\mathbf{p}} = \arg\min_{\mathbf{p}} \sum_{i=1}^{N} w_i \left( \lVert \mathbf{p} - \mathbf{a}_i \rVert - d_{\text{meas},i} \right)^2
-\label{eq:wls}
+\hat{T}_{\text{prop}} =
+\frac{T_{\text{round}} - T_{\text{reply}}}{2},
+\qquad
+\hat{d} = c \cdot \hat{T}_{\text{prop}}
+\label{eq:ss_twr}
 \end{equation}
-Thay mô hình sai số \eqref{eq:nlos_bias} vào \eqref{eq:wls} cho thấy các liên kết NLOS đưa vào bài toán những phương trình bị lệch một lượng $b_{\text{NLOS},i}$. Do sai lệch thường dương, nghiệm ước lượng bị đẩy lệch khỏi vị trí thực theo hướng phụ thuộc cấu hình hình học; mức khuếch đại sai số còn phụ thuộc GDOP. Trong không gian nhiều vật cản, sai số định vị do NLOS có thể lớn hơn sai số đo cự ly của từng liên kết riêng lẻ.
 
-Về nguyên tắc, có hai hướng xử lý sai số NLOS. Hướng thứ nhất là phát hiện rồi loại bỏ hoặc giảm trọng số các liên kết NLOS trước khi giải bài toán định vị. Hướng thứ hai là ước lượng trực tiếp $b_{\text{NLOS},i}$ để bù vào khoảng cách đo, nhờ đó vẫn khai thác được thông tin từ liên kết NLOS thay vì loại bỏ hoàn toàn. Hướng thứ hai thường hữu ích khi số Anchor hạn chế, vì loại bỏ liên kết làm giảm số phương trình và có thể khiến hệ mất khả năng xác định nghiệm ổn định.
+Trong đó, $T_{\text{round}}$ là khoảng thời gian từ lúc Tag phát bản tin Poll đến khi nhận bản tin Response; $T_{\text{reply}}$ là thời gian xử lý phản hồi tại Anchor và $c$ là tốc độ ánh sáng trong chân không. SS-TWR có ưu điểm là cấu trúc đơn giản, chỉ cần hai bản tin cho một phép đo, tuy nhiên kết quả vẫn chịu ảnh hưởng của sai lệch tần số giữa các bộ dao động của hai thiết bị. Trong phạm vi khóa luận này, phương pháp SS-TWR được lựa chọn làm cơ sở đo cự ly giữa Tag và Anchor.
 
-Cả hai hướng đều cần bước nhận dạng trạng thái kênh truyền. Hướng bù trừ còn được lợi nếu ước lượng được mức lệch theo từng quan sát. Trên cơ sở đó, khóa luận xây dựng mô hình học sâu nhẹ thực hiện đồng thời phân loại/ước lượng độ tin cậy LOS và hồi quy Range Bias, rồi tích hợp đầu ra vào bộ lọc định vị ở Chương II.
+\subsubsection{Nguyên lý định vị}
+
+Sau khi thu thập được khoảng cách từ Tag đến các Anchor, vị trí của Tag có thể được xác định thông qua phương pháp đa phương hóa (Trilateration). Trong không gian hai chiều, phương pháp này sử dụng khoảng cách đo được từ Tag đến tối thiểu ba Anchor có tọa độ đã biết để xác định vị trí cần tìm.
+
+Gọi tọa độ của Anchor thứ $i$ là $A_i=(x_i,y_i)$ và vị trí của Tag là $U=(x,y)$. Với khoảng cách đo được từ Tag đến Anchor thứ $i$ là $d_i$, phương trình khoảng cách được biểu diễn như sau:
+
+\begin{equation}
+(x-x_i)^2+(y-y_i)^2=d_i^2
+\label{eq:trilateration}
+\end{equation}
+
+Mỗi phương trình tương ứng với một đường tròn có tâm tại vị trí Anchor và bán kính bằng khoảng cách đo được. Vị trí của Tag được xác định tại giao điểm chung của các đường tròn. Nguyên lý hình học của phương pháp Trilateration được minh họa trong Hình \ref{fig:trilateration}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\textwidth]{images/trilateration.png}
+    \caption{Phương pháp Trilateration}
+    \label{fig:trilateration}
+\end{figure}
+
+Trong điều kiện lý tưởng, khi các khoảng cách được đo chính xác, các đường tròn sẽ giao nhau tại một điểm duy nhất. Tuy nhiên, trong hệ thống thực tế, sai số đo khoảng cách do nhiễu, hiện tượng đa đường và sai lệch thời gian truyền có thể khiến các đường tròn không còn giao nhau tại một điểm chung. Khi đó, việc xác định vị trí trực tiếp thông qua giao điểm hình học trở nên khó khăn hoặc không thể thực hiện chính xác. Một số trường hợp giao điểm không xác định duy nhất được minh họa trong Hình \ref{fig:trilateration_error}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\textwidth]{images/trilar_wrong.png}
+    \caption{Các trường hợp sai số định vị}
+    \label{fig:trilateration_error}
+\end{figure}
+
+Để khắc phục hạn chế của phương pháp Trilateration khi các đường tròn không giao nhau tại một điểm chung, phương pháp bình phương tối thiểu tuyến tính (Least Squares Estimate -- LSE) được sử dụng để ước lượng vị trí của Tag. Phương pháp này thực hiện biến đổi đại số các phương trình khoảng cách nhằm loại bỏ các thành phần phi tuyến, từ đó đưa bài toán về dạng hệ phương trình tuyến tính.
+
+Khoảng cách đo được từ Tag đến Anchor thứ $i$ được biểu diễn như sau:
+
+\begin{equation}
+r_i = \sqrt{(x-x_i)^2+(y-y_i)^2}+m_i
+\label{eq:range_measurement}
+\end{equation}
+
+Trong đó, $(x,y)$ là tọa độ Tag, $(x_i,y_i)$ là tọa độ Anchor thứ $i$, $r_i$ là khoảng cách đo được và $m_i$ biểu thị sai số đo. Giả sử sai số đo nhỏ, bình phương phương trình khoảng cách và lấy hiệu với phương trình tham chiếu tại Anchor thứ nhất, ta thu được hệ phương trình tuyến tính:
+
+\begin{equation}
+A\theta=b
+\label{eq:linear_system}
+\end{equation}
+
+Với:
+
+\begin{equation}
+A=2
+\begin{bmatrix}
+x_2-x_1 & y_2-y_1\\
+x_3-x_1 & y_3-y_1\\
+\vdots & \vdots\\
+x_N-x_1 & y_N-y_1
+\end{bmatrix},
+\quad
+\theta=
+\begin{bmatrix}
+x\\y
+\end{bmatrix}
+\end{equation}
+
+\begin{equation}
+b=
+\begin{bmatrix}
+x_2^2+y_2^2-r_2^2-x_1^2-y_1^2+r_1^2\\
+x_3^2+y_3^2-r_3^2-x_1^2-y_1^2+r_1^2\\
+\vdots\\
+x_N^2+y_N^2-r_N^2-x_1^2-y_1^2+r_1^2
+\end{bmatrix}
+\end{equation}
+
+Nghiệm ước lượng của bài toán bình phương tối thiểu được xác định theo:
+
+\begin{equation}
+\hat{\theta}_{LS}=(A^TA)^{-1}A^Tb
+\label{eq:linear_lse}
+\end{equation}
+
+Trong đó, $\hat{\theta}_{LS}=[\hat{x}\ \hat{y}]^T$ là vector tọa độ ước lượng của Tag.
+
+Phương pháp LSE có ưu điểm là cấu trúc tính toán đơn giản, dễ triển khai và không yêu cầu quá trình lặp. Tuy nhiên, kết quả phụ thuộc vào độ chính xác của khoảng cách đo và cấu hình hình học của các Anchor. Khi sai số đo tăng, vị trí ước lượng có thể bị sai lệch so với vị trí thực tế của Tag.

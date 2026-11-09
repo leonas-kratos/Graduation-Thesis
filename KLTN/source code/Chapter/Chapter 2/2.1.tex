@@ -1,87 +1,77 @@
-\subsection{Mạng nơ-ron tích chập một chiều nhận dạng kênh truyền và ước lượng sai số}
-\label{sec:cnn_model}
+% !TEX root = ../../../main.tex
+\subsection{Cơ sở lý thuyết}
 
-\subsubsection{Cơ sở lý thuyết của mạng nơ-ron tích chập một chiều (1D-CNN)}
+\subsubsection{Đặc trưng kênh truyền CIR và hiện tượng phi tầm nhìn thẳng}
 
-Mạng nơ-ron tích chập một chiều (1D-CNN) đặc biệt phù hợp với việc xử lý chuỗi tín hiệu thời gian hoặc chuỗi dạng sóng như CIR, nhờ khả năng tự động học các đặc trưng bất biến tịnh tiến cục bộ: độ dốc sườn xung đầu tiên, biên độ xung và cấu trúc suy hao của các thành phần đa đường.
+\paragraph{Mô hình toán học của đáp ứng xung kênh truyền}
 
-Phép tích chập một chiều của chuỗi tín hiệu đầu vào $u[n]$ với một bộ lọc học được $\mathbf{w}$ có kích thước kernel $K$ và độ lệch (bias) $b$ được định nghĩa bởi:
+Trong hệ thống định vị UWB, độ chính xác đo cự ly phụ thuộc trực tiếp vào khả năng xác định thời điểm đến của thành phần tín hiệu đầu tiên (Time of Arrival -- ToA). Đặc tính lan truyền của tín hiệu vô tuyến giữa máy phát và máy thu được mô tả thông qua đáp ứng xung kênh truyền (Channel Impulse Response -- CIR), biểu diễn dưới dạng tổng các thành phần đa đường rời rạc theo thời gian:
+
 \begin{equation}
-v[n] = (u * w)[n] + b = \sum_{k=0}^{K-1} w[k]\, u[n+k] + b
-\label{eq:conv1d}
+h(t) = \sum_{l=1}^{L} \alpha_l e^{j\phi_l}
+\delta(t-\tau_l)
+\label{eq:cir_model}
 \end{equation}
-Trong kiến trúc mạng nơ-ron tích chập, sau mỗi tầng tích chập thường đi kèm các khối xử lý chuẩn hóa và hàm kích hoạt phi tuyến:
-\begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Chuẩn hóa theo lô (Batch Normalization):} Chuẩn hóa phân bố đầu ra của các tầng ẩn về phân bố có trung bình bằng 0 và phương sai bằng 1, giúp tăng tốc độ hội tụ và giảm độ nhạy đối với việc khởi tạo trọng số ban đầu.
-    \item \textbf{Hàm kích hoạt phi tuyến (ReLU):} Hàm kích hoạt $f(x) = \max(0, x)$ đưa tính phi tuyến vào mạng, giúp mô hình học được các ranh giới quyết định phức tạp giữa các loại vật cản khác nhau mà không gặp hiện tượng triệt tiêu gradient (vanishing gradient).
-    \item \textbf{Tầng gộp cực đại (Max Pooling 1D):} Giảm độ phân giải của chuỗi đặc trưng bằng cách lấy giá trị cực đại trong một cửa sổ trượt kích thước $P$:
-    \begin{equation}
-    y[m] = \max_{p=0,\dots,P-1} v[m \cdot S + p]
-    \end{equation}
-    với $S$ là bước trượt (stride). Khối Max Pooling giúp giảm kích thước tensor biểu diễn, tăng trường tiếp nhận (receptive field) của các tầng sau và giảm thiểu nguy cơ quá khớp (overfitting).
+
+Trong đó, $L$ là tổng số thành phần đường truyền; $\alpha_l$, $\phi_l$ và $\tau_l$ lần lượt là biên độ, pha và thời gian trễ của thành phần đa đường thứ $l$; $\delta(\cdot)$ là hàm delta Dirac. Các mô hình thống kê kênh truyền UWB trong nhà thường dựa trên cấu trúc cụm (cluster) của Saleh--Valenzuela, được sử dụng trong mô hình kênh IEEE 802.15.4a để mô tả đặc tính lan truyền tín hiệu trong các môi trường khác nhau \cite{molisch2006}.
+
+Trong các chip thu phát UWB thương mại như DW1000, bộ tích lũy phần cứng lưu trữ các mẫu CIR dưới dạng giá trị phức, bao gồm thành phần thực và thành phần ảo. Ở cấu hình PRF danh định 64 MHz, vùng tích lũy chứa 1016 mẫu, với khoảng thời gian giữa hai mẫu xấp xỉ $1\text{ ns}$, tương ứng cửa sổ quan sát khoảng $1\ \mu\text{s}$ \cite{dw1000}. Chuỗi mẫu CIR phản ánh đặc điểm của môi trường truyền sóng thông qua biên độ, pha, thời gian xuất hiện của thành phần đường truyền đầu tiên (First Path), các thành phần đa đường phía sau và mức nền nhiễu. Do đó, CIR cung cấp nguồn thông tin quan trọng để phân tích và nhận dạng trạng thái kênh truyền.
+
+\paragraph{Trạng thái tầm nhìn thẳng và phi tầm nhìn thẳng}
+
+Tùy thuộc vào điều kiện lan truyền của tín hiệu giữa Tag và Anchor, kênh truyền UWB được phân thành hai trạng thái cơ bản: tầm nhìn thẳng (Line-of-Sight -- LOS) và phi tầm nhìn thẳng (Non-Line-of-Sight -- NLOS). Sự khác biệt giữa hai trạng thái này thể hiện rõ qua cấu trúc đáp ứng xung kênh (Channel Impulse Response -- CIR), như minh họa trong Hình~\ref{fig:cir_all_labels}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.92\linewidth]{images/CIR_dataset.png}
+    \caption{So sánh dạng sóng CIR trong hai điều kiện LOS (xanh) và NLOS (đỏ).}
+    \label{fig:cir_all_labels}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Tầm nhìn thẳng (Line-of-Sight -- LOS):}
+    Là trạng thái trong đó tồn tại đường truyền trực tiếp giữa máy phát và máy thu mà không bị vật cản che khuất. Trong trường hợp này, thành phần tín hiệu đến đầu tiên thường tương ứng với đường truyền trực tiếp, có biên độ tương đối lớn và dễ được phát hiện. Nhờ đó, hệ thống có thể xác định thời gian đến (Time of Arrival -- ToA) với độ chính xác cao, góp phần nâng cao độ chính xác của phép đo khoảng cách.
+
+    \item \textbf{Phi tầm nhìn thẳng (Non-Line-of-Sight -- NLOS):}
+    Là trạng thái trong đó đường truyền trực tiếp giữa máy phát và máy thu bị che khuất bởi các vật cản như tường, đồ nội thất hoặc cơ thể người. Khi đó, tín hiệu đến máy thu chủ yếu thông qua các đường truyền phản xạ, tán xạ hoặc nhiễu xạ. Các thành phần đa đường này làm thay đổi cấu trúc CIR, khiến thành phần tín hiệu đầu tiên có thể suy giảm đáng kể hoặc khó phát hiện. Do đó, hệ thống có thể xác định ToA muộn hơn so với thời điểm truyền trực tiếp thực tế, dẫn đến sai số trong quá trình ước lượng khoảng cách.
 \end{itemize}
 
-\subsubsection{Kiến trúc mạng 1D-CNN đa nhiệm}
+Sự khác biệt về điều kiện lan truyền giữa LOS và NLOS ảnh hưởng trực tiếp đến kết quả đo ToA và độ chính xác của phép đo khoảng cách. Trong điều kiện LOS, tín hiệu truyền trực tiếp thường giúp hệ thống xác định thời điểm đến chính xác. Ngược lại, trong điều kiện NLOS, việc đường truyền trực tiếp bị che khuất khiến hệ thống có xu hướng phát hiện tín hiệu đến muộn hơn, dẫn đến sai lệch khoảng cách theo hướng dương. Có thể mô hình hóa khoảng cách đo được như sau:
 
-Mô hình mạng nơ-ron tích chập 1D-CNN đa nhiệm được thiết kế nhằm thực hiện đồng thời hai nhiệm vụ: (1) Phân loại 3 trạng thái kênh truyền thực tế (LOS, Table, Board) nhằm cung cấp xác suất tin cậy $p_{\text{LOS}}$; và (2) Hồi quy giá trị sai lệch khoảng cách $\hat{b}$ (Range Bias) theo từng quan sát đo.
-
-Đầu vào của mạng là chuỗi 50 mẫu CIR quanh xung đầu tiên, được chuẩn hóa và đưa vào mạng dưới dạng tensor $(50, 1)$. Kiến trúc xương sống gồm hai khối tích chập một chiều (Conv1D) nối tiếp với tầng gộp cực đại (MaxPooling1D), sau đó được duỗi phẳng và nối vào tầng ẩn kết nối đầy đủ (Dense) dùng chung trước khi rẽ thành hai nhánh đầu ra chuyên biệt. Cấu trúc chi tiết được trình bày trong Bảng~\ref{tab:tiny_cnn_layers}.
-
-\begin{table}[H]
-    \centering
-    \caption{Cấu trúc chi tiết mô hình 1D-CNN đa nhiệm phân loại 3 lớp và hồi quy Range Bias}
-    \label{tab:tiny_cnn_layers}
-    \resizebox{\textwidth}{!}{%
-    \begin{tabular}{llcc}
-        \toprule
-        \textbf{Khối / Tầng} & \textbf{Phép biến đổi} & \textbf{Kích thước đầu ra} & \textbf{Ý nghĩa chức năng} \\
-        \midrule
-        Đầu vào CIR & Chuỗi cửa sổ quanh FP & $(50, 1)$ & 2 mẫu trước FP và 48 mẫu sau FP \\
-        Conv1D-1 + BN + ReLU & $16$ bộ lọc, kernel $5$, padding same & $(50, 16)$ & Trích xuất độ dốc sườn xung First Path \\
-        MaxPool1D-1 & Pool size $2$, stride $2$ & $(25, 16)$ & Giảm chiều không gian đặc trưng \\
-        Conv1D-2 + BN + ReLU & $32$ bộ lọc, kernel $3$, padding same & $(25, 32)$ & Trích xuất hình thái tán xạ đa đường \\
-        MaxPool1D-2 & Pool size $2$, stride $2$ & $(12, 32)$ & Nén đặc trưng bậc cao \\
-        Flatten + Dense dùng chung & Dense $32$ nơ-ron, hàm kích hoạt ReLU & $32$ & Vector biểu diễn đặc trưng chung $\mathbf{f}$ \\
-        \midrule
-        \textbf{Nhánh hồi quy Range Bias} & Dense $1$ nơ-ron, tuyến tính & $1$ & Ước lượng độ lệch khoảng cách $\hat{b}$ (mm) \\
-        \textbf{Nhánh phân loại (3 lớp)} & Dense $3$ nơ-ron, hàm Softmax & $3$ & Xác suất phân loại [LOS, Table, Board] \\
-        \bottomrule
-    \end{tabular}%
-    }
-\end{table}
-
-\figplaceholder{fig:tiny_cnn_arch}{Sơ đồ kiến trúc mô hình mạng 1D-CNN đa nhiệm: Xương sống trích xuất đặc trưng CIR dùng chung và hai nhánh đầu ra hồi quy Range Bias cùng phân loại 3 trạng thái kênh}{Vẽ sơ đồ: Input CIR (50, 1) -> Conv1D/BN/ReLU/Pool x2 -> Dense Shared (32) -> Nhánh hồi quy Bias (1) và Nhánh Softmax (3 classes: LOS, Table, Board)}
-
-Quy trình xử lý của mô hình 1D-CNN đa nhiệm:
-\begin{enumerate}[leftmargin=1.5cm]
-    \item Xương sống Conv1D tự động học các mẫu hình dạng sóng cục bộ từ chuỗi CIR 50 điểm mẫu thô mà không cần kỹ thuật trích xuất đặc trưng thủ công.
-    \item Tầng Dense dùng chung tổng hợp thông tin thành vector đặc trưng cô đọng $\mathbf{f} \in \mathbb{R}^{32}$.
-    \item Nhánh hồi quy ước lượng giá trị sai số cự ly:
-    \begin{equation}
-        \hat{b} = \mathbf{w}_{\text{reg}}^{\mathsf{T}}\mathbf{f} + b_{\text{reg}}
-    \end{equation}
-    \item Nhánh phân loại tính toán phân bố xác suất trên $C=3$ lớp (LOS, Table, Board) thông qua hàm Softmax:
-    \begin{equation}
-        P(y = c \mid \mathbf{x}) = \frac{\exp(\mathbf{w}_c^{\mathsf{T}}\mathbf{f} + b_c)}{\sum_{j=1}^{3} \exp(\mathbf{w}_j^{\mathsf{T}}\mathbf{f} + b_j)}, \quad c \in \{0, 1, 2\}
-    \end{equation}
-    trong đó lớp $0$ đại diện cho trạng thái LOS ($p_{\text{LOS}} = P(y=0 \mid \mathbf{x})$), lớp $1$ là Table và lớp $2$ là Board.
-\end{enumerate}
-
-\subsubsection{Hàm mất mát và chiến lược huấn luyện}
-
-Để mạng tối ưu đồng thời cả hai mục tiêu phân loại trạng thái vật cản và bù sai số khoảng cách, hàm mất mát tổng hợp liên hợp được thiết lập:
 \begin{equation}
-\mathcal{L} = \lambda_{\text{cls}}\,\mathcal{L}_{\text{CE}}(y,\hat{y}) + \lambda_{\text{reg}}\,\mathcal{L}_{\text{Huber}}(b,\hat{b})
-\label{eq:multitask_loss}
+    d_{\text{meas}} = d_{\text{true}} + b_{\text{NLOS}} + \epsilon
+    \label{eq:nlos_bias}
 \end{equation}
-trong đó $\mathcal{L}_{\text{CE}}$ là hàm mất mát entropy chéo đa lớp (Categorical Cross-Entropy) cho bài toán phân loại 3 nhãn; $\mathcal{L}_{\text{Huber}}$ là hàm mất mát Huber cho bài toán hồi quy sai số khoảng cách:
-\begin{equation}
-\mathcal{L}_{\text{Huber}}(b, \hat{b}) =
-\begin{cases}
-\frac{1}{2}(b - \hat{b})^2, & \text{khi } |b - \hat{b}| \le \delta \\
-\delta \cdot \big(|b - \hat{b}| - \frac{1}{2}\delta\big), & \text{ngược lại}
-\end{cases}
-\end{equation}
-Hàm mất mát Huber giúp mô hình hạn chế độ nhạy đối với các điểm ngoại lai có sai số khoảng cách đột biến. Trọng số cân bằng được lựa chọn thực nghiệm để đảm bảo độ dốc gradient từ hai nhánh không áp đảo lẫn nhau trong quá trình huấn luyện.
 
-Mô hình được tối ưu bằng giải thuật Adam với tốc độ học ban đầu $10^{-3}$, kỹ thuật dừng sớm (Early Stopping) dựa trên mất mát trên tập kiểm định để chống hiện tượng quá khớp. Đầu ra của mô hình gồm giá trị bù cự ly $\hat{b}$ và xác suất $p_{\text{LOS}}$ là nguồn thông tin đầu vào quan trọng cho thuật toán định vị.
+Trong đó, $d_{\text{meas}}$ là khoảng cách đo được, $d_{\text{true}}$ là khoảng cách hình học thực tế, $b_{\text{NLOS}}$ là thành phần sai lệch khoảng cách do điều kiện NLOS và $\epsilon$ là sai số đo ngẫu nhiên. Trong điều kiện NLOS thông thường, $b_{\text{NLOS}}$ có xu hướng mang giá trị dương ($b_{\text{NLOS}} \geq 0$), khiến khoảng cách đo được thường lớn hơn khoảng cách thực tế.
+
+Như vậy, sự khác biệt về đặc trưng CIR giữa hai trạng thái LOS và NLOS không chỉ phản ánh sự thay đổi của môi trường truyền sóng mà còn là cơ sở để xây dựng các phương pháp nhận dạng trạng thái kênh truyền và giảm thiểu sai số đo cự ly trong hệ thống định vị UWB.
+
+% \subsubsection{Phân tích đặc trưng tín hiệu CIR qua dữ liệu thực nghiệm}
+% \label{subsec:phan_tich_cir}
+
+% Hình \ref{fig:cir_all_labels} là dạng sóng CIR đầy đủ $1016$ điểm mẫu thu thập từ hệ thống DWM1001 trong ba điều kiện kênh truyền thực tế khảo sát: LOS, Bàn và Bảng ở cùng cự ly tham chiếu.
+
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=0.92\linewidth]{images/cir_all_labels.png}
+%     \caption{Dạng sóng CIR đầy đủ 1016 của các trường hợp khác nhau.}
+%     \label{fig:cir_all_labels}
+% \end{figure}
+
+% Từ dạng sóng CIR thực nghiệm có thể rút ra một số nhận xét định tính:
+
+% \begin{itemize}[leftmargin=1.5cm]
+%     \item \textbf{LOS:} Trước vị trí xung đầu tiên, biên độ CIR chủ yếu dao động quanh mức nền nhiễu. Khi sóng trực tiếp tới, biên độ tăng rất nhanh tạo sườn xung dốc và hẹp; năng lượng tập trung chủ yếu vào xung đầu tiên.
+%     \item \textbf{Bàn:} Khi bị chắn bởi mép và mặt bàn, xung trực tiếp bị suy giảm một phần biên độ và xuất hiện các thành phần tán xạ mạnh ngay sau xung đầu, làm đỉnh cực đại có thể bị dời ra phía sau.
+%     \item \textbf{Bảng:} làm suy hao mạnh năng lượng của xung truyền thẳng; đỉnh xung đầu tiên bị là phẳng và lẫn vào nền phản xạ đa đường, gây ra độ trễ phát hiện First Path lớn dẫn đến sai số cự ly dương đáng kể.
+% \end{itemize}
+
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=0.92\linewidth]{images/cir_fp_window_zoom.png}
+%     \caption{50 Mẫu quanh First Path.}
+%     \label{fig:cir_fp_window_zoom}
+% \end{figure}
+
+% Hình \ref{fig:cir_fp_window_zoom} thể hiện cận cảnh cửa sổ $50$ mẫu quanh xung đầu tiên. Phần lớn thông tin mang tính phân biệt (độ dốc sườn xung, biên độ đỉnh, tương quan giữa đỉnh và đỉnh phụ, tốc độ suy giảm năng lượng) tập trung trong phạm vi này. Việc rút gọn từ $1016$ mẫu xuống $50$ mẫu loại bỏ phần lớn dữ liệu ở vùng nhiễu xa, giảm kích thước đầu vào mà vẫn giữ được hầu hết thông tin của dạng sóng.

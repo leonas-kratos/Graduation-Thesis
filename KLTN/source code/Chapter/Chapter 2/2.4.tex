@@ -1,14 +1,1 @@
-\subsection{Kết luận chương II}
-\label{sec:ket_luan_c2}
-
-Chương này đã trình bày một cách có hệ thống về mô hình mạng nơ-ron tích chập một chiều (1D-CNN), bộ lọc Kalman mở rộng (EKF) cho robot di động tự hành AMR, và thuật toán định vị kết hợp CNN-EKF đề xuất. Các nội dung và đóng góp chính được tóm lược như sau:
-
-\begin{itemize}[leftmargin=1.5cm]
-    \item \textbf{Mô hình mạng nơ-ron tích chập một chiều (1D-CNN):} Khóa luận đề xuất khai thác cửa sổ 50 mẫu CIR quanh xung đầu tiên First Path (2 mẫu trước và 48 mẫu sau FP). Kiến trúc mạng tích chập 1D-CNN đa nhiệm giải quyết đồng thời hai nhiệm vụ: phân loại 3 trạng thái kênh truyền thực tế (LOS, Table, Board) để cung cấp xác suất tin cậy $p_{\text{LOS}}$, và hồi quy giá trị sai lệch khoảng cách Range Bias $\hat{b}$ theo từng phép đo.
-
-    \item \textbf{Bộ lọc Kalman mở rộng định vị robot AMR (EKF):} Xây dựng khung lọc bám quỹ đạo kết hợp mô hình động học vi sai của robot AMR ở pha dự báo trạng thái cùng mô hình đo lường khoảng cách phi tuyến từ các Anchor cố định.
-
-    \item \textbf{Thuật toán định vị CNN-EKF đề xuất:} Tích hợp các kết quả suy luận từ mạng 1D-CNN vào bộ lọc Kalman mở rộng thông qua hai cơ chế bổ trợ: (1) Bù trừ trực tiếp sai số cự ly $\hat{b}$ vào khoảng cách đo UWB thô; và (2) Điều chỉnh thích nghi ma trận hiệp phương sai đo $R_{i,k}$ thông qua ba tầng kiểm định bao gồm hệ số tin cậy LOS $\gamma_{\text{LOS}}$, hệ số hình học trạm $\gamma_{\text{GDOP}}$ và hệ số kiểm định độ dư Chi-bình phương $\gamma_{\text{NIS}}$.
-
-    \item \textbf{Hệ thống đối chuẩn thực nghiệm:} Thiết lập các phương pháp đối chuẩn gồm phương pháp bình phương tối thiểu (LSE) thuần UWB và bộ lọc EKF dung hợp cảm biến truyền thống, tạo tiền đề chặt chẽ cho công tác đánh giá thực nghiệm ở Chương III.
-\end{itemize}
+% !TEX root = ../../../main.tex
