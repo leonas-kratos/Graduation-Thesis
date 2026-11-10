@@ -1,8 +1,217 @@
 % !TEX root = ../../../main.tex
 \subsection{Phương pháp đề xuất}
 
-\subsubsection{Cấu trúc mạng nơ ron CNN}
+\subsubsection{Cấu trúc mạng nơ-ron CNN}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{images/CNN.png}
+    \caption{Kiến trúc mạng nơ-ron tích chập 1D-CNN}
+    \label{fig:cnn}
+\end{figure}
+
+Trong khóa luận này mạng CNN một chiều (1D-CNN) được lựa chọn để xây dựng mô hình ước lượng sai số khoảng cách và nhận dạng trạng thái truyền sóng dựa trên dữ liệu đầu vào. Kiến trúc mạng được thiết kế theo hướng gọn nhẹ, phù hợp với yêu cầu xử lý tín hiệu thời gian thực và triển khai trên nền tảng phần cứng nhúng.
+
+Cấu trúc tổng thể của mô hình được thể hiện trong Hình \ref{fig:cnn}, bao gồm hai khối chính:
+
+\textbf{Khối Convolutional Layer:} Gồm hai lớp tích chập một chiều xếp nối tiếp. Lớp thứ nhất sử dụng 16 bộ lọc với kernel size = 5 nhằm trích xuất các đặc trưng cục bộ trên phạm vi rộng của dữ liệu. Lớp thứ hai thu hẹp kernel xuống còn 3 trong khi tăng số bộ lọc lên 32, cho phép học các đặc trưng chi tiết hơn trên biểu diễn đã được nén. Mỗi lớp tích chập được tiếp nối bởi Batch Normalization, ReLU và MaxPooling1D (pool size = 2).
+
+\textbf{Khối Fully Connected Layer:} Sau khi làm phẳng, đặc trưng được đưa qua một lớp Dense(32) với ReLU đóng vai trò tầng chia sẻ chung. Đầu ra sau đó tách thành hai nhánh độc lập: nhánh hồi quy Dense(1) ước lượng sai số khoảng cách $\hat{b}$ (mm), và nhánh phân loại Dense(3) với Softmax giải quyết bài toán đa phân loại 3 lớp. Kiến trúc đa nhiệm này cho phép mô hình thực hiện đồng thời cả hai nhiệm vụ trên cùng một thân mạng, giảm chi phí tính toán so với hai mô hình riêng lẻ.
 
 \subsubsection{Thuật toán Extended Kalman Filter}
 
+Bộ lọc Kalman mở rộng (Extended Kalman Filter – EKF) là phương pháp ước lượng trạng thái dành cho các hệ thống phi tuyến, được phát triển từ bộ lọc Kalman thông thường thông qua việc tuyến tính hóa các hàm trạng thái và hàm quan sát bằng ma trận Jacobian. Trong hệ thống định vị UWB, EKF có thể kết hợp thông tin chuyển động từ Odometry và IMU với các phép đo khoảng cách từ UWB nhằm cải thiện độ chính xác và tính ổn định của kết quả định vị.
+
+**Mô hình trạng thái**
+
+Vector trạng thái của hệ thống được xác định bởi tọa độ vị trí robot trong mặt phẳng hai chiều:
+
+\begin{equation}
+\mathbf{x}_k =
+\begin{bmatrix}
+x_k\\
+y_k
+\end{bmatrix}
+\end{equation}
+
+Mô hình chuyển trạng thái được mô tả bởi:
+
+\begin{equation}
+\mathbf{x}_k =
+f(\mathbf{x}_{k-1},\mathbf{u}_k)+\mathbf{w}_k
+\end{equation}
+
+Trong đó, đầu vào hệ thống bao gồm vận tốc \(v_k\) từ Odometry và góc hướng \(\theta_k\) từ IMU. Phương trình dự đoán vị trí được xác định:
+
+\begin{equation}
+\hat{\mathbf{x}}_{k|k-1}
+=
+\hat{\mathbf{x}}_{k-1|k-1}
++
+v_k\Delta t
+\begin{bmatrix}
+\cos(\theta_k)\\
+\sin(\theta_k)
+\end{bmatrix}
+\end{equation}
+
+Ma trận hiệp phương sai dự đoán:
+
+\begin{equation}
+\mathbf{P}_{k|k-1}
+=
+\mathbf{P}_{k-1|k-1}+\mathbf{Q}_k
+\end{equation}
+
+Trong đó, \(\mathbf{Q}_k\) là ma trận hiệp phương sai nhiễu quá trình.
+
+**Mô hình quan sát**
+
+Phép đo khoảng cách từ thiết bị di động đến Anchor thứ \(i\) được mô tả bởi hàm quan sát phi tuyến:
+
+\begin{equation}
+z_i=h_i(\mathbf{x}_k)+v_i
+\end{equation}
+
+Với:
+
+\begin{equation}
+h_i(\mathbf{x}_k)
+=
+\sqrt{(x_k-x_i)^2+(y_k-y_i)^2}
+\end{equation}
+
+Trong đó, \((x_i,y_i)\) là tọa độ đã biết của Anchor thứ \(i\), \(z_i\) là khoảng cách đo được và \(v_i\) là nhiễu đo.
+
+Do hàm quan sát có tính phi tuyến, ma trận Jacobian được sử dụng để tuyến tính hóa hàm quan sát:
+
+\begin{equation}
+\mathbf{H}_i =
+\begin{bmatrix}
+\frac{x_k-x_i}{d_i} &
+\frac{y_k-y_i}{d_i}
+\end{bmatrix}
+\end{equation}
+
+Trong đó, \(d_i=h_i(\hat{\mathbf{x}}_{k|k-1})\).
+
+**Quá trình cập nhật EKF**
+
+Sau bước dự đoán, EKF sử dụng các phép đo khoảng cách UWB để hiệu chỉnh trạng thái ước lượng. Sai số giữa giá trị đo và giá trị dự đoán được xác định:
+
+\begin{equation}
+y_i=z_i-h_i(\hat{\mathbf{x}}_{k|k-1})
+\end{equation}
+
+Hiệp phương sai của sai số quan sát:
+
+\begin{equation}
+S_i=\mathbf{H}_i\mathbf{P}_{k|k-1}
+\mathbf{H}_i^T+R_i
+\end{equation}
+
+Hệ số Kalman được tính toán theo:
+
+\begin{equation}
+\mathbf{K}_i=
+\mathbf{P}_{k|k-1}\mathbf{H}_i^T S_i^{-1}
+\end{equation}
+
+Trạng thái sau cập nhật:
+
+\begin{equation}
+\hat{\mathbf{x}}_{k|k}
+=
+\hat{\mathbf{x}}_{k|k-1}+\mathbf{K}_i y_i
+\end{equation}
+
+Ma trận hiệp phương sai được cập nhật:
+
+\begin{equation}
+\mathbf{P}_{k|k}
+=
+(\mathbf{I}-\mathbf{K}_i\mathbf{H}_i)
+\mathbf{P}_{k|k-1}
+\end{equation}
+
+Trong đó, \(R_i\) là phương sai nhiễu đo và \(\mathbf{I}\) là ma trận đơn vị.
+
+Như vậy, EKF thực hiện quá trình dự đoán vị trí dựa trên thông tin chuyển động và hiệu chỉnh kết quả thông qua các phép đo khoảng cách UWB. Việc kết hợp hai nguồn thông tin giúp hạn chế ảnh hưởng của nhiễu đo và cải thiện tính ổn định của hệ thống định vị.
+
+
 \subsubsection{Thuật toán đề xuất CNN EKF}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.6\linewidth]{images/CNN-EKF.png}
+    \caption{Luồng hoạt động của thuật toán CNN EKF}
+    \label{fig:cnnekf}
+\end{figure}
+
+Thuật toán CNN-EKF được đề xuất nhằm cải thiện độ chính xác định vị trong môi trường có sự xuất hiện của hiện tượng NLOS bằng cách kết hợp khả năng ước lượng sai lệch khoảng cách và nhận dạng trạng thái đường truyền của mạng CNN với cơ chế cập nhật thích nghi của bộ lọc EKF. So với EKF thông thường, điểm khác biệt chính của phương pháp nằm ở việc hiệu chỉnh khoảng cách đo trước khi đưa vào bộ lọc, đồng thời điều chỉnh phương sai nhiễu đo dựa trên kết quả phân loại của CNN và mức độ tin cậy của từng phép đo.
+
+Quá trình xử lý của thuật toán được thực hiện qua các bước sau:
+
+\textbf{Bước 1: Ước lượng sai lệch và phân loại trạng thái đường truyền bằng CNN}
+
+Với dữ liệu CIR và các đặc trưng vật lý của tín hiệu UWB, mạng CNN thực hiện đồng thời hai nhiệm vụ: hồi quy giá trị sai lệch khoảng cách $\hat{b}_i$ và phân loại trạng thái đường truyền thành ba lớp LOS, NLOS1 và NLOS2. Nhánh hồi quy cung cấp giá trị sai lệch ước lượng, trong khi nhánh phân loại tạo ra vector xác suất:
+\[
+\mathbf{p}_i =
+\begin{bmatrix}
+p_{\mathrm{LOS},i} &
+p_{\mathrm{NLOS1},i} &
+p_{\mathrm{NLOS2},i}
+\end{bmatrix}^{T}.
+\]
+
+Trong đó, $p_{\mathrm{LOS},i}$ biểu thị xác suất phép đo thứ $i$ thuộc trạng thái LOS. Nhãn phân loại được xác định dựa trên lớp có xác suất lớn nhất, còn xác suất LOS được sử dụng riêng để điều chỉnh mức độ tin cậy của phép đo trong EKF.
+
+\textbf{Bước 2: Hiệu chỉnh khoảng cách đo}
+
+Sai lệch khoảng cách do CNN ước lượng được sử dụng để hiệu chỉnh phép đo UWB đầu vào. Khoảng cách sau hiệu chỉnh được xác định bởi:
+\[
+d_{\mathrm{corr},i}
+=
+d_{\mathrm{meas},i}-\hat{b}_i,
+\]
+trong đó $d_{\mathrm{meas},i}$ là khoảng cách đo ban đầu và $\hat{b}_i$ là sai lệch khoảng cách do mạng CNN dự đoán. Giá trị $d_{\mathrm{corr},i}$ được sử dụng thay cho khoảng cách đo ban đầu trong bước cập nhật của EKF, qua đó hạn chế ảnh hưởng của sai số dương thường xuất hiện trong điều kiện NLOS.
+
+\textbf{Bước 3: Điều chỉnh phương sai nhiễu đo}
+
+Bên cạnh hiệu chỉnh giá trị khoảng cách, thuật toán còn điều chỉnh phương sai nhiễu đo tương ứng với từng Anchor dựa trên xác suất LOS do CNN cung cấp. Hệ số điều chỉnh được xác định như sau:
+\[
+\gamma_{\mathrm{LOS},i}
+=
+1+\alpha(1-p_{\mathrm{LOS},i}),
+\]
+trong đó $\alpha$ là hệ số điều chỉnh mức độ ảnh hưởng của trạng thái NLOS. Khi xác suất LOS giảm, hệ số $\gamma_{\mathrm{LOS},i}$ tăng, khiến bộ lọc giảm mức độ tin cậy đối với phép đo tương ứng. Trong quá trình triển khai, giá trị $\alpha=3$ được sử dụng.
+
+Ngoài thông tin phân loại, thuật toán còn đánh giá mức độ nhất quán của từng phép đo thông qua chỉ số chuẩn hóa phần dư (Normalized Innovation Squared - NIS):
+\[
+NIS_i =
+\frac{y_i^2}
+{H_iP_{k|k-1}H_i^T+R_{\mathrm{base}}},
+\]
+trong đó $y_i$ là phần dư đo, $H_i$ là ma trận Jacobi của mô hình quan sát, $P_{k|k-1}$ là ma trận hiệp phương sai trạng thái dự đoán và $R_{\mathrm{base}}$ là phương sai nhiễu đo cơ sở.
+
+Từ giá trị NIS, hệ số tin cậy của phép đo được xác định:
+\[
+c_i =
+\begin{cases}
+1, & NIS_i \leq 3.841,\\[4pt]
+\dfrac{3.841}{NIS_i}, & NIS_i > 3.841.
+\end{cases}
+\]
+Ngưỡng $3.841$ tương ứng với phân vị 95\% của phân phối Chi-bình phương với một bậc tự do. Khi NIS vượt ngưỡng, hệ số $c_i$ giảm, thể hiện mức độ không nhất quán của phép đo so với trạng thái dự đoán.
+
+Kết hợp hai hệ số trên, phương sai nhiễu đo thích nghi của Anchor thứ $i$ được xác định:
+\[
+R_i =
+R_{\mathrm{base}}
+\frac{\gamma_{\mathrm{LOS},i}}{c_i}.
+\]
+Như vậy, các phép đo có xác suất LOS thấp hoặc có giá trị NIS lớn sẽ được gán phương sai nhiễu đo cao hơn, từ đó làm giảm ảnh hưởng của chúng đến kết quả cập nhật trạng thái.
+
+\textbf{Bước 4: Cập nhật trạng thái EKF theo thứ tự độ tin cậy}
+
+Các phép đo được sắp xếp theo hệ số tin cậy $c_i$ giảm dần và lần lượt đưa vào EKF để cập nhật trạng thái với khoảng cách đã hiệu chỉnh $d_{\mathrm{corr},i}$ và phương sai nhiễu đo thích nghi $R_i$. Sau khi xử lý toàn bộ phép đo từ các Anchor, bộ lọc thu được tọa độ ước lượng của thiết bị di động. Nhờ đó, thuật toán giảm ảnh hưởng của các phép đo NLOS và nâng cao độ chính xác định vị.

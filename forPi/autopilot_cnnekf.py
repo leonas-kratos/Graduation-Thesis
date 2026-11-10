@@ -186,6 +186,7 @@ class AutoPilot(threading.Thread):
 
         # FIX2: cờ xoay về hướng ban đầu trước khi chạy
         self._init_heading_done = False
+        self._turn_sign = None  # Khóa chiều quay cố định (chống đổi chiều giật lắc khi quay 180 độ)
 
         # Cảnh báo nếu corner_radius quá nhỏ so với lookahead
         # (nếu corner_radius < L_fw thì xe có thể chạm góc trước khi trigger xoay)
@@ -198,6 +199,7 @@ class AutoPilot(threading.Thread):
         """Cập nhật vị trí + yaw từ CNN-EKF (gọi mỗi chu kỳ UWB ~20 Hz)."""
         with self._lock:
             self._pos = np.array(pos_mm, dtype=np.float64)
+            # Giữ nguyên góc thuận chuẩn của xe
             self._yaw = math.radians(float(yaw_deg))
             self._state_ts = time.time()
 
@@ -243,16 +245,18 @@ class AutoPilot(threading.Thread):
                 desired_yaw0 = math.atan2(dy0, dx0)
                 err0 = angle_diff(desired_yaw0, yaw)
                 if abs(err0) < self.turn_tol:
-                    # Đã đúng hướng → bắt đầu chạy
                     self._init_heading_done = True
+                    self._turn_sign = None
                     self.status = "DRIVE"
                     if self.robot_reader:
                         self.robot_reader.send_velocity(0.0, 0.0)
                     time.sleep(0.12)
                 else:
-                    sign = 1.0 if err0 > 0 else -1.0
+                    # Khóa chiều quay cố định ngay lần đầu tính err0 để không bị nhảy qua lại ±180°
+                    if self._turn_sign is None:
+                        self._turn_sign = 1.0 if err0 >= 0 else -1.0
                     factor = min(1.0, abs(err0) / math.radians(25.0))
-                    w = sign * max(0.35, self.turn_speed * factor)
+                    w = self._turn_sign * max(0.35, self.turn_speed * factor)
                     self.status = f"INIT-HDG {math.degrees(err0):+.1f}°→{math.degrees(desired_yaw0):.0f}°"
                     if self.robot_reader:
                         self.robot_reader.send_velocity(0.0, w)
@@ -279,17 +283,17 @@ class AutoPilot(threading.Thread):
             if self._turning:
                 err = angle_diff(self._target_yaw, yaw)
                 if abs(err) < self.turn_tol:
-                    # Xoay xong → chuyển sang đi thẳng
                     self._turning = False
+                    self._turn_sign = None
                     self.status = "DRIVE"
                     if self.robot_reader:
                         self.robot_reader.send_velocity(0.0, 0.0)
-                    time.sleep(0.12)   # dừng hẳn trước khi tiến
+                    time.sleep(0.12)
                 else:
-                    sign = 1.0 if err > 0 else -1.0
-                    # Giảm tốc gần đích (10° cuối)
+                    if self._turn_sign is None:
+                        self._turn_sign = 1.0 if err >= 0 else -1.0
                     factor = min(1.0, abs(err) / math.radians(20.0))
-                    w = sign * max(0.3, self.turn_speed * factor)
+                    w = self._turn_sign * max(0.3, self.turn_speed * factor)
                     self.status = f"TURN {math.degrees(err):+.1f}°"
                     if self.robot_reader:
                         self.robot_reader.send_velocity(0.0, w)
@@ -320,15 +324,28 @@ class AutoPilot(threading.Thread):
                     self._wp_idx += 1
                     self._seg_idx = max(0, self._wp_idx - 1)
 
-            # ── D. Đến rất gần waypoint cuối cùng ────────────────────
-            if self._wp_idx == n_wps - 1 and dist_to_wp < self.goal_radius:
-                self.reached_goal = True
-                self.status = "GOAL"
-                if self.robot_reader:
-                    self.robot_reader.send_stop()
-                print("\n✅ AutoPilot: ĐÃ ĐẾN ĐÍCH — dừng xe.")
-                self.stop_event.set()
-                break
+            # ── D. ĐẾN ĐÍCH CUỐI CÙNG CHÍNH XÁC (Dừng tại 150mm) ────
+            if self._wp_idx == n_wps - 1:
+                # Khi chạm đích: Dừng xe an toàn, duy trì định vị CNN-EKF liên tục, KHÔNG ngắt kết nối!
+                pt_prev = wps[self._wp_idx - 1]
+                pt_end = wps[self._wp_idx]
+                seg_vec = pt_end - pt_prev
+                seg_len = float(np.linalg.norm(seg_vec))
+                passed_line = False
+                if seg_len > 1e-3:
+                    u_seg = seg_vec / seg_len
+                    if float(np.dot(pos - pt_prev, u_seg)) >= seg_len and dist_to_wp < 250.0:
+                        passed_line = True
+
+                if dist_to_wp < 150.0 or passed_line:
+                    if not self.reached_goal:
+                        self.reached_goal = True
+                        print("\n✅ AutoPilot: ĐÃ ĐẾN ĐÍCH — XE DỪNG LẠI, DUY TRÌ ĐỊNH VỊ REALTIME...")
+                    self.status = "GOAL - IDLE"
+                    if self.robot_reader:
+                        self.robot_reader.send_stop()
+                    time.sleep(0.04)
+                    continue
 
             # ── E. Pure Pursuit bình thường ───────────────────────────
             lp, new_seg = find_lookahead(pos, wps, self._seg_idx, self.L_fw,
@@ -343,6 +360,12 @@ class AutoPilot(threading.Thread):
             # Chỉ bẻ lái khi |alpha| vượt ngưỡng alpha_db (mặc định 5°).
             L_fw_m = self.L_fw / 1000.0
             v_cmd = self.speed
+
+            # Khi cách đích cuối < 500mm: Tự động hãm tốc độ từ từ (giảm xuống 0.15 m/s)
+            # để xe tiến vào đích cực kỳ êm ái và chính xác, không bị quán tính trôi lố
+            if self._wp_idx == n_wps - 1 and dist_to_wp < 500.0:
+                slow_ratio = max(0.0, dist_to_wp / 500.0)
+                v_cmd = 0.15 + (self.speed - 0.15) * slow_ratio
             if abs(alpha) < self.alpha_db:
                 # Trong dead-band: đi thẳng hoàn toàn
                 w_cmd = 0.0
@@ -379,6 +402,14 @@ def main():
     )
     parser.add_argument("--traj", type=str, default="realtime",
                         help="Tên quỹ đạo trong setup.txt (mặc định: realtime)")
+    parser.add_argument("--waypoints", type=str, default=None,
+                        help="Tọa độ waypoints tự chọn (ví dụ: '1000,1000; 3000,1000; 3000,3000')")
+    parser.add_argument("--ui-telemetry-host", type=str, default=None,
+                        help="IP của PC để gửi telemetry UDP (JSON)")
+    parser.add_argument("--ui-telemetry-port", type=int, default=9876,
+                        help="Port UDP trên PC nhận telemetry")
+    parser.add_argument("--initial-yaw", type=float, default=None,
+                        help="Góc heading ban đầu lưu từ lần chạy trước (độ)")
     parser.add_argument("--setup", type=str, default="setup.txt")
     parser.add_argument("--model", type=str, default="fgo_ekf_weights_numpy.npz")
     parser.add_argument("--cir-port", type=str, default=None)
@@ -429,12 +460,22 @@ def main():
     anchor_keys = sorted(anchors.keys())
     trajs = parse_setup_trajs(resolve_file(args.setup))
 
-    if args.traj not in trajs:
+    if args.waypoints:
+        parsed_pts = []
+        for m in re.findall(r"(-?[\d.]+)\s*,\s*(-?[\d.]+)", args.waypoints):
+            parsed_pts.append([float(m[0]), float(m[1])])
+        if len(parsed_pts) < 2:
+            print("❌ Cần ít nhất 2 waypoints!")
+            sys.exit(1)
+        waypoints = np.array(parsed_pts, dtype=np.float64)
+        args.traj = "custom"
+        print(f"[*] Dùng waypoints tùy chỉnh ({len(waypoints)} điểm)")
+    elif args.traj not in trajs:
         print(f"❌ Không tìm thấy quỹ đạo '{args.traj}' trong setup.txt")
         print(f"   Các quỹ đạo có sẵn: {list(trajs.keys())}")
         sys.exit(1)
-
-    waypoints = trajs[args.traj]
+    else:
+        waypoints = trajs[args.traj]
     print(f"[*] Quỹ đạo: {args.traj} — {len(waypoints)} waypoints")
     for i, wp in enumerate(waypoints):
         print(f"    WP{i}: ({wp[0]/1000:.3f} m, {wp[1]/1000:.3f} m)")
@@ -544,8 +585,28 @@ def main():
     cur_Q_k = None
     cur_R_adaptive = {}
 
+    # ── Kế thừa góc Heading từ lần chạy trước ──
+    yaw_cache_file = Path("/tmp/uwb_last_yaw.txt")
     if robot_reader:
-        robot_reader.reset_yaw_zero()
+        current_raw = robot_reader.get_raw_deg()
+        if args.initial_yaw is not None:
+            # Khôi phục yaw_zero sao cho (current_raw - yaw_zero) = initial_yaw
+            if current_raw is not None:
+                calib_zero = float(current_raw) - float(args.initial_yaw)
+                robot_reader.reset_yaw_zero(calib_zero)
+                print(f"🧭 Kế thừa góc Heading từ lần chạy trước: {args.initial_yaw:.1f}°")
+        elif yaw_cache_file.exists():
+            try:
+                saved_yaw = float(yaw_cache_file.read_text().strip())
+                if current_raw is not None:
+                    calib_zero = float(current_raw) - saved_yaw
+                    robot_reader.reset_yaw_zero(calib_zero)
+                    print(f"🧭 Tự động nạp góc Heading đã lưu trên Pi: {saved_yaw:.1f}°")
+            except Exception:
+                robot_reader.reset_yaw_zero()
+        else:
+            robot_reader.reset_yaw_zero()
+            print("🧭 Khởi tạo lần đầu: Khóa hướng xe = 0.0°")
     print(f"🎯 Vị trí xuất phát: X={cur_pos[0]:.0f} mm, Y={cur_pos[1]:.0f} mm")
 
     # ── Khởi tạo AutoPilot ─────────────────────────────────────────────
@@ -762,10 +823,25 @@ def main():
             if total_records % 10 == 0:
                 log_file.flush()
 
-            if now - last_print >= 0.25:
+            if now - last_print >= 0.1:
                 last_print = now
                 cycle_count += 1
                 fps = total_records / max(1e-3, now - start_time)
+                if args.ui_telemetry_host:
+                    try:
+                        import json, socket
+                        if not hasattr(main, "_telem_sock"):
+                            main._telem_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                        telem_data = {
+                            "t": now, "x": float(cur_pos[0]), "y": float(cur_pos[1]),
+                            "v": float(cur_v), "yaw": float(cur_deg),
+                            "wp_idx": int(wp_idx), "nav_status": str(nav_status),
+                            "dist_to_wp": float(dist_to_wp)
+                        }
+                        main._telem_sock.sendto(json.dumps(telem_data).encode("utf-8"),
+                                                (args.ui_telemetry_host, args.ui_telemetry_port))
+                    except Exception:
+                        pass
                 print(
                     f"\r[CNN-EKF #{cycle_count:<4} {fps:4.1f}Hz] "
                     f"X:{cur_pos[0]/1000:5.2f}m Y:{cur_pos[1]/1000:5.2f}m | "
@@ -796,6 +872,13 @@ def main():
             log_file.flush(); log_file.close()
 
         dur = time.time() - start_time
+        try:
+            if robot_reader:
+                _, final_deg, _ = robot_reader.get_latest()
+                Path("/tmp/uwb_last_yaw.txt").write_text(f"{final_deg:.2f}")
+                print(f"💾 Đã lưu góc Heading cuối cùng: {final_deg:.1f}° vào /tmp/uwb_last_yaw.txt")
+        except Exception:
+            pass
         print("=" * 72)
         print("   🎉 AUTOPILOT KẾT THÚC")
         print("=" * 72)

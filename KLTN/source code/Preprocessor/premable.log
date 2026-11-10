@@ -1,4 +1,4 @@
-This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026/Arch Linux) (preloaded format=xelatex 2026.6.27)  9 NOV 2026 03:55
+This is XeTeX, Version 3.141592653-2.6-0.999998 (TeX Live 2026/Arch Linux) (preloaded format=xelatex 2026.6.27)  9 NOV 2026 13:19
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -732,8 +732,8 @@ Package uniquecounter Info: New unique counter `rerunfilecheck' on input line 28
  
 Here is how much of TeX's memory you used:
  26762 strings out of 470191
- 533401 string characters out of 5479697
- 988530 words of memory out of 5000000
+ 533330 string characters out of 5479697
+ 988531 words of memory out of 5000000
  54958 multiletter control sequences out of 15000+600000
  628193 words of font info for 55 fonts, out of 8000000 for 9000
  14 hyphenation exceptions out of 8191
