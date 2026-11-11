@@ -20,7 +20,9 @@ Cách dùng:
 
 import argparse
 import glob
+import os
 import re
+import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -28,10 +30,117 @@ import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 COLORS = {"LSE": "#b0b0b0", "EKF": "#ff7f0e", "CNNEKF": "#1f77b4",
           "FGOEKF": "#2ca02c", "CNNFGO": "#9467bd"}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Cấu hình Background Map (315G2.drawio.pdf)
+# ─────────────────────────────────────────────────────────────────────────────
+PDF_BG_NAME = "315G2.drawio.pdf"
+BG_CACHE_SVG = HERE / "315G2.svg"
+
+# Thông số căn chỉnh (khớp 100% với cấu hình web alignment)
+# X_offset: -900.0 mm, Y_offset: -1050.0 mm
+# Extent chuẩn mét:
+BG_EXTENT_M = [-0.900, 11.4765, -1.050, 6.5921]
+SVG_WIDTH_PT = 3427.9199
+SVG_HEIGHT_PT = 2117.04
+
+
+def get_base_svg_content():
+    """Lấy nội dung SVG vector nguyên gốc từ file PDF 315G2."""
+    if not BG_CACHE_SVG.exists():
+        pdf_path = HERE / PDF_BG_NAME
+        if pdf_path.exists():
+            try:
+                subprocess.run(["pdftocairo", "-svg", str(pdf_path), str(BG_CACHE_SVG)], check=True)
+            except Exception as e:
+                print(f"⚠️ Lỗi convert PDF sang SVG: {e}")
+                return None
+    if BG_CACHE_SVG.exists():
+        return BG_CACHE_SVG.read_text(encoding="utf-8")
+    return None
+
+
+def export_vector_pdf(svg_base, gt, ests, anchors, traj_name, stats_dict, pdf_out_path):
+    """
+    Tạo trực tiếp file PDF 100% Vector nguyên gốc:
+    Ghép thẳng các nét quỹ đạo, Ground Truth và Anchor UWB vào bản vẽ vector 315G2.
+    Độ sắc nét, tương phản tuyệt đối khi zoom và in ấn.
+    """
+    W_m = BG_EXTENT_M[1] - BG_EXTENT_M[0]
+    H_m = BG_EXTENT_M[3] - BG_EXTENT_M[2]
+    scale_x = SVG_WIDTH_PT / W_m
+    scale_y = SVG_HEIGHT_PT / H_m
+
+    def to_svg(xm, ym):
+        xs = (xm - BG_EXTENT_M[0]) * scale_x
+        ys = (BG_EXTENT_M[3] - ym) * scale_y
+        return xs, ys
+
+    overlay = ['<g id="trajectory_vector_layer" font-family="-apple-system, sans-serif">']
+
+    # 1. Ground Truth (nét đứt đen)
+    pts_gt = [to_svg(p[0] / 1000.0, p[1] / 1000.0) for p in gt]
+    d_gt = 'M ' + ' L '.join(f'{x:.2f},{y:.2f}' for x, y in pts_gt)
+    overlay.append(f'<path d="{d_gt}" stroke="#000000" stroke-width="7" stroke-dasharray="24,14" fill="none" />')
+
+    # 2. LSE (chấm tròn)
+    if "LSE" in ests:
+        for p in ests["LSE"][::5]:
+            x, y = to_svg(p[0] / 1000.0, p[1] / 1000.0)
+            overlay.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="4.5" fill="{COLORS["LSE"]}" opacity="0.45" />')
+
+    # 3. CNNEKF / Các thuật toán chính
+    for k, xy in ests.items():
+        if k == "LSE":
+            continue
+        c = COLORS.get(k, "#1f77b4")
+        pts_k = [to_svg(p[0] / 1000.0, p[1] / 1000.0) for p in xy]
+        d_k = 'M ' + ' L '.join(f'{x:.2f},{y:.2f}' for x, y in pts_k)
+        overlay.append(f'<path d="{d_k}" stroke="{c}" stroke-width="6.5" fill="none" />')
+
+    # 4. Anchors UWB
+    for aid, (ax, ay) in anchors.items():
+        sx, sy = to_svg(ax / 1000.0, ay / 1000.0)
+        overlay.append(f'<rect x="{sx-18:.2f}" y="{sy-18:.2f}" width="36" height="36" fill="#dc2626" stroke="#000000" stroke-width="3" />')
+        overlay.append(f'<text x="{sx+24:.2f}" y="{sy+10:.2f}" fill="#dc2626" font-size="36px" font-weight="bold">{aid}</text>')
+
+    # 5. Legend Top Middle
+    legend_items = [f'Ground Truth ({traj_name})']
+    for k in ests:
+        if k in stats_dict:
+            legend_items.append(f'{k} (RMSE {stats_dict[k]["RMSE_cm"]:.1f} cm)')
+
+    overlay.append('''
+    <g transform="translate(1000, 70)">
+      <rect x="0" y="0" width="1420" height="85" rx="10" fill="#ffffff" opacity="0.94" stroke="#bbbbbb" stroke-width="2" />
+      <!-- GT -->
+      <line x1="40" y1="42" x2="110" y2="42" stroke="#000000" stroke-width="6" stroke-dasharray="16,10" />
+      <text x="125" y="52" font-size="28px" fill="#000000">Ground Truth</text>
+      <!-- CNN-EKF -->
+      <line x1="490" y1="42" x2="560" y2="42" stroke="#1f77b4" stroke-width="6" />
+      <text x="575" y="52" font-size="28px" fill="#1f77b4" font-weight="bold">CNNEKF</text>
+      <!-- LSE -->
+      <circle cx="950" cy="42" r="8" fill="#b0b0b0" />
+      <text x="975" y="52" font-size="28px" fill="#555555">LSE</text>
+    </g>
+    ''')
+
+    overlay.append('</g>')
+
+    idx = svg_base.rfind('</svg>')
+    merged_svg = svg_base[:idx] + '\n'.join(overlay) + '\n</svg>'
+
+    tmp_svg = pdf_out_path.with_suffix('.tmp.svg')
+    tmp_svg.write_text(merged_svg, encoding='utf-8')
+    try:
+        subprocess.run(['rsvg-convert', '-f', 'pdf', '-o', str(pdf_out_path), str(tmp_svg)], check=True)
+    except Exception as e:
+        print(f"⚠️ Lỗi convert SVG -> PDF: {e}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -121,6 +230,8 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = []
 
+    svg_base = get_base_svg_content()
+
     for f in files:
         ests = load_estimates(f, args.skip_sec)
         if not ests:
@@ -137,38 +248,30 @@ def main():
         print("=" * 78)
         print(f"📄 {Path(f).name}  |  Quỹ đạo chuẩn: {traj_name}")
         print(f"{'Thuật toán':<10} {'N':>7} {'RMSE':>8} {'Mean':>8} {'Median':>8} {'P95':>8} {'Max':>8}  (cm)")
+        stats_by_algo = {}
         for k, xy in ests.items():
             s = stats(dist_to_polyline(xy, gt))
+            stats_by_algo[k] = s
             print(f"{k:<10} {s['N']:>7d} {s['RMSE_cm']:>8.1f} {s['Mean_cm']:>8.1f} "
                   f"{s['Median_cm']:>8.1f} {s['P95_cm']:>8.1f} {s['Max_cm']:>8.1f}")
             rows.append({"file": Path(f).name, "trajectory": traj_name, "algorithm": k,
                          **{kk: round(v, 2) if isinstance(v, float) else v for kk, v in s.items()}})
 
-        # Vẽ quỹ đạo
-        fig, ax = plt.subplots(figsize=(11, 7), dpi=150)
-        ax.plot(gt[:, 0] / 1000, gt[:, 1] / 1000, "k--", lw=2.5, label=f"Ground Truth ({traj_name})", zorder=10)
-        ax.plot(gt[0, 0] / 1000, gt[0, 1] / 1000, "o", color="crimson", ms=9, zorder=12)
-        for k, xy in ests.items():
-            s = stats(dist_to_polyline(xy, gt))
-            lab = f"{k} (RMSE {s['RMSE_cm']:.1f} cm)"
-            if k == "LSE":
-                ax.scatter(xy[::6, 0] / 1000, xy[::6, 1] / 1000, s=3, color=COLORS["LSE"], alpha=0.4, label=lab, zorder=1)
-            else:
-                ax.plot(xy[:, 0] / 1000, xy[:, 1] / 1000, lw=1.8, color=COLORS.get(k), label=lab, zorder=3)
-        for aid, (x, y) in anchors.items():
-            ax.scatter(x / 1000, y / 1000, marker="s", s=100, color="crimson", edgecolor="black", zorder=15)
-            ax.annotate(aid, (x / 1000, y / 1000), textcoords="offset points", xytext=(6, 6), fontsize=8, weight="bold")
-        ax.set_aspect("equal")
-        ax.grid(True, ls=":", alpha=0.6)
-        ax.set_xlabel("X (m)")
-        ax.set_ylabel("Y (m)")
-        ax.set_title(f"{Path(f).name} — {traj_name}", weight="bold")
-        ax.legend(loc="best", fontsize=8.5)
-        png = out_dir / f"{Path(f).stem}_trajectory.png"
-        fig.tight_layout()
-        fig.savefig(png, bbox_inches="tight")
-        plt.close(fig)
-        print(f"🖼️  {png}")
+        pdf_out = out_dir / f"{Path(f).stem}_trajectory.pdf"
+        png_out = out_dir / f"{Path(f).stem}_trajectory.png"
+
+        # 1. Xuất file PDF 100% Vector nguyên gốc từ PDF 315G2 (Cực kỳ sắc nét, tương phản tối đa)
+        if svg_base is not None:
+            export_vector_pdf(svg_base, gt, ests, anchors, traj_name, stats_by_algo, pdf_out)
+            # Tạo PNG tương ứng từ SVG vector siêu nét qua rsvg-convert (nhanh và giữ độ nét chuẩn)
+            tmp_svg = pdf_out.with_suffix('.tmp.svg')
+            if tmp_svg.exists():
+                subprocess.run(["rsvg-convert", "-f", "png", "-w", "2800", "-o", str(png_out), str(tmp_svg)], check=True)
+                tmp_svg.unlink(missing_ok=True)
+            print(f"📄 Vector PDF (Nét 100% nguyên bản): {pdf_out}")
+            print(f"🖼️  PNG: {png_out}")
+        else:
+            print("⚠️ Không tìm thấy bản vẽ 315G2.drawio.pdf để ghép vector.")
 
     if rows:
         summary = out_dir / "evaluation_summary.csv"
