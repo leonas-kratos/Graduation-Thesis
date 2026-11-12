@@ -9,6 +9,6 @@ square: 2400 x 3618, start in 6163, 789
 
 rectangle: 8294x3609, start in 301, 789
 
-human: h = 0, 8590 x 3480, start in 301, 789
+board_rectangle: 301, 789 -> 6331, 789 -> 6191, 4229 -> 211, 4099 -> 431, 849
 
 realtime: 8610x3180, start in 301, 789

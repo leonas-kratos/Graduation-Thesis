@@ -1,6 +1,97 @@
 % !TEX root = ../../../main.tex
 % Nội dung mục 3.2 sẽ được cập nhật sau
-\subsection{Bộ dữ liệu thực nghiệm}
-\label{sec:bo_du_lieu}
+\subsection{Cấu hình hệ thống thực nghiệm}
 
-Nội dung phần này sẽ được cập nhật sau theo yêu cầu.
+Hệ thống thức nghiệm bao gồm 2 thành phần: Định vị và xe
+
+\subsubsection{Hệ thống định vị}
+
+Thiết bị định vị UWB, phương pháp đo khoảng cách và thuật toán ước lượng sai số đã được trình bày tại mục \ref{sstwr_trilar}. Phần này tập trung mô tả kiến trúc giao tiếp giữa các module, cấu hình phần cứng và dữ liệu thu thập từ hệ thống.
+
+Do firmware mặc định của nhà sản xuất chủ yếu tập trung vào chức năng đo khoảng cách, việc truy xuất các thông tin vật lý bên trong quá trình truyền nhận tín hiệu còn gặp nhiều hạn chế. Vì vậy, firmware cho các module UWB trong khóa luận được tùy chỉnh dựa trên mã nguồn mẫu do Qorvo cung cấp. Việc tùy chỉnh này cho phép chủ động điều khiển quá trình đo khoảng cách, đồng thời trích xuất thêm các thông tin cần thiết phục vụ xây dựng và huấn luyện mô hình học máy.
+
+\textbf{Kiến trúc giao tiếp RING:}
+
+Thay vì triển khai cơ chế TDMA với việc phân chia khe thời gian phức tạp, hệ thống sử dụng cơ chế giao tiếp tuần tự RING. Theo đó, TAG lần lượt thực hiện quá trình đo khoảng cách với từng Anchor theo một thứ tự xác định. Sau khi hoàn thành giao tiếp với Anchor hiện tại, TAG chuyển sang Anchor tiếp theo cho đến khi hoàn tất một chu kỳ đo với toàn bộ hệ thống.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{images/ring.png}
+    \caption{Cơ chế giao tiếp tuần tự RING giữa TAG và các Anchor}
+    \label{fig:uwb_ring}
+\end{figure}
+
+Cơ chế RING được minh họa trong hình \ref{fig:uwb_ring}. Trong đó, TAG đóng vai trò điều phối quá trình đo, lần lượt trao đổi dữ liệu với Anchor 1, Anchor 2, Anchor 3 và Anchor 4. Việc tổ chức giao tiếp theo trình tự giúp hạn chế xung đột truyền thông giữa các module, đồng thời đơn giản hóa việc triển khai và đồng bộ dữ liệu đo.
+
+\textbf{Cấu hình truyền nhận UWB:}
+
+Các module TAG và Anchor sử dụng cùng cấu hình tầng vật lý nhằm đảm bảo khả năng tương thích trong quá trình truyền nhận. Các thông số cấu hình được thiết lập như sau:
+
+\begin{table}[htbp]
+    \centering
+    \caption{Cấu hình tầng vật lý của các module UWB}
+    \label{tab:uwb_phy_config}
+    \begin{tabular}{|l|l|}
+        \hline
+        \textbf{Thông số} & \textbf{Giá trị cấu hình} \\
+        \hline
+        Kênh truyền (Channel) & 5 \\
+        \hline
+        Tần số lặp xung (PRF) & 64 MHz \\
+        \hline
+        Độ dài chuỗi tiền tố (Preamble Length) & 1024 symbols \\
+        \hline
+        Kích thước khối thu (PAC) & PAC8 \\
+        \hline
+        Mã tiền tố TX/RX & 9 / 9 \\
+        \hline
+        Loại SFD & Non-standard SFD \\
+        \hline
+        Tốc độ dữ liệu (Data Rate) & 6.8 Mbps \\
+        \hline
+        Chế độ PHR & Standard \\
+        \hline
+        SFD Timeout & 1025 symbols \\
+        \hline
+    \end{tabular}
+\end{table}
+
+\textbf{Dữ liệu thu thập:}
+
+Bên cạnh kết quả đo khoảng cách, firmware tùy chỉnh cho phép trích xuất thêm thông tin từ tín hiệu UWB trong mỗi lần giao tiếp. Cụ thể, dữ liệu thu thập bao gồm:
+
+\begin{itemize}
+    \item \textbf{Khoảng cách đo được:} Kết quả đo khoảng cách giữa TAG và Anchor tương ứng, phục vụ quá trình định vị.
+    \item \textbf{CIR:} Dữ liệu đáp ứng xung kênh truyền, phản ánh đặc điểm lan truyền của tín hiệu UWB và được sử dụng làm đầu vào cho các mô hình học máy.
+    \item \textbf{Các đặc trưng vật lý:} Những thông số được trích xuất từ quá trình thu nhận tín hiệu, cung cấp thêm thông tin về chất lượng và trạng thái kênh truyền.
+\end{itemize}
+
+Các dữ liệu trên được gửi về bộ xử lý trung tâm sau mỗi lần đo tương ứng. Nhờ đó, hệ thống không chỉ cung cấp thông tin khoảng cách phục vụ định vị mà còn tạo ra tập dữ liệu CIR và các đặc trưng vật lý đồng bộ với từng phép đo, làm cơ sở cho quá trình nhận dạng NLOS và hiệu chỉnh sai số khoảng cách.
+
+\subsubsection{Hệ thống xe AMR}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.4\linewidth]{images/CAR.png}
+    \caption{Xe AMR thực tế}
+    \label{fig:car}
+\end{figure}
+
+Quá trình thực nghiệm sẽ được triển khai trên xe AMR trong hình \ref{fig:car}
+
+Hệ thống xe AMR được trang bị các thành phần phần cứng phục vụ điều khiển chuyển động, thu thập dữ liệu cảm biến và xử lý thuật toán, bao gồm:
+
+\begin{itemize}
+    \item \textbf{Raspberry Pi 4:} Đóng vai trò là bộ xử lý trung tâm, thực hiện các tác vụ xử lý dữ liệu, tính toán định vị và triển khai các thuật toán điều hướng.
+
+    \item \textbf{STM32 kết hợp IMU:} Vi điều khiển STM32 đảm nhiệm việc giao tiếp với các thiết bị ngoại vi và điều khiển phần cứng. Cảm biến IMU cung cấp thông tin về gia tốc và vận tốc góc, hỗ trợ xác định trạng thái chuyển động của xe.
+
+    \item \textbf{Encoder:} Được tích hợp tại các bánh xe nhằm thu thập thông tin về tốc độ và quãng đường di chuyển, phục vụ quá trình ước lượng chuyển động của xe.
+
+    \item \textbf{Module UWB:} Được lắp đặt trên tầng cao nhất, thực hiện giao tiếp với hệ thống định vị UWB để thu thập các phép đo khoảng cách đến các Anchor.
+\end{itemize}
+
+Ngoài ra, xe còn được trang bị cảm biến LiDAR. Tuy nhiên, trong phạm vi khóa luận, cảm biến này không được sử dụng do sai số đo thực tế của thiết bị còn lớn, chưa đáp ứng yêu cầu về độ chính xác của hệ thống thực nghiệm.
+
+
+

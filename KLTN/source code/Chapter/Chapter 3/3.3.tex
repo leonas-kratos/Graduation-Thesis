@@ -1,6 +1,75 @@
 % !TEX root = ../../../main.tex
 % Nội dung mục 3.3 sẽ được cập nhật sau
-\subsection{Kết quả đánh giá mô hình học sâu}
-\label{sec:kq_hoc_sau}
+\subsection{Thiết kế thực nghiệm}
+\label{sec:thietkethucnghiem}
 
-Nội dung phần này sẽ được cập nhật sau theo yêu cầu.
+Quá trình thực nghiệm được chia ra làm 3 phần: thu thập dữ liệu, kiểm thử và thực nghiệm thời gian thực.
+
+\subsubsection{Thu thập dữ liệu}
+
+** Dữ liệu học máy **
+
+Dựa trên nghiên cứu \ref{tinySA}, khóa luận sử dụng tổng cộng 57 đặc trưng đầu vào, bao gồm 50 mẫu CIR được trích xuất trong khoảng từ FP $-2$ đến FP $+47$ và 7 đặc trưng vật lý mô tả đặc tính kênh truyền. Cụ thể, 7 đặc trưng này bao gồm: khoảng cách đo được, nhiễu nền lớn nhất,
+phương sai nhiễu nền, biên độ đỉnh của ba đường tín hiệu đầu tiên và năng lượng của tín hiệu CIR. Cấu trúc dữ liệu đầu vào được minh họa trong hình \ref{fig:57D}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.4\textwidth]{images/57D.png}
+    \caption{Cấu trúc dữ liệu đầu vào gồm 57 đặc trưng}
+    \label{fig:57D}
+\end{figure}
+
+Quá trình thu thập dữ liệu được chia thành hai giai đoạn tương ứng với hai nhiệm vụ: phân loại môi trường và hiệu chỉnh sai số khoảng cách.
+
+\subsubsection{Thu thập dữ liệu phân loại}
+
+Giai đoạn đầu tiên nhằm xây dựng tập dữ liệu phục vụ huấn luyện mô hình nhận dạng ba trạng thái môi trường, bao gồm LOS, Bàn và Bảng. Trong đó, hai môi trường Bàn và Bảng được lựa chọn dựa trên kết quả khảo sát trước đó, cho thấy sự xuất hiện của các vật cản này có thể làm gia tăng đáng kể sai số đo khoảng cách.
+
+Quá trình thu thập được thực hiện bằng cách bố trí vật cản chắn giữa Tag và Anchor. Trong suốt quá trình đo, Anchor được giữ cố định trong khi Tag di chuyển liên tục nhằm ghi nhận các đặc trưng CIR ở từng trạng thái môi trường.
+
+Mỗi môi trường sẽ thu thập 10.000 mẫu trong mỗi đợt. Quá trình này được lặp lại qua ba đợt, cách nhau một ngày nhằm thu thập dữ liệu tại các thời điểm khác nhau. Như vậy, tổng số lượng dữ liệu thu được là 90.000 mẫu, được sử dụng để huấn luyện và đánh giá mô hình phân loại.
+
+\subsubsection{Thu thập dữ liệu hiệu chỉnh sai số}
+
+Giai đoạn thứ hai nhằm xây dựng tập dữ liệu phục vụ huấn luyện và đánh giá khả năng hiệu chỉnh sai số khoảng cách của mô hình. Khác với dữ liệu phân loại, quá trình thu thập ở giai đoạn này tập trung vào sự thay đổi của sai số đo trong các quỹ đạo di chuyển khác nhau.
+
+Bốn kịch bản được thiết kế di chuyển với mức độ phức tạp khác nhau, bao gồm: Đi thẳng, Quanh bàn lớn, Quanh bàn nhỏ và Đi cả phòng. Các quỹ đạo tương ứng trong hình \ref{fig:trajectory_scenarios}.
+
+\begin{figure}[htbp]
+    \centering
+
+    \begin{subfigure}[t]{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/gt_straight.pdf}
+        \caption{Đi thẳng}
+        \label{fig:trajectory_straight}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/gt_board_rectangle.pdf}
+        \caption{Quanh bàn lớn}
+        \label{fig:trajectory_large}
+    \end{subfigure}
+
+    \vspace{0.25cm}
+
+    \begin{subfigure}[t]{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/gt_square.pdf}
+        \caption{Quanh bàn nhỏ}
+        \label{fig:trajectory_small}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.4\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/gt_rectangle.pdf}
+        \caption{Đi cả phòng}
+        \label{fig:trajectory_room}
+    \end{subfigure}
+
+    \caption{Các kịch bản thu thập và kiểm thử hiệu chỉnh sai số}
+    \label{fig:trajectory_scenarios}
+\end{figure}
+
+Trong bốn kịch bản trên, Đi thẳng là kịch bản có mức độ phức tạp thấp nhất và được lựa chọn để thu thập dữ liệu huấn luyện mô hình. Ba kịch bản còn lại được sử dụng để đánh giá khả năng tổng quát hóa, đặc biệt là khả năng hiệu chỉnh sai số khi Tag di chuyển trên những quỹ đạo khác với dữ liệu đã được sử dụng trong quá trình huấn luyện.

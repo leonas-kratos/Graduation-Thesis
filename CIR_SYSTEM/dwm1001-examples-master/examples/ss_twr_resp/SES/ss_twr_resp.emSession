@@ -58,8 +58,8 @@
   <Watches active="0" update="Never"/>
  </Watch4>
  <Files>
-  <SessionOpenFile windowGroup="DockEditLeft" x="5" y="49" useTextEdit="1" openedFrom="" useBinaryEdit="0" left="0" path="../main.c" selected="0" top="24" codecName="Default"/>
-  <SessionOpenFile windowGroup="DockEditLeft" x="27" y="18" useTextEdit="1" openedFrom="" useBinaryEdit="0" left="0" path="../ss_resp_main.c" selected="1" top="0" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="0" y="43" useTextEdit="1" openedFrom="" useBinaryEdit="0" left="0" path="../main.c" selected="1" top="24" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="27" y="18" useTextEdit="1" openedFrom="" useBinaryEdit="0" left="0" path="../ss_resp_main.c" selected="0" top="0" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="23" y="45" useTextEdit="1" openedFrom="/home/leonas/User/Lab/SystemV2/dwm1001-examples-master/examples/ss_twr_resp/main.c" useBinaryEdit="0" left="0" path="../../../deca_driver/port/port_platform.h" selected="0" top="75" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="0" y="3006" useTextEdit="1" openedFrom="C:/Users/Admin/Downloads/dwm1001-examples-master/dwm1001-examples-master/examples/ss_twr_resp/main.c" useBinaryEdit="0" left="0" path="../../../nRF5_SDK_14.2.0/external/freertos/source/tasks.c" selected="0" top="2972" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="0" y="0" useTextEdit="1" openedFrom="/home/leonas/User/Lab/SystemV2/dwm1001-examples-master/examples/ss_twr_resp/ss_resp_main.c" useBinaryEdit="0" left="0" path="../config/sdk_config.h" selected="0" top="0" codecName="Default"/>
@@ -67,5 +67,5 @@
   <SessionOpenFile windowGroup="DockEditLeft" x="0" y="398" useTextEdit="1" openedFrom="" useBinaryEdit="0" left="0" path="../../../nRF5_SDK_14.2.0/components/drivers_nrf/spi_master/nrf_drv_spi.c" selected="0" top="157" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="0" y="118" useTextEdit="1" openedFrom="" useBinaryEdit="0" left="0" path="../../../deca_driver/port/port_platform.c" selected="0" top="105" codecName="Default"/>
  </Files>
- <ARMCrossStudioWindow activeProject="ss_twr_resp" fileDialogDefaultFilter="*.c" autoConnectTarget="J-Link" buildConfiguration="nrf52832_xxaa" sessionSettings="" debugSearchFileMap="/home/leonas/User/Lab/Building_SystemV2/dwm1001-examples-master/nRF5_SDK_14.2.0/external/freertos/portable/CMSIS/nrf52/port_cmsis.c&#xa;&#xa;C:\Users\Admin\Downloads\dwm1001-examples-master\dwm1001-examples-master\examples\ss_twr_resp\SES\RTE/thumb_crt0.s&#xa;" fileDialogInitialDirectory="C:/WorkArea/Repositories/dwm1001-keil-examples/nRF5_SDK_14.2.0/components/toolchain/ses" debugSearchPath="" autoConnectCapabilities="3711"/>
+ <ARMCrossStudioWindow activeProject="ss_twr_resp" fileDialogDefaultFilter="*.c" autoConnectTarget="J-Link" buildConfiguration="nrf52832_xxaa" sessionSettings="" debugSearchFileMap="/home/leonas/User/Lab/Building_SystemV2/dwm1001-examples-master/nRF5_SDK_14.2.0/external/freertos/portable/CMSIS/nrf52/port_cmsis.c&#xa;&#xa;C:\Users\Admin\Downloads\dwm1001-examples-master\dwm1001-examples-master\examples\ss_twr_resp\SES\RTE/thumb_crt0.s&#xa;" fileDialogInitialDirectory="C:/WorkArea/Repositories/dwm1001-keil-examples/nRF5_SDK_14.2.0/components/toolchain/ses" debugSearchPath="" autoConnectCapabilities="3199"/>
 </session>

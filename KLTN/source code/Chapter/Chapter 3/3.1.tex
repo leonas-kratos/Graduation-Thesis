@@ -1,6 +1,53 @@
 % !TEX root = ../../../main.tex
 % Nội dung mục 3.1 sẽ được cập nhật sau
-\subsection{Cấu hình hệ thống thực nghiệm}
-\label{sec:he_thong_thuc_nghiem}
 
-Nội dung phần này sẽ được cập nhật sau theo yêu cầu.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.8\linewidth]{images/315G2.drawio.pdf}
+    \caption{Môi trường thực nghiệm - Phòng 315G2}
+    \label{fig:315g2}
+\end{figure}
+
+Khóa luận này sẽ tập trung thực nghiệm trên phòng 315 tòa G2 của trường Đại học Công nghệ - Đại học Quốc gia Hà Nội (Hình \ref{fig:315g2}).
+
+\subsection{Khảo sát môi trường}
+\label{sec:khao_sat_moi_truong}
+
+Do mô hình đề xuất thực hiện đồng thời hai nhiệm vụ phân loại trạng thái truyền sóng và hồi quy sai số đo khoảng cách, nhóm tiến hành khảo sát đặc điểm tín hiệu CIR cũng như mức độ sai lệch của phép đo trong môi trường thực nghiệm. Kết quả khảo sát là cơ sở để lựa chọn các trạng thái môi trường, xác định đặc trưng dữ liệu đầu vào và xây dựng tập dữ liệu phục vụ quá trình huấn luyện mô hình.
+
+\subsubsection{Khảo sát đặc trưng tín hiệu CIR}
+
+Kết quả khảo sát cho thấy môi trường thực nghiệm chịu ảnh hưởng đáng kể bởi các vật thể như bàn làm việc và bảng viết. Đây là những vật cản có khả năng che khuất đường truyền trực tiếp giữa thiết bị phát và thiết bị thu, đồng thời làm thay đổi đặc trưng của tín hiệu thu được. Vì vậy, nhóm lựa chọn ba trạng thái môi trường đại diện để tiến hành khảo sát, bao gồm LOS, NLOS do bàn làm việc (Bàn) và NLOS do bảng viết (Bảng).
+
+Quá trình đo được thực hiện trong điều kiện tĩnh, với khoảng cách hình học giữa hai thiết bị được cố định ở mức $3,3$ m cho cả ba trạng thái. Mỗi trạng thái được thu thập 1000 mẫu đo nhằm bảo đảm số lượng dữ liệu phục vụ quá trình phân tích và đánh giá đặc trưng tín hiệu.
+
+Hình~\ref{fig:cir_three_states} biểu diễn dạng sóng CIR tương ứng với ba trạng thái môi trường. Kết quả cho thấy sự khác biệt đáng kể về biên độ và vị trí xuất hiện các đỉnh tín hiệu giữa các trạng thái. Đối với môi trường LOS, tín hiệu có một đỉnh biên độ nổi bật với giá trị vượt $20.000$, sau đó biên độ suy giảm và xuất hiện các đỉnh nhỏ hơn ở những vị trí tiếp theo. Trong trường hợp NLOS do bàn, biên độ cực đại giảm xuống so với LOS, đồng thời xuất hiện nhiều đỉnh biên độ lớn liên tiếp. Đối với NLOS do bảng, các đỉnh biên độ lớn có xu hướng xuất hiện tại những vị trí mẫu muộn hơn và phân bố trên một vùng rộng hơn so với trường hợp LOS.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{images/cir_all_labels.png}
+    \caption{Dạng sóng CIR qua các điều kiện môi trường khác nhau}
+    \label{fig:cir_three_states}
+\end{figure}
+
+\subsubsection{Khảo sát sai số đo khoảng cách}
+
+Bên cạnh đặc trưng tín hiệu CIR, nhóm tiến hành khảo sát sai số đo khoảng cách trong cùng điều kiện thực nghiệm. Khoảng cách hình học thực tế được cố định ở mức $3,3$ m cho cả ba trạng thái LOS, Bàn và Bảng. Sai số đo khoảng cách được xác định bằng hiệu giữa khoảng cách đo được và khoảng cách thực tế:
+
+\begin{equation}
+    e_d = d_{\mathrm{meas}} - d_{\mathrm{true}}
+    \label{eq:distance_error}
+\end{equation}
+
+Trong đó, $d_{\mathrm{meas}}$ là khoảng cách đo được từ thiết bị UWB và $d_{\mathrm{true}}$ là khoảng cách hình học thực tế. Sai số dương biểu thị kết quả đo lớn hơn khoảng cách thực tế, trong khi sai số âm biểu thị kết quả đo nhỏ hơn khoảng cách thực tế.
+
+Hình~\ref{fig:static_error_hist} thể hiện phân bố sai số đo khoảng cách của ba trạng thái dưới dạng biểu đồ histogram. Trục hoành biểu diễn sai số đo khoảng cách (cm), còn trục tung biểu diễn mật độ xác suất của các giá trị sai số. Qua đó, có thể đánh giá đồng thời mức độ tập trung và xu hướng dịch chuyển của sai số trong từng điều kiện truyền sóng.
+
+Đối với trạng thái LOS, phân bố sai số tập trung quanh giá trị $0$ cm, cho thấy kết quả đo có độ lệch nhỏ so với khoảng cách thực tế. Sai số trung bình xấp xỉ $0$ cm. Trong trường hợp NLOS do bàn, phân bố sai số dịch chuyển về phía giá trị dương và tập trung chủ yếu trong khoảng $15$--$25$ cm, với sai số trung bình xấp xỉ $20$ cm. Đáng chú ý, trường hợp NLOS do bảng không chỉ có phân bố sai số dịch chuyển xa hơn về phía giá trị dương, tập trung chủ yếu trong khoảng $60$--$67$ cm, mà còn trải rộng sang cả bên sai số âm và sai số trong khoảng $20$--$40$ cm, cho thấy trường hợp này gây ra nhiễu vô cùng bất định.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\linewidth]{images/static_error_hist.png}
+    \caption{Phân bố mật độ xác suất sai số đo khoảng cách trong ba trạng thái môi trường}
+    \label{fig:static_error_hist}
+\end{figure}

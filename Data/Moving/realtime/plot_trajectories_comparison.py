@@ -45,7 +45,8 @@ BG_CACHE_SVG = HERE / "315G2.svg"
 # Thông số căn chỉnh (khớp 100% với cấu hình web alignment)
 # X_offset: -900.0 mm, Y_offset: -1050.0 mm
 # Extent chuẩn mét:
-BG_EXTENT_M = [-0.900, 11.4765, -1.050, 6.5921]
+#BG_EXTENT_M = [-0.900, 11.4765, -1.050, 6.5921]
+BG_EXTENT_M = [-1.2500, 11.6264, -1.0500, 6.9008]
 SVG_WIDTH_PT = 3427.9199
 SVG_HEIGHT_PT = 2117.04
 
