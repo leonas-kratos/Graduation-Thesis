@@ -39,10 +39,15 @@ try:
         dist_to_rect,
         PHY_COLS, CIR_COLS, FEATURE_COLS, N_IN,
     )
-    from exp_kalmannet import GRUKalmanNet, train_kalmannet, run_kalmannet_trajectory
+    try:
+        from exp_kalmannet import GRUKalmanNet, train_kalmannet, run_kalmannet_trajectory
+        HAS_KALMANNET = True
+    except ImportError:
+        HAS_KALMANNET = False
     HAS_ORIGINAL = True
 except ImportError as e:
     HAS_ORIGINAL = False
+    HAS_KALMANNET = False
     print(f"[WARN] Import lỗi: {e}")
 
 from fgo_ekf import run_fgoekf_tracking, compute_gdop
@@ -522,11 +527,15 @@ def main():
     print(f"  -> CNN: {fgo_cnn_model.count_params():,} params")
 
     # ── [2/5] KalmanNet ─────────────────────────────────────────────────────
-    print("\n[2/5] Huấn luyện GRU-KalmanNet (IEEE TSP 2022)...")
-    knet_model = GRUKalmanNet(n_anchors=len(anchor_keys), state_dim=2, hidden_dim=64)
-    train_kalmannet(knet_model, cycles_straight, anchor_keys, anchors,
-                    straight_info, epochs=80, lr=1e-3)
-    print("  -> KalmanNet sẵn sàng.")
+    if HAS_KALMANNET:
+        print("\n[2/5] Huấn luyện GRU-KalmanNet (IEEE TSP 2022)...")
+        knet_model = GRUKalmanNet(n_anchors=len(anchor_keys), state_dim=2, hidden_dim=64)
+        train_kalmannet(knet_model, cycles_straight, anchor_keys, anchors,
+                        straight_info, epochs=80, lr=1e-3)
+        print("  -> KalmanNet sẵn sàng.")
+    else:
+        knet_model = None
+        print("\n[2/5] Bỏ qua KalmanNet (do không tìm thấy module exp_kalmannet).")
 
     # ── [3–5] 3 quỹ đạo ─────────────────────────────────────────────────────
     TRAJS = [
@@ -567,8 +576,11 @@ def main():
                                           model=fgo_cnn_model, scaler=scaler,
                                           use_sf=True, use_consensus=False,
                                           prioritize_los=False)[loop_idx]
-        pos_knet   = run_kalmannet_trajectory(knet_model, cycles, anchor_keys,
-                                              anchors, init_pos)[loop_idx]
+        if HAS_KALMANNET and knet_model is not None:
+            pos_knet   = run_kalmannet_trajectory(knet_model, cycles, anchor_keys,
+                                                  anchors, init_pos)[loop_idx]
+        else:
+            pos_knet   = None
         pos_pure_fgo = run_pure_fgo_tracking(
                         cycles, anchor_keys, anchors, init_pos,
                         model=fgo_cnn_model, scaler=scaler,
@@ -583,10 +595,11 @@ def main():
         methods = {
             "1. SF-EKF":               pos_sf,
             "2. CNN-EKF":              pos_cnn,
-            "3. KalmanNet":            pos_knet,
             "4. Pure-FGO (Không EKF)": pos_pure_fgo,
             "5. FGO-EKF (Đề xuất)":    pos_fgo,
         }
+        if pos_knet is not None:
+            methods["3. KalmanNet"] = pos_knet
 
         # ── In bảng nhanh ────────────────────────────────────────────────────
         print(f"  {'Method':<46} {'P2P MAE':>9} {'P2P RMSE':>9} {'CTR MAE':>9} {'CTR RMSE':>9}")

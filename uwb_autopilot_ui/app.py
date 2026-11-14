@@ -108,10 +108,10 @@ class AutopilotUI(QMainWindow):
         self._prev_motion_pos = None  # Điểm mốc để tính góc hướng khi xe di chuyển
         self._motion_yaw = None
         self.anchors = {
-            "0x1001": (0.0, 0.0),
-            "0x1002": (0.0, 5909.0),
-            "0x1003": (10236.0, 5909.0),
-            "0x1004": (10236.0, 0.0),
+            "0x1001": (4000.0, 8800.0),
+            "0x1002": (0.0, 8800.0),
+            "0x1003": (0.0, 0.0),
+            "0x1004": (4000.0, 0.0),
         }
 
         self.pi_process = None

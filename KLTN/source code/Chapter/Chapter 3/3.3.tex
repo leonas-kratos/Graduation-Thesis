@@ -1,13 +1,11 @@
 % !TEX root = ../../../main.tex
 % Nội dung mục 3.3 sẽ được cập nhật sau
-\subsection{Thiết kế thực nghiệm}
+\subsection{Thiết kế và thực nghiệm}
 \label{sec:thietkethucnghiem}
 
-Quá trình thực nghiệm được chia ra làm 3 phần: thu thập dữ liệu, kiểm thử và thực nghiệm thời gian thực.
+Quá trình này được chia ra làm 3 phần: thu thập dữ liệu, kiểm thử và thực nghiệm thời gian thực.
 
 \subsubsection{Thu thập dữ liệu}
-
-** Dữ liệu học máy **
 
 Dựa trên nghiên cứu \ref{tinySA}, khóa luận sử dụng tổng cộng 57 đặc trưng đầu vào, bao gồm 50 mẫu CIR được trích xuất trong khoảng từ FP $-2$ đến FP $+47$ và 7 đặc trưng vật lý mô tả đặc tính kênh truyền. Cụ thể, 7 đặc trưng này bao gồm: khoảng cách đo được, nhiễu nền lớn nhất,
 phương sai nhiễu nền, biên độ đỉnh của ba đường tín hiệu đầu tiên và năng lượng của tín hiệu CIR. Cấu trúc dữ liệu đầu vào được minh họa trong hình \ref{fig:57D}.
@@ -27,13 +25,30 @@ Giai đoạn đầu tiên nhằm xây dựng tập dữ liệu phục vụ huấ
 
 Quá trình thu thập được thực hiện bằng cách bố trí vật cản chắn giữa Tag và Anchor. Trong suốt quá trình đo, Anchor được giữ cố định trong khi Tag di chuyển liên tục nhằm ghi nhận các đặc trưng CIR ở từng trạng thái môi trường.
 
-Mỗi môi trường sẽ thu thập 10.000 mẫu trong mỗi đợt. Quá trình này được lặp lại qua ba đợt, cách nhau một ngày nhằm thu thập dữ liệu tại các thời điểm khác nhau. Như vậy, tổng số lượng dữ liệu thu được là 90.000 mẫu, được sử dụng để huấn luyện và đánh giá mô hình phân loại.
+Mỗi môi trường sẽ thu thập 10.000 mẫu trong mỗi đợt. Quá trình này được lặp lại qua hai đợt, cách nhau một ngày nhằm thu thập dữ liệu tại các thời điểm khác nhau. Như vậy, tổng số lượng dữ liệu thu được là 60.000 mẫu, được sử dụng để huấn luyện và đánh giá mô hình phân loại.
 
 \subsubsection{Thu thập dữ liệu hiệu chỉnh sai số}
 
-Giai đoạn thứ hai nhằm xây dựng tập dữ liệu phục vụ huấn luyện và đánh giá khả năng hiệu chỉnh sai số khoảng cách của mô hình. Khác với dữ liệu phân loại, quá trình thu thập ở giai đoạn này tập trung vào sự thay đổi của sai số đo trong các quỹ đạo di chuyển khác nhau.
+Giai đoạn thứ hai tập trung xây dựng tập dữ liệu phục vụ huấn luyện và đánh giá khả năng hiệu chỉnh sai số khoảng cách của mô hình. Khác với kịch bản thu thập dữ liệu phân loại, giai đoạn này chú trọng khảo sát sự biến thiên của sai số đo trong quá trình tag di chuyển theo các quỹ đạo khác nhau, qua đó đánh giá khả năng hiệu chỉnh khoảng cách trong những điều kiện di chuyển đa dạng.
 
-Bốn kịch bản được thiết kế di chuyển với mức độ phức tạp khác nhau, bao gồm: Đi thẳng, Quanh bàn lớn, Quanh bàn nhỏ và Đi cả phòng. Các quỹ đạo tương ứng trong hình \ref{fig:trajectory_scenarios}.
+Trong quá trình thu thập, các anchor được bố trí ở độ cao lớn hơn vị trí của tag một khoảng 1,2 m như trong hình \ref{fig:h1200}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.4\textwidth]{images/h1200.png}
+    \caption{Bố trí anchor với độ cao chênh lệch 1,2 m so với tag}
+    \label{fig:h1200}
+\end{figure}
+
+Do hệ thống định vị và thuật toán đánh giá được xây dựng trên mặt phẳng 2D, khoảng cách đo được trong không gian 3D cần được quy đổi về khoảng cách trên mặt phẳng ngang. Với độ chênh lệch độ cao giữa anchor và tag là $h=1,2$ m, khoảng cách 2D được xác định theo:
+
+\[
+d_{2D} = \sqrt{d_{3D}^{2}-h^{2}}
+\]
+
+Trong đó, $d_{3D}$ là khoảng cách đo được giữa anchor và tag, còn $d_{2D}$ là khoảng cách tương ứng sau khi chiếu xuống mặt phẳng 2D. Phép chuyển đổi này được áp dụng thống nhất cho các phép đo trong quá trình xây dựng tập dữ liệu.
+
+Để khảo sát khả năng hiệu chỉnh sai số trên các dạng chuyển động khác nhau, khóa luận thiết kế bốn kịch bản thu thập dữ liệu với mức độ phức tạp tăng dần, bao gồm: đi thẳng, di chuyển quanh bàn lớn, di chuyển quanh bàn nhỏ và di chuyển trong toàn bộ căn phòng. Các quỹ đạo tương ứng của từng kịch bản được minh họa trong hình \ref{fig:trajectory_scenarios}.
 
 \begin{figure}[htbp]
     \centering
@@ -72,4 +87,237 @@ Bốn kịch bản được thiết kế di chuyển với mức độ phức t�
     \label{fig:trajectory_scenarios}
 \end{figure}
 
-Trong bốn kịch bản trên, Đi thẳng là kịch bản có mức độ phức tạp thấp nhất và được lựa chọn để thu thập dữ liệu huấn luyện mô hình. Ba kịch bản còn lại được sử dụng để đánh giá khả năng tổng quát hóa, đặc biệt là khả năng hiệu chỉnh sai số khi Tag di chuyển trên những quỹ đạo khác với dữ liệu đã được sử dụng trong quá trình huấn luyện.
+Trong tất cả các kịch bản, bốn anchor được bố trí cố định tại các tọa độ lần lượt là $(0, 0)$, $(0, 5909)$, $(10236, 5909)$ và $(10236, 0)$.
+
+Trong số bốn kịch bản khảo sát, kịch bản Đi thẳng có quỹ đạo di chuyển đơn giản nhất nên được lựa chọn để thu thập dữ liệu huấn luyện mô hình. Ba kịch bản còn lại được sử dụng trong quá trình đánh giá nhằm kiểm tra khả năng tổng quát hóa của mô hình, đặc biệt là khả năng hiệu chỉnh sai số khi Tag di chuyển theo các quỹ đạo chưa xuất hiện trong tập dữ liệu huấn luyện.
+
+\subsubsection{Kiểm thử}
+
+\textbf{Kiểm thử phân loại}
+
+Trước khi đưa vào huấn luyện, dữ liệu được chuẩn hóa bằng phương pháp StandardScaler theo công thức:
+
+\[
+x_i' = \frac{x_i-\mu}{\sigma}
+\]
+
+Trong đó, $\mu$ và $\sigma$ lần lượt là giá trị trung bình và độ lệch chuẩn được tính trên tập dữ liệu huấn luyện. Các tham số này tiếp tục được sử dụng để chuẩn hóa tập validation và test nhằm đảm bảo tính nhất quán và tránh rò rỉ dữ liệu.
+
+Sau bước tiền xử lý, tập dữ liệu được chia thành ba tập độc lập theo tỷ lệ 60:20:20. Quá trình huấn luyện sử dụng bộ tối ưu Adam với các tham số được thiết lập như trong bảng \ref{tab:cls_training_params}.
+
+\begin{table}[H]
+    \centering
+    \caption{Các thông số huấn luyện mô hình phân loại}
+    \label{tab:cls_training_params}
+    \begin{tabular}{|l|c|}
+        \hline
+        \textbf{Thông số} & \textbf{Giá trị} \\
+        \hline
+        Optimizer & Adam \\
+        Learning rate & $10^{-3}$ \\
+        Batch size & 256 \\
+        Số epoch tối đa & 200 \\
+        Dropout & 0,2 \\
+        \hline
+    \end{tabular}
+\end{table}
+
+Cơ chế Early Stopping được thiết lập dựa trên giá trị hàm mất mát của tập validation. Khi giá trị này không cải thiện sau 15 epoch liên tiếp, quá trình huấn luyện sẽ dừng và bộ trọng số tại epoch có kết quả validation tốt nhất được khôi phục.
+
+Kết quả sau khi huấn luyện và đánh giá trên test set ta thu được hình \ref{fig:confmatrix}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{images/confmatrix.png}
+    \caption{Ma trận nhầm lẫn trên tập dữ liệu test set}
+    \label{fig:confmatrix}
+\end{figure}
+
+Từ ma trận nhầm lẫn trên tập kiểm thử, có thể thấy mô hình CNN phân loại tương đối chính xác cả ba nhóm đối tượng LOS, Bảng và Bàn.
+
+Để đánh giá chi tiết hơn hiệu quả phân loại, các chỉ số Precision, Recall và F1-score được tính toán cho từng lớp. Kết quả được trình bày trong Bảng \ref{tab:cls_metrics}.
+
+\begin{table}[H]
+    \centering
+    \caption{Các chỉ số đánh giá mô hình phân loại trên tập kiểm thử}
+    \label{tab:cls_metrics}
+    \begin{tabular}{|l|c|c|c|}
+        \hline
+        \textbf{Lớp} & \textbf{Precision (\%)} & \textbf{Recall (\%)} & \textbf{F1-score (\%)} \\
+        \hline
+        LOS & 92,60 & 94,53 & 93,55 \\
+        \hline
+        Bảng & 95,50 & 93,40 & 94,44 \\
+        \hline
+        Bàn & 92,31 & 92,43 & 92,37 \\
+        \hline
+        \textbf{Trung bình} & \textbf{93,47} & \textbf{93,45} & \textbf{93,45} \\
+        \hline
+    \end{tabular}
+\end{table}
+
+Kết quả cho thấy mô hình đạt F1-score trung bình 93,45\%, cho thấy khả năng phân loại tương đối đồng đều giữa các nhóm đối tượng. Trong đó, lớp Bảng đạt F1-score cao nhất với 94,44\%, trong khi lớp Bàn có kết quả thấp nhất với 92,37\%. Đối với lớp LOS, mô hình đạt Recall 94,53\%, nghĩa là nhận diện chính xác phần lớn các mẫu thuộc nhóm này.
+
+Các trường hợp phân loại nhầm chủ yếu xảy ra giữa lớp LOS và Bàn. Điều này cho thấy hai nhóm đối tượng này có một mức độ tương đồng nhất định trong đặc trưng đầu vào. Nhìn chung, với F1-score trung bình đạt 93,45\%, mô hình CNN cho thấy khả năng phân loại tốt trên tập kiểm thử và có thể được sử dụng làm cơ sở cho các bước đánh giá tiếp theo.
+
+\textbf{Kiểm thử hiệu chỉnh sai số}
+
+Khác với mô hình phân loại được huấn luyện trên tập dữ liệu tĩnh với nhãn lớp xác định trước, mô hình hiệu chỉnh sai số được huấn luyện trực tiếp từ dữ liệu thu thập trong kịch bản Đi thẳng. Nhãn huấn luyện là giá trị range bias thực tế của từng anchor tại từng thời điểm:
+
+\begin{equation}
+    b_i = r_i^{\text{meas}} - \left\| p^{\text{gt}} - a_i \right\|_2
+\end{equation}
+
+trong đó $r_i^{\text{meas}}$ là khoảng cách đo được, $a_i$ là tọa độ anchor $i$, và $p^{\text{gt}}$ là vị trí thực tế của Tag được nội suy từ encoder bánh xe theo tích phân quãng đường dọc đoạn thẳng đã biết trước.
+
+Mô hình được huấn luyện với hàm mất mát Huber ($\delta = 100$ mm) thay vì MSE nhằm giảm ảnh hưởng của các outlier NLOS có bias lên đến hàng trăm mm. Các tham số huấn luyện được trình bày trong Bảng~\ref{tab:reg_training_params}.
+
+\begin{table}[H]
+    \centering
+    \caption{Các thông số huấn luyện mô hình hiệu chỉnh sai số}
+    \label{tab:reg_training_params}
+    \begin{tabular}{|l|c|}
+        \hline
+        \textbf{Thông số} & \textbf{Giá trị} \\
+        \hline
+        Optimizer & Adam \\
+        Learning rate & $10^{-3}$ \\
+        Batch size & 64 \\
+        Số epoch & 35 \\
+        Hàm mất mát & Huber ($\delta = 100$ mm) \\
+        \hline
+    \end{tabular}
+\end{table}
+
+
+Để đánh giá mức độ sai lệch giữa quỹ đạo ước lượng và quỹ đạo thực tế, nghiên cứu sử dụng hai tiêu chí là sai số căn phương trung bình bình phương (RMSE) và hàm phân bố tích lũy sai số (CDF).
+
+Đối với mỗi điểm định vị ước lượng $\hat{p}_i$, sai số được xác định bằng khoảng cách Euclidean đến điểm gần nhất trên quỹ đạo Ground Truth. Cụ thể:
+
+\begin{equation}
+    e_i = \min_{p_j^{\mathrm{gt}} \in \mathcal{P}_{\mathrm{gt}}}
+    \left\| \hat{p}_i - p_j^{\mathrm{gt}} \right\|_2
+    \label{eq:contour_error}
+\end{equation}
+
+Trong đó, $\hat{p}_i$ là tọa độ điểm định vị thứ $i$, $\mathcal{P}_{\mathrm{gt}}$ là tập hợp các điểm thuộc quỹ đạo Ground Truth và $e_i$ là sai số bám đường tương ứng.
+
+Từ sai số của $N$ điểm định vị, chỉ số RMSE được tính theo công thức:
+
+\begin{equation}
+    \mathrm{RMSE} =
+    \sqrt{\frac{1}{N}\sum_{i=1}^{N}e_i^2}
+    \label{eq:contour_rmse}
+\end{equation}
+
+Bên cạnh đó, hàm phân bố tích lũy sai số (CDF) được sử dụng để đánh giá phân bố sai số trên toàn bộ quỹ đạo:
+
+\begin{equation}
+    F(x) = \frac{1}{N}\sum_{i=1}^{N}
+    \mathbb{I}(e_i \leq x)
+    \label{eq:contour_cdf}
+\end{equation}
+
+Trong đó, $\mathbb{I}(\cdot)$ là hàm chỉ thị, nhận giá trị 1 nếu điều kiện bên trong được thỏa mãn và 0 trong trường hợp ngược lại. Giá trị $F(x)$ biểu thị tỷ lệ các điểm định vị có sai số không vượt quá ngưỡng $x$. Đường CDF càng dịch về phía trên và bên trái thì khả năng bám đường của phương pháp càng tốt.
+
+Sau khi huấn luyện và kiểm thử mô hình trên 3 kịch bản còn lại, ta thu được kết quả như sau:
+
+\begin{figure}[htbp]
+    \centering
+
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/bannho.pdf}
+        \caption{Quanh bàn nhỏ}
+        \label{fig:contour_square}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/banlon.pdf}
+        \caption{Quanh bàn lớn}
+        \label{fig:contour_rectangle}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/caphong.pdf}
+        \caption{Đi cả phòng}
+        \label{fig:contour_board}
+    \end{subfigure}
+
+    \caption{Kết quả đường đi trên 3 kịch bản quỹ đạo}
+    \label{fig:contour_comparison}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/bannhocdf.png}
+        \caption{Quanh bàn nhỏ}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/banloncdf.png}
+        \caption{Quanh bàn lớn}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/caphongcdf.png}
+        \caption{Đi cả phòng}
+    \end{subfigure}
+
+    \caption{CDF trên 3 kịch bản quỹ đạo}
+    \label{fig:cdf}
+\end{figure}
+
+Kết quả cho thấy sự khác biệt rõ rệt khi có và không có mô hình hiệu chỉnh. LSE có mức độ dao động lớn, đặc biệt tại các đoạn chuyển hướng và những khu vực có điều kiện đo khoảng cách không thuận lợi. EKF truyền thống giúp làm mượt quỹ đạo nhưng vẫn xuất hiện nhiều điểm sai lệch so với đường biên tham chiếu. Khi kết hợp mạng CNN, quỹ đạo ước lượng được cải thiện đáng kể, các điểm định vị tập trung gần đường biên hơn.
+
+Để đánh giá định lượng, Bảng \ref{tab:contour_results} tổng hợp kết quả RMSE và phân vị thứ 90 (P90) của sai số bám đường trên ba kịch bản kiểm thử.
+
+\begin{table}[H]
+    \centering
+    \caption{Kết quả đánh giá sai số bám đường trên các kịch bản kiểm thử}
+    \label{tab:contour_results}
+    \small
+    \begin{tabular}{|l|l|r|r|r|}
+        \hline
+        \textbf{Kịch bản} & \textbf{Phương pháp} & \textbf{RMSE (mm)} & \textbf{P90 (mm)} & \textbf{Max (mm)} \\
+        \hline
+        \multirow{5}{*}{Quanh bàn nhỏ}
+        & LSE & 262,33 & 384,83 & 1360,91 \\
+        & CNN-LSE & 146,34 & 221,65 & 805,69 \\
+        & EKF & 210,27 & 317,24 & 638,97 \\
+        & CNN-EKF ($R$ const) & 98,08 & 153,56 & 376,21 \\
+        & CNN-EKF ($R$ adaptive) & \textbf{90,83} & \textbf{144,54} & \textbf{278,18} \\
+        \hline
+        \multirow{5}{*}{Quanh bàn lớn}
+        & LSE & 309,97 & 469,71 & 1692,04 \\
+        & CNN-LSE & 168,79 & 265,18 & 900,48 \\
+        & EKF & 272,11 & 389,11 & 1114,42 \\
+        & CNN-EKF ($R$ const) & 133,01 & 193,52 & 624,02 \\
+        & CNN-EKF ($R$ adaptive) & \textbf{129,54} & \textbf{187,76} & \textbf{607,17} \\
+        \hline
+        \multirow{5}{*}{Đi cả phòng}
+        & LSE & 237,73 & 396,97 & 1071,08 \\
+        & CNN-LSE & 157,09 & 259,94 & 602,26 \\
+        & EKF & 194,68 & 320,03 & 519,64 \\
+        & CNN-EKF ($R$ const) & 123,77 & 221,81 & 319,24 \\
+        & CNN-EKF ($R$ adaptive) & \textbf{118,10} & \textbf{217,00} & \textbf{287,45} \\
+        \hline
+    \end{tabular}
+    \vspace{2mm}
+\end{table}
+
+Kết quả cho thấy CNN-EKF với ma trận nhiễu đo thích nghi đạt RMSE thấp nhất trong cả ba kịch bản. Cụ thể, phương pháp đạt 90,83 mm trên Square, 129,54 mm trên Rectangle và 118,10 mm trên Board Rectangle. So với LSE, RMSE giảm lần lượt khoảng 65,4\%, 58,2\% và 50,3\%. Ngay cả khi so sánh với CNN-LSE, mức giảm RMSE vẫn đạt khoảng 37,9\%, 23,3\% và 24,8\%.
+
+Đáng chú ý, việc sử dụng ma trận nhiễu đo thích nghi tiếp tục cải thiện kết quả so với CNN-EKF sử dụng $R$ cố định. Mức giảm RMSE lần lượt đạt 7,4\%, 2,6\% và 4,6\% trên ba kịch bản. Đồng thời, P90 cũng giảm tương ứng, cho thấy phương pháp không chỉ cải thiện sai số tổng thể mà còn hạn chế các trường hợp có sai số lớn.
+
+Các đồ thị CDF cung cấp thêm thông tin về sự phân bố sai số trên toàn bộ quỹ đạo. Có thể nhận thấy đường CDF của hai phương pháp CNN-EKF tăng nhanh hơn và nằm về phía trên, bên trái so với các phương pháp còn lại. Điều này cho thấy tỷ lệ điểm định vị có sai số nhỏ cao hơn.
+
+Nhìn chung, phương pháp CNN-EKF với ma trận nhiễu đo thích nghi đạt kết quả tốt nhất xét trên RMSE và P90 trong cả ba kịch bản kiểm thử. Mặc dù mô hình CNN được huấn luyện từ dữ liệu thu thập trên quỹ đạo Đi thẳng, phương pháp vẫn duy trì được khả năng bám đường trên các quỹ đạo có hình dạng và kích thước khác nhau. Như vậy, sự kết hợp giữa hiệu chỉnh khoảng cách bằng CNN và cơ chế cập nhật nhiễu đo thích nghi trong EKF giúp nâng cao độ chính xác và tính ổn định của hệ thống định vị khi vận hành trên các quỹ đạo chưa xuất hiện trong quá trình huấn luyện.
+

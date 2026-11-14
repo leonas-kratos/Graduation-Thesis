@@ -6,9 +6,15 @@ Gộp bộ dữ liệu ĐỘNG trong Data/ (LOS_315G2, BOARD_315G2, GLASS_315G2,
   - Trích xuất 50 đặc trưng CIR theo cửa sổ FP: CIR[FP_IDX-2 .. FP_IDX+47]
   - Phân chia 60% Train, 20% Val, 20% Test
   - Xáo trộn thứ tự bên trong từng tập
-  - Huấn luyện mô hình Tiny 1D-CNN / Depthwise 1D-CNN (<10k tham số ~ 34-39 KB như trong eval moving track) hoặc GRU
-  - Tuỳ chọn --labels: chỉ học một TẬP CON các nhãn (ví dụ --labels 0,3 = LOS và Wall)
-  - Tuỳ chọn --arch: chọn kiến trúc {"depthwise_cnn", "cnn", "gru"} (mặc định: depthwise_cnn)
+  - Huấn luyện mô hình Tiny 1D-CNN khớp với kiến trúc deploy thực tế (fgo_ekf_tiny_cnn.keras):
+      Input(57) → Reshape(57,1)
+      Conv1D(16,k=5) → BN → ReLU → MaxPool(2)
+      Conv1D(32,k=3) → BN → ReLU → MaxPool(2)
+      Flatten(448) → Dense(32) → ReLU
+      Đầu ra phân loại: Dense(num_classes, softmax)   [--mode cls]
+      Đầu ra hồi quy bias: Dense(1)                   [--mode reg, mặc định]
+  - Tuỳ chọn --labels: chỉ học một TẬP CON các nhãn (ví dụ --labels 0,1,4)
+  - Tuỳ chọn --mode: "cls" = phân loại nhãn | "reg" = hồi quy range bias (mặc định: cls)
   - Đánh giá độ chính xác (Accuracy, Precision, Recall, F1, Confusion Matrix, Latency)
   - Lưu kết quả vào result/<chế độ chia>_<arch>/
 
@@ -68,7 +74,7 @@ SPLIT_MODE   = "random"   # "block" = chia khối liên tục | "random" = shuff
 TEST_SOURCE  = "dynamic"  # "dynamic" = 20% cuối phiên động | "static" = test trên file tĩnh
 
 # ── Thư mục kết quả ───────────────────────────────────────────────────────────
-def mode_name(sub, arch="depthwise_cnn"):
+def mode_name(sub, arch="cnn"):
     """Tên thư mục kết quả cho tập nhãn ``sub`` và kiến trúc ``arch``."""
     if TEST_SOURCE == "static":
         return f"statictest{PHY_TAG}_{arch}{sub.tag}"
@@ -88,104 +94,62 @@ CLASS_WEIGHT = None
 # ══════════════════════════════════════════════════════════════════════════════
 # Định nghĩa mô hình (Quy mô Tiny ~ 8.7k - 9.8k tham số đồng bộ với Moving eval)
 # ══════════════════════════════════════════════════════════════════════════════
-def build_depthwise_cnn(input_dim=N_IN, num_classes=None):
-    """Tiny Depthwise Separable 1D-CNN (~8.7k tham số, ~34 KB)."""
-    num_classes = NUM_CLASSES if num_classes is None else num_classes
-    inp = tf.keras.Input(shape=(input_dim, 1), name="cir_input")
-    reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
 
-    # Khối 1: Leading edge
-    x = tf.keras.layers.SeparableConv1D(
-        filters=16, kernel_size=5, padding="same",
-        depthwise_regularizer=reg, pointwise_regularizer=reg, name="sep_conv1"
-    )(inp)
-    x = tf.keras.layers.BatchNormalization(name="bn1")(x)
-    x = tf.keras.layers.ReLU(name="relu1")(x)
-    x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool1")(x)
-
-    # Khối 2: Multipath
-    x = tf.keras.layers.SeparableConv1D(
-        filters=32, kernel_size=3, padding="same",
-        depthwise_regularizer=reg, pointwise_regularizer=reg, name="sep_conv2"
-    )(x)
-    x = tf.keras.layers.BatchNormalization(name="bn2")(x)
-    x = tf.keras.layers.ReLU(name="relu2")(x)
-    x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool2")(x)
-
-    # Nén không gian (7 x 32 = 224 chiều)
-    x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool3")(x)
-    x = tf.keras.layers.Flatten(name="flatten")(x)
-
-    # Tầng ẩn trích xuất đặc trưng
-    x = tf.keras.layers.Dense(32, kernel_regularizer=reg, name="dense1")(x)
-    x = tf.keras.layers.BatchNormalization(name="bn3")(x)
-    x = tf.keras.layers.ReLU(name="relu3")(x)
-    x = tf.keras.layers.Dropout(DROPOUT, name="drop")(x)
-    feat = tf.keras.layers.Dense(16, activation="relu", kernel_regularizer=reg, name="latent_feat")(x)
-
-    out = tf.keras.layers.Dense(num_classes, activation="softmax", kernel_regularizer=reg, name="output")(feat)
-    return tf.keras.Model(inp, out, name=f"Tiny_Depthwise_CNN_{num_classes}classes")
 
 
 def build_cnn(input_dim=N_IN, num_classes=None):
-    """Tiny Standard 1D-CNN (~9.8k tham số, ~38 KB) - chuẩn kiến trúc eval moving track."""
+    """Tiny 1D-CNN khớp kiến trúc deploy thực tế (fgo_ekf_tiny_cnn.keras).
+
+    Kiến trúc:
+        Input(57) → Reshape(57,1)
+        Conv1D(16, k=5) → BN → ReLU → MaxPool(2)
+        Conv1D(32, k=3) → BN → ReLU → MaxPool(2)
+        Flatten(448) → Dense(32) → ReLU → Dropout
+        Dense(num_classes, softmax)
+
+    Khác với bản cũ: bỏ pool3, bỏ Dense(16) latent_feat, bỏ BN sau Dense(32).
+    Dropout chỉ giữ lại khi training, không ảnh hưởng đến trọng số deploy.
+    """
     num_classes = NUM_CLASSES if num_classes is None else num_classes
-    inp = tf.keras.Input(shape=(input_dim, 1), name="cir_input")
     reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
 
+    inp = tf.keras.Input(shape=(input_dim,), name="cir_phy_input")
+    x = tf.keras.layers.Reshape((input_dim, 1), name="reshape")(inp)
+
     # Khối 1: Leading edge
-    x = tf.keras.layers.Conv1D(filters=16, kernel_size=5, padding="same", kernel_regularizer=reg, name="conv1")(inp)
+    x = tf.keras.layers.Conv1D(filters=16, kernel_size=5, padding="same",
+                                kernel_regularizer=reg, name="conv1")(x)
     x = tf.keras.layers.BatchNormalization(name="bn1")(x)
     x = tf.keras.layers.ReLU(name="relu1")(x)
     x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool1")(x)
 
     # Khối 2: Multipath
-    x = tf.keras.layers.Conv1D(filters=32, kernel_size=3, padding="same", kernel_regularizer=reg, name="conv2")(x)
+    x = tf.keras.layers.Conv1D(filters=32, kernel_size=3, padding="same",
+                                kernel_regularizer=reg, name="conv2")(x)
     x = tf.keras.layers.BatchNormalization(name="bn2")(x)
     x = tf.keras.layers.ReLU(name="relu2")(x)
     x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool2")(x)
 
-    # Nén không gian (7 x 32 = 224 chiều)
-    x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool3")(x)
+    # Fully connected
     x = tf.keras.layers.Flatten(name="flatten")(x)
-
-    # Tầng ẩn trích xuất đặc trưng
-    x = tf.keras.layers.Dense(32, kernel_regularizer=reg, name="dense1")(x)
-    x = tf.keras.layers.BatchNormalization(name="bn3")(x)
+    x = tf.keras.layers.Dense(32, kernel_regularizer=reg, name="dense_shared")(x)
     x = tf.keras.layers.ReLU(name="relu3")(x)
     x = tf.keras.layers.Dropout(DROPOUT, name="drop")(x)
-    feat = tf.keras.layers.Dense(16, activation="relu", kernel_regularizer=reg, name="latent_feat")(x)
 
-    out = tf.keras.layers.Dense(num_classes, activation="softmax", kernel_regularizer=reg, name="output")(feat)
+    out = tf.keras.layers.Dense(num_classes, activation="softmax",
+                                kernel_regularizer=reg, name="output")(x)
     return tf.keras.Model(inp, out, name=f"Tiny_CNN_{num_classes}classes")
 
 
-def build_gru(input_dim=N_IN, num_classes=None):
-    """Tiny GRU (~6.1k tham số, ~24 KB)."""
-    num_classes = NUM_CLASSES if num_classes is None else num_classes
-    inp = tf.keras.Input(shape=(input_dim, 1), name="cir_input")
-    reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
 
-    x = tf.keras.layers.GRU(32, return_sequences=True, name="gru_1")(inp)
-    x = tf.keras.layers.Dropout(DROPOUT, name="gru_drop_1")(x)
-    x = tf.keras.layers.GRU(16, return_sequences=False, name="gru_2")(x)
-    x = tf.keras.layers.Dropout(DROPOUT, name="gru_drop_2")(x)
-
-    feat = tf.keras.layers.Dense(16, activation="relu", kernel_regularizer=reg, name="latent_feat")(x)
-    out = tf.keras.layers.Dense(num_classes, activation="softmax", kernel_regularizer=reg, name="output")(feat)
-    return tf.keras.Model(inp, out, name=f"Tiny_GRU_{num_classes}classes")
 
 
 def get_model(arch: str, input_dim: int = N_IN, num_classes: int = None):
     arch = arch.lower()
-    if arch == "depthwise_cnn":
-        return build_depthwise_cnn(input_dim=input_dim, num_classes=num_classes)
-    elif arch == "cnn":
+    if arch == "cnn":
         return build_cnn(input_dim=input_dim, num_classes=num_classes)
-    elif arch == "gru":
-        return build_gru(input_dim=input_dim, num_classes=num_classes)
     else:
-        raise ValueError(f"Kiến trúc không hỗ trợ: '{arch}'. Hỗ trợ 'depthwise_cnn', 'cnn', hoặc 'gru'.")
+        raise ValueError(f"Kiến trúc không hỗ trợ: '{arch}'. Hiện chỉ hỗ trợ 'cnn'.")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -218,18 +182,16 @@ def plot_confusion_matrix(cm, class_names, title, out_path):
 # ══════════════════════════════════════════════════════════════════════════════
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(
-        description="Huấn luyện mô hình Tiny (Depthwise CNN, CNN, GRU) trên cửa sổ CIR đã đóng băng.",
+        description="Huấn luyện Tiny 1D-CNN (khớp kiến trúc deploy fgo_ekf_tiny_cnn.keras) trên cửa sổ CIR đã đóng băng.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""\
 Ví dụ:
-  python3 Code/train_model.py                           # Depthwise CNN (~8.7k params)
-  python3 Code/train_model.py --arch cnn                # Standard CNN (~9.8k params)
-  python3 Code/train_model.py --arch gru                # GRU (~6.1k params)
-  python3 Code/train_model.py --labels 0,3              # chỉ LOS (0) và Wall (3)
+  python3 Code/train_model.py                           # CNN (~16k params, khớp deploy)
+  python3 Code/train_model.py --labels 0,1,4            # chỉ LOS, Board, Table
   python3 Code/train_model.py --dry-run                 # xem trước kiến trúc & kích thước
 """)
-    ap.add_argument("-a", "--arch", default="depthwise_cnn", choices=["depthwise_cnn", "cnn", "gru"],
-                    help="Kiến trúc mạng: 'depthwise_cnn' (mặc định), 'cnn', hoặc 'gru'")
+    ap.add_argument("-a", "--arch", default="cnn", choices=["cnn"],
+                    help="Kiến trúc mạng: 'cnn' (Tiny 1D-CNN khớp deploy thực tế, mặc định)")
     ap.add_argument("-l", "--labels", default=None, metavar="DS",
                     help="Danh sách nhãn muốn dự đoán, cách nhau bằng dấu phẩy "
                          "(ví dụ 0,3,4). Bỏ trống = học đủ bộ nhãn.")
@@ -295,10 +257,10 @@ def main(argv=None):
     X_va = scaler.transform(X_va_raw).astype(np.float32)
     X_te = scaler.transform(X_te_raw).astype(np.float32)
 
-    # Chuyển sang định dạng 3D (N, N_IN, 1) cho Conv1D / GRU
-    X_tr_3d = np.expand_dims(X_tr, axis=-1)
-    X_va_3d = np.expand_dims(X_va, axis=-1)
-    X_te_3d = np.expand_dims(X_te, axis=-1)
+    # Model mới có Reshape layer bên trong — input giữ nguyên 2D (N, 57)
+    X_tr_3d = X_tr
+    X_va_3d = X_va
+    X_te_3d = X_te
 
     # ── 3. Dựng mô hình ───────────────────────────────────────────────────
     print(f"\n[BƯỚC 3: DỰNG MÔ HÌNH {arch.upper()}]")

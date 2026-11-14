@@ -1,0 +1,37 @@
+
+================================================================================
+KẾT QUẢ: CNN | COMBINED_5FILES_10SESSIONS_RANDOM_PHY7_CNN_LAB0-1-4 | 60,000 MẪU ĐỘNG | CỬA SỔ CIR: FP-2..FP+47
+================================================================================
+Kiến trúc: CNN (16,323 tham số, ~63.8 KB)
+Quy trình: Gộp 10 phiên đo động / 5 lớp (bỏ qua file đo tĩnh) → Shuffle toàn bộ rồi chia 60/20/20 (stratified)
+Tập nhãn học: 0=LOS, 1=Board, 4=Table  (3/5 lớp)
+Đầu vào (57 chiều): 50 mẫu CIR + 7 đặc trưng vật lý = 57 chiều (CIR_PWR, FP_AMP1, FP_AMP2, FP_AMP3, STDEV_NOISE, MAX_NOISE, range)
+Kích thước: Train 36,000 | Val 12,000 | Test 12,000
+  (Test lấy từ: 20% cuối mỗi phiên động)
+
+ĐỘ CHÍNH XÁC TỪNG NHÃN:
+--------------------------------------------------------------------------------
+  0: LOS      : Đúng:  3781/4000 ( 94.53%)  |  Prec:  92.60%  Rec:  94.53%  F1:  93.55%
+  1: Board    : Đúng:  3736/4000 ( 93.40%)  |  Prec:  95.50%  Rec:  93.40%  F1:  94.44%
+  2: Table    : Đúng:  3697/4000 ( 92.42%)  |  Prec:  92.31%  Rec:  92.42%  F1:  92.37%
+--------------------------------------------------------------------------------
+Overall: Đúng 11214/12000 (93.45%)
+Macro-F1: 93.45%
+Weighted-F1: 93.45%
+Latency (CPU): 11.256 ms / sample
+Train time: 46.2 s (30 epochs)
+Model file: cnn_combined_5files_10sessions_random_phy7_cnn_lab0-1-4.keras
+
+Ma trận nhầm lẫn:
+[[3781   51  168]
+ [ 124 3736  140]
+ [ 178  125 3697]]
+
+Chi tiết từng nhãn:
+          Label  Support     Correct  Accuracy (%)  Precision (%)  Recall (%)  F1 (%)
+         0: LOS     4000   3781/4000         94.53          92.60       94.53   93.55
+       1: Board     4000   3736/4000         93.40          95.50       93.40   94.44
+       2: Table     4000   3697/4000         92.42          92.31       92.42   92.37
+Overall (Total)    12000 11214/12000         93.45          93.47       93.45   93.45
+      Macro Avg    12000           -         93.45          93.47       93.45   93.45
+================================================================================

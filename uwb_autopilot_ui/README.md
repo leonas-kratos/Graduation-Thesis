@@ -31,11 +31,23 @@
 
 ### 🚀 Cách chạy chương trình trên PC
 
-Mở Terminal trên máy tính và chạy lệnh:
+#### 1. Chế độ Điều khiển toàn diện (Full Control Panel & SSH tới Pi):
+Mở Terminal và chạy:
 ```bash
-bash /home/leonas/uwb_autopilot_ui/run_ui.sh
+bash run_ui.sh
+# hoặc: python3 app.py
 ```
-hoặc:
+
+#### 2. Chế độ CHỈ HIỆN UI (Only UI - Monitor & Viewer Mode):
+Chế độ này chỉ mở UI để giám sát. Không tự động can thiệp SSH hay điều khiển xe. Khi Pi có chạy (realtime định vị hoặc autopilot), UI sẽ tự động bắt gói tin UDP và vẽ vị trí $(X, Y)$ của thuật toán chính (CNN-EKF / EKF / LSE) lên đồ thị.
 ```bash
-python3 /home/leonas/uwb_autopilot_ui/app.py
+bash run_only_ui.sh
+# hoặc: python3 only_ui.py
 ```
+*Trên Raspberry Pi, chỉ cần chạy bình thường (IP `100.68.95.86` đã được gán làm mặc định):*
+```bash
+python3 realtime_cnnekf.py
+# hoặc:
+python3 autopilot_cnnekf.py --traj realtime
+```
+*(Không cần phải gõ thêm `--ui-telemetry-host 100.68.95.86` nữa vì code trên Pi đã tự động bắn UDP về PC!)*

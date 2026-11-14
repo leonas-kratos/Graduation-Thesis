@@ -130,6 +130,13 @@ def angle_diff(a: float, b: float) -> float:
     return d
 
 
+def normalize_angle(a: float) -> float:
+    """Chuẩn hóa góc về [-pi, pi]."""
+    while a > math.pi:  a -= 2 * math.pi
+    while a < -math.pi: a += 2 * math.pi
+    return a
+
+
 # ═══════════════════════════════════════════════════════════════════════════
 # 3. AutoPilot — thay thế KeyboardTeleop
 # ═══════════════════════════════════════════════════════════════════════════
@@ -172,8 +179,14 @@ class AutoPilot(threading.Thread):
         # State (cập nhật từ CNN-EKF thread qua set_state)
         self._lock = threading.Lock()
         self._pos = waypoints[0].copy()
-        self._yaw = 0.0
+        self._yaw = None
         self._state_ts = 0.0
+
+        # Khởi tạo hướng từ 5 mẫu đầu tiên từ UWB, sau đó bám theo IMU
+        self._init_samples = []          # Lưu tối đa 5 mẫu vị trí UWB đầu tiên khi xe nhích
+        self._initial_heading_calib = False  # Đã hoàn thành khởi tạo góc hướng ban đầu chưa
+        self._imu_offset = None          # Offset giữa góc thực tế (UWB) và góc IMU (raw_imu)
+        self._current_imu_rad = 0.0
 
         # Internal nav state
         self._seg_idx = 0
@@ -184,9 +197,9 @@ class AutoPilot(threading.Thread):
         self.status = "INIT"
         self.enabled = True
 
-        # FIX2: cờ xoay về hướng ban đầu trước khi chạy
-        self._init_heading_done = False
-        self._turn_sign = None  # Khóa chiều quay cố định (chống đổi chiều giật lắc khi quay 180 độ)
+        self._turn_sign = None
+        self._recovery_mode = False
+        self._recovery_target_yaw = None
 
         # Cảnh báo nếu corner_radius quá nhỏ so với lookahead
         # (nếu corner_radius < L_fw thì xe có thể chạm góc trước khi trigger xoay)
@@ -198,10 +211,41 @@ class AutoPilot(threading.Thread):
     def set_state(self, pos_mm: np.ndarray, yaw_deg: float):
         """Cập nhật vị trí + yaw từ CNN-EKF (gọi mỗi chu kỳ UWB ~20 Hz)."""
         with self._lock:
-            self._pos = np.array(pos_mm, dtype=np.float64)
-            # Giữ nguyên góc thuận chuẩn của xe
-            self._yaw = math.radians(float(yaw_deg))
+            p = np.array(pos_mm, dtype=np.float64)
+            self._pos = p
             self._state_ts = time.time()
+            if yaw_deg is not None:
+                self._current_imu_rad = math.radians(float(yaw_deg))
+
+            # 1. Giai đoạn thu thập 10 mẫu đầu tiên từ UWB để xác lập góc ban đầu
+            if not self._initial_heading_calib:
+                if len(self._init_samples) == 0:
+                    self._init_samples.append(p)
+                else:
+                    d = float(np.linalg.norm(p - self._init_samples[-1]))
+                    # Thu các mẫu có khoảng cách dịch chuyển rõ ràng (>= 10mm) để tránh nhiễu đứng yên
+                    if d >= 10.0:
+                        self._init_samples.append(p)
+
+                # Khi đã thu thập đủ 10 mẫu UWB di chuyển
+                if len(self._init_samples) >= 10:
+                    p_start = self._init_samples[0]
+                    p_end = self._init_samples[-1]
+                    total_dist = float(np.linalg.norm(p_end - p_start))
+                    if total_dist >= 30.0:
+                        d_vec = p_end - p_start
+                        # Góc vector di chuyển thực tế từ UWB
+                        uwb_init_yaw = math.atan2(d_vec[1], d_vec[0])
+                        # Khóa offset giữa góc thực tế và góc đo từ IMU:
+                        # yaw_thực = imu_rad + imu_offset
+                        self._imu_offset = angle_diff(uwb_init_yaw, self._current_imu_rad)
+                        self._initial_heading_calib = True
+                        self._yaw = uwb_init_yaw
+                        print(f"\n🎯 [CALIB XONG 10 MẪU UWB]: Góc xe ban đầu = {math.degrees(uwb_init_yaw):.1f}° | Offset IMU = {math.degrees(self._imu_offset):.1f}° (Từ nay hoàn toàn tuân theo IMU)")
+
+            # 2. Sau khi đã khởi tạo xong 10 mẫu: HOÀN TOÀN TUÂN THEO IMU
+            if self._initial_heading_calib and self._imu_offset is not None:
+                self._yaw = normalize_angle(self._current_imu_rad + self._imu_offset)
 
     def get_state(self):
         with self._lock:
@@ -234,34 +278,6 @@ class AutoPilot(threading.Thread):
 
             pos, yaw, ts = self.get_state()
 
-            # ── FIX2: INITIAL HEADING — xoay về hướng WP đầu tiên ───
-            # Chạy 1 lần duy nhất trước khi bắt đầu Pure Pursuit.
-            # Cần thiết khi xe đặt đúng vị trí nhưng mũi quay hướng khác.
-            if not self._init_heading_done:
-                wp0 = wps[0]
-                wp1 = wps[1]
-                dx0 = wp1[0] - wp0[0]
-                dy0 = wp1[1] - wp0[1]
-                desired_yaw0 = math.atan2(dy0, dx0)
-                err0 = angle_diff(desired_yaw0, yaw)
-                if abs(err0) < self.turn_tol:
-                    self._init_heading_done = True
-                    self._turn_sign = None
-                    self.status = "DRIVE"
-                    if self.robot_reader:
-                        self.robot_reader.send_velocity(0.0, 0.0)
-                    time.sleep(0.12)
-                else:
-                    # Khóa chiều quay cố định ngay lần đầu tính err0 để không bị nhảy qua lại ±180°
-                    if self._turn_sign is None:
-                        self._turn_sign = 1.0 if err0 >= 0 else -1.0
-                    factor = min(1.0, abs(err0) / math.radians(25.0))
-                    w = self._turn_sign * max(0.35, self.turn_speed * factor)
-                    self.status = f"INIT-HDG {math.degrees(err0):+.1f}°→{math.degrees(desired_yaw0):.0f}°"
-                    if self.robot_reader:
-                        self.robot_reader.send_velocity(0.0, w)
-                continue
-
             # ── A. Đã đến đích cuối ──────────────────────────────────
             if self._wp_idx >= n_wps:
                 if not self.loop:
@@ -279,9 +295,35 @@ class AutoPilot(threading.Thread):
             wp_target = wps[self._wp_idx]
             dist_to_wp = np.linalg.norm(pos - wp_target)
 
-            # ── B. Chế độ XOAY TẠI CHỖ ở waypoint góc ───────────────
+            # ── B. Chế độ XOAY TẠI CHỖ (TUÂN THEO IMU) ───────
+            # Khi xe cần quay (ngược hướng hoặc chuyển hướng ở góc rẽ):
+            # Dùng trực tiếp góc yaw hiện tại (đã tuân theo IMU) để điều khiển xoay
+            if self._recovery_mode:
+                err_turn = angle_diff(self._recovery_target_yaw, yaw if yaw is not None else 0.0)
+
+                if abs(err_turn) < self.turn_tol:
+                    # Đã quay xong đúng góc
+                    self._recovery_mode = False
+                    self._turn_sign = None
+                    self.status = "DRIVE (XOAY XONG)"
+                    print(f"✅ Đã xoay xong: Lệch còn {math.degrees(err_turn):.1f}°. Bắt đầu tiến tới đích!")
+                    if self.robot_reader:
+                        self.robot_reader.send_velocity(0.0, 0.0)
+                    time.sleep(0.15)
+                else:
+                    if self._turn_sign is None:
+                        # err_turn > 0: quay trái (w > 0); err_turn < 0: quay phải (w < 0)
+                        self._turn_sign = 1.0 if err_turn >= 0 else -1.0
+                    factor = min(1.0, abs(err_turn) / math.radians(25.0))
+                    w = self._turn_sign * max(0.35, self.turn_speed * factor)
+                    self.status = f"REC-IMU {math.degrees(err_turn):+.1f}° (Yaw={math.degrees(yaw if yaw is not None else 0.0):.0f}°)"
+                    if self.robot_reader:
+                        self.robot_reader.send_velocity(0.0, w)
+                continue
+
             if self._turning:
-                err = angle_diff(self._target_yaw, yaw)
+                err = angle_diff(self._target_yaw, yaw if yaw is not None else 0.0)
+
                 if abs(err) < self.turn_tol:
                     self._turning = False
                     self._turn_sign = None
@@ -294,7 +336,7 @@ class AutoPilot(threading.Thread):
                         self._turn_sign = 1.0 if err >= 0 else -1.0
                     factor = min(1.0, abs(err) / math.radians(20.0))
                     w = self._turn_sign * max(0.3, self.turn_speed * factor)
-                    self.status = f"TURN {math.degrees(err):+.1f}°"
+                    self.status = f"TURN {math.degrees(err):+.1f}° (Yaw={math.degrees(yaw if yaw is not None else 0.0):.0f}°)"
                     if self.robot_reader:
                         self.robot_reader.send_velocity(0.0, w)
                 continue
@@ -347,6 +389,29 @@ class AutoPilot(threading.Thread):
                     time.sleep(0.04)
                     continue
 
+            # ── SO SÁNH GÓC HIỆN TẠI (THEO IMU) VỚI VECTOR ĐÍCH ĐẾN ──────
+            # Tính vector từ vị trí xe pos tới điểm đích wp_target
+            vec_to_target = wp_target - pos
+            dist_to_target = float(np.linalg.norm(vec_to_target))
+
+            if self._initial_heading_calib and yaw is not None and dist_to_target > 150.0:
+                angle_target = math.atan2(vec_to_target[1], vec_to_target[0])
+                diff_yaw_target = abs(angle_diff(angle_target, yaw))
+
+                if diff_yaw_target > math.radians(45.0):
+                    # DỪNG XE NGAY LẬP TỨC
+                    if self.robot_reader:
+                        self.robot_reader.send_stop()
+
+                    # Quay về góc của vector hướng tới điểm đích
+                    self._recovery_mode = True
+                    self._recovery_target_yaw = angle_target
+                    self._turn_sign = None
+                    self.status = f"NGƯỢC HƯỚNG {math.degrees(diff_yaw_target):.0f}° → DỪNG XE QUAY VỀ ĐÍCH"
+                    print(f"\n⚠️ PHÁT HIỆN XE NGƯỢC HƯỚNG (Lệch {math.degrees(diff_yaw_target):.1f}° so với đích) → DỪNG VÀ XOAY NGAY...")
+                    time.sleep(0.08)
+                    continue
+
             # ── E. Pure Pursuit bình thường ───────────────────────────
             lp, new_seg = find_lookahead(pos, wps, self._seg_idx, self.L_fw,
                                          wp_idx=self._wp_idx)
@@ -354,7 +419,18 @@ class AutoPilot(threading.Thread):
 
             dx = lp[0] - pos[0]
             dy = lp[1] - pos[1]
-            alpha = angle_diff(math.atan2(dy, dx), yaw)
+            target_angle = math.atan2(dy, dx)
+
+            # Nếu chưa có yaw (đang thu thập 10 mẫu UWB đầu tiên):
+            # Cho xe nhích thẳng với tốc độ hợp lý (0.22 m/s hoặc 60% tốc độ cài đặt) để nhanh chóng gom đủ 10 mẫu
+            if yaw is None:
+                self.status = f"INIT STEP (THU 10 MẪU UWB: {len(self._init_samples)}/10)"
+                init_v = max(0.20, min(self.speed * 0.65, 0.28))
+                if self.robot_reader:
+                    self.robot_reader.send_velocity(init_v, 0.0)
+                continue
+
+            alpha = angle_diff(target_angle, yaw)
 
             # FIX1: DEAD-BAND — góc lệch nhỏ thì đi thẳng, không lắc sóng sin.
             # Chỉ bẻ lái khi |alpha| vượt ngưỡng alpha_db (mặc định 5°).
@@ -404,10 +480,10 @@ def main():
                         help="Tên quỹ đạo trong setup.txt (mặc định: realtime)")
     parser.add_argument("--waypoints", type=str, default=None,
                         help="Tọa độ waypoints tự chọn (ví dụ: '1000,1000; 3000,1000; 3000,3000')")
-    parser.add_argument("--ui-telemetry-host", type=str, default=None,
-                        help="IP của PC để gửi telemetry UDP (JSON)")
+    parser.add_argument("--ui-telemetry-host", type=str, default="100.68.95.86",
+                        help="IP của PC để gửi telemetry UDP (mặc định: 100.68.95.86)")
     parser.add_argument("--ui-telemetry-port", type=int, default=9876,
-                        help="Port UDP trên PC nhận telemetry")
+                        help="Port UDP trên PC nhận telemetry (mặc định: 9876)")
     parser.add_argument("--initial-yaw", type=float, default=None,
                         help="Góc heading ban đầu lưu từ lần chạy trước (độ)")
     parser.add_argument("--setup", type=str, default="setup.txt")
@@ -576,14 +652,16 @@ def main():
         if len(warmup_ranges) >= len(anchor_keys):
             break
 
-    cur_pos, cur_lse, _, _q, _r = tracker.process_cycle(
+    res_cycle = tracker.process_cycle(
         cycle_t=time.time(), v=0.0, deg=0.0,
         cycle_ranges_3d=warmup_ranges,
         cycle_biases=warmup_biases,
         cycle_plos=warmup_plos,
     )
-    cur_Q_k = None
-    cur_R_adaptive = {}
+    cur_pos = res_cycle[0]
+    cur_lse = res_cycle[1]
+    cur_Q_k = res_cycle[3] if len(res_cycle) > 3 else None
+    cur_R_adaptive = res_cycle[4] if len(res_cycle) > 4 else {}
 
     # ── Kế thừa góc Heading từ lần chạy trước ──
     yaw_cache_file = Path("/tmp/uwb_last_yaw.txt")
@@ -603,10 +681,10 @@ def main():
                     robot_reader.reset_yaw_zero(calib_zero)
                     print(f"🧭 Tự động nạp góc Heading đã lưu trên Pi: {saved_yaw:.1f}°")
             except Exception:
-                robot_reader.reset_yaw_zero()
+                pass
         else:
-            robot_reader.reset_yaw_zero()
-            print("🧭 Khởi tạo lần đầu: Khóa hướng xe = 0.0°")
+            # KHÔNG reset yaw về 0 một cách mù quáng! Giữ nguyên góc la bàn/raw của robot
+            print(f"🧭 Giữ góc Heading đo thực tế từ Robot: {current_raw}°")
     print(f"🎯 Vị trí xuất phát: X={cur_pos[0]:.0f} mm, Y={cur_pos[1]:.0f} mm")
 
     # ── Khởi tạo AutoPilot ─────────────────────────────────────────────
@@ -623,7 +701,19 @@ def main():
         alpha_deadband_deg=args.alpha_db,
         loop=args.loop,
     )
-    autopilot.set_state(cur_pos, 0.0)
+    if args.waypoints:
+        # Nếu người dùng tự click chọn lộ trình tùy chỉnh từ vị trí xe:
+        # Tự động chèn vị trí thực tế hiện tại của xe làm WP0 (Start) nếu điểm đầu tiên cách xa xe > 200mm
+        parsed_wps = list(waypoints)
+        dist_to_first = float(np.linalg.norm(cur_pos - parsed_wps[0]))
+        if dist_to_first > 200.0:
+            print(f"📍 Tự động chèn vị trí xe hiện tại ({cur_pos[0]:.0f}, {cur_pos[1]:.0f}) làm điểm xuất phát WP0 (cách WP đầu {dist_to_first:.0f}mm)")
+            parsed_wps.insert(0, cur_pos.copy())
+            waypoints = np.array(parsed_wps, dtype=np.float64)
+            autopilot.waypoints = waypoints
+
+    # Khởi tạo AutoPilot ban đầu: yaw = None (chưa có yaw vì xe đang đứng yên)
+    autopilot.set_state(cur_pos, yaw_deg=None)
 
     print("-" * 72)
     print(f"▶️  BẮT ĐẦU AUTOPILOT: {args.traj.upper()}")
@@ -758,13 +848,17 @@ def main():
             anchors_in_cycle.add(aid)
 
             if len(anchors_in_cycle) >= len(anchors):
-                cur_pos, cur_lse, _, cur_Q_k, cur_R_adaptive = tracker.process_cycle(
+                res_cycle = tracker.process_cycle(
                     cycle_t=recv_time,
                     v=cur_v, deg=cur_deg,
                     cycle_ranges_3d=curr_cycle_ranges,
                     cycle_biases=curr_cycle_biases,
                     cycle_plos=curr_cycle_plos,
                 )
+                cur_pos = res_cycle[0]
+                cur_lse = res_cycle[1]
+                cur_Q_k = res_cycle[3] if len(res_cycle) > 3 else None
+                cur_R_adaptive = res_cycle[4] if len(res_cycle) > 4 else {}
                 anchors_in_cycle.clear()
 
                 # ── Cập nhật AutoPilot với vị trí + yaw mới nhất ──
@@ -832,9 +926,11 @@ def main():
                         import json, socket
                         if not hasattr(main, "_telem_sock"):
                             main._telem_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                        # Gửi kèm góc yaw (đã calib từ UWB và bám theo IMU)
+                        telem_yaw = math.degrees(autopilot._yaw) if autopilot._yaw is not None else None
                         telem_data = {
                             "t": now, "x": float(cur_pos[0]), "y": float(cur_pos[1]),
-                            "v": float(cur_v), "yaw": float(cur_deg),
+                            "v": float(cur_v), "yaw": telem_yaw,
                             "wp_idx": int(wp_idx), "nav_status": str(nav_status),
                             "dist_to_wp": float(dist_to_wp)
                         }

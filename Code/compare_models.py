@@ -1,26 +1,33 @@
 """
 compare_models.py
 =================
-So sánh hiệu năng giữa 5 mô hình kích thước Tiny (<11k tham số):
-  1. MLP (~10.7k tham số)
-  2. CNN (Tiny 1D-CNN, ~9.8k tham số - chuẩn từ run_fgoekf_evaluation.py)
-  3. Depthwise_CNN (Tiny Depthwise Separable 1D-CNN, ~8.7k tham số)
-  4. LSTM (~7.8k tham số)
-  5. GRU (~6.1k tham số)
+So sánh hiệu năng giữa 6 mô hình phân loại NLOS/LOS:
+  Học máy truyền thống (dùng đặc trưng 2D phẳng):
+    1. SVM   — Support Vector Machine (kernel RBF)
+    2. RF    — Random Forest (100 cây)
+    3. XGB   — XGBoost
+  Học sâu (dùng đặc trưng 3D cho sequence models):
+    4. LSTM  — Tiny LSTM (32→16 units)
+    5. GRU   — Tiny GRU  (32→16 units)
+    6. CNN   — Tiny 1D-CNN khớp kiến trúc deploy thực tế (fgo_ekf_tiny_cnn.keras):
+                 Input(57) → Reshape(57,1)
+                 Conv1D(16,k=5) → BN → ReLU → MaxPool(2)
+                 Conv1D(32,k=3) → BN → ReLU → MaxPool(2)
+                 Flatten → Dense(32) → ReLU → Dropout → Dense(num_classes, softmax)
 
 Tất cả mô hình được huấn luyện và đánh giá trên cùng tập dữ liệu:
   - Bộ dữ liệu ĐỘNG trong Data/: LOS_315G2, BOARD_315G2, GLASS_315G2, NLOS_315G2, TABLE_315G2
     (các file đo tĩnh *Static* không dùng để huấn luyện)
-  - Đặc trưng: cửa sổ CIR quanh First Path 50 mẫu (FP - 2 .. FP + 47), ghép thêm
+  - Đặc trưng: cửa sổ CIR quanh First Path 50 mẫu (FP-2..FP+47), ghép thêm
     các đặc trưng kênh trong PHY_COLS khi USE_PHY=True
   - Chia tập theo SPLIT_MODE (mặc định "random"):
       "block"  = mỗi file cắt thành các khối LIÊN TỤC theo thời gian
       "random" = shuffle toàn bộ rồi chia stratified
   - TEST_SOURCE="dynamic": 20% cuối mỗi phiên động làm test
-  - Chuẩn hoá StandardScaler fit trên tập Train
+  - Chuẩn hoá StandardScaler fit trên tập Train (SVM/RF/XGB dùng X_tr 2D,
+    LSTM/GRU/CNN dùng X_tr_3d (N,57,1))
 
-Độ chính xác được tính cho từng nhãn (LOS, Board, Glass, Wall, Table) của từng mô hình.
-Tuỳ chọn --labels: chỉ học một TẬP CON các nhãn (ví dụ --labels 0,3 = LOS và Wall).
+Tuỳ chọn --labels: chỉ học một TẬP CON các nhãn (ví dụ --labels 0,1,4).
 """
 
 import argparse
@@ -39,6 +46,14 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import (
     confusion_matrix, accuracy_score, precision_recall_fscore_support, classification_report
 )
+from sklearn.svm import SVC
+from sklearn.ensemble import RandomForestClassifier
+try:
+    from xgboost import XGBClassifier
+    HAS_XGB = True
+except ImportError:
+    HAS_XGB = False
+    print("[!] xgboost chưa được cài — bỏ qua mô hình XGB. Cài bằng: pip install xgboost")
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -92,113 +107,92 @@ L2_REG       = 0
 CLASS_WEIGHT = None
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Kiến trúc 5 Mô Hình (Đồng bộ quy mô Tiny <11k tham số)
+# Mô hình học máy truyền thống (sklearn — dùng X_tr 2D phẳng)
 # ══════════════════════════════════════════════════════════════════════════════
 
-# 1. MLP (~10.7k tham số)
-def build_mlp(input_dim=N_IN, num_classes=None):
-    """MLP."""
-    num_classes = NUM_CLASSES if num_classes is None else num_classes
-    inp = tf.keras.Input(shape=(input_dim,), name="mlp_input")
-    x = inp
-    reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
-    for i, u in enumerate([64, 64, 32], 1):
-        x = tf.keras.layers.Dense(u, kernel_regularizer=reg, name=f"mlp_dense_{i}")(x)
-        x = tf.keras.layers.BatchNormalization(name=f"mlp_bn_{i}")(x)
-        x = tf.keras.layers.ReLU(name=f"mlp_relu_{i}")(x)
-        x = tf.keras.layers.Dropout(DROPOUT, name=f"mlp_drop_{i}")(x)
-    out = tf.keras.layers.Dense(num_classes, activation="softmax", kernel_regularizer=reg, name="mlp_output")(x)
-    return tf.keras.Model(inp, out, name="MLP")
+def build_svm(num_classes=None):
+    """SVM kernel RBF với xác suất (dùng Platt scaling)."""
+    return SVC(kernel="rbf", C=10.0, gamma="scale",
+               probability=True, random_state=SEED, cache_size=512)
 
-# 2. CNN (~9.8k tham số - chuẩn từ run_fgoekf_evaluation.py)
-def build_cnn(input_dim=N_IN, num_classes=None):
-    """Tiny 1D-CNN chuẩn từ eval moving track."""
-    num_classes = NUM_CLASSES if num_classes is None else num_classes
-    inp = tf.keras.Input(shape=(input_dim, 1), name="cnn_input")
-    reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
-    x = tf.keras.layers.Conv1D(filters=16, kernel_size=5, padding="same", kernel_regularizer=reg, name="conv1")(inp)
-    x = tf.keras.layers.BatchNormalization(name="bn1")(x)
-    x = tf.keras.layers.ReLU(name="relu1")(x)
-    x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool1")(x)
-    
-    x = tf.keras.layers.Conv1D(filters=32, kernel_size=3, padding="same", kernel_regularizer=reg, name="conv2")(x)
-    x = tf.keras.layers.BatchNormalization(name="bn2")(x)
-    x = tf.keras.layers.ReLU(name="relu2")(x)
-    x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool2")(x)
-    
-    x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool3")(x)
-    x = tf.keras.layers.Flatten(name="flatten")(x)
-    
-    x = tf.keras.layers.Dense(32, kernel_regularizer=reg, name="dense1")(x)
-    x = tf.keras.layers.BatchNormalization(name="bn3")(x)
-    x = tf.keras.layers.ReLU(name="relu3")(x)
-    x = tf.keras.layers.Dropout(DROPOUT, name="drop")(x)
-    feat = tf.keras.layers.Dense(16, activation="relu", kernel_regularizer=reg, name="latent_feat")(x)
-    out = tf.keras.layers.Dense(num_classes, activation="softmax", kernel_regularizer=reg, name="cnn_output")(feat)
-    return tf.keras.Model(inp, out, name="CNN")
+def build_rf(num_classes=None):
+    """Random Forest 100 cây."""
+    return RandomForestClassifier(n_estimators=100, max_depth=None,
+                                  random_state=SEED, n_jobs=-1)
 
-# 3. Depthwise-CNN (~8.7k tham số)
-def build_depthwise_cnn(input_dim=N_IN, num_classes=None):
-    """Tiny Depthwise Separable 1D-CNN."""
-    num_classes = NUM_CLASSES if num_classes is None else num_classes
-    inp = tf.keras.Input(shape=(input_dim, 1), name="depthwise_cnn_input")
-    reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
+def build_xgb(num_classes=None):
+    """XGBoost."""
+    if not HAS_XGB:
+        raise RuntimeError("xgboost chưa được cài. Chạy: pip install xgboost")
+    return XGBClassifier(n_estimators=200, max_depth=6, learning_rate=0.1,
+                         use_label_encoder=False, eval_metric="mlogloss",
+                         random_state=SEED, n_jobs=-1)
 
-    x = tf.keras.layers.SeparableConv1D(
-        filters=16, kernel_size=5, padding="same",
-        depthwise_regularizer=reg, pointwise_regularizer=reg, name="sep_conv1"
-    )(inp)
-    x = tf.keras.layers.BatchNormalization(name="bn1")(x)
-    x = tf.keras.layers.ReLU(name="relu1")(x)
-    x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool1")(x)
+# ══════════════════════════════════════════════════════════════════════════════
+# Mô hình học sâu (Keras — dùng X_tr_3d shape (N,57,1))
+# ══════════════════════════════════════════════════════════════════════════════
 
-    x = tf.keras.layers.SeparableConv1D(
-        filters=32, kernel_size=3, padding="same",
-        depthwise_regularizer=reg, pointwise_regularizer=reg, name="sep_conv2"
-    )(x)
-    x = tf.keras.layers.BatchNormalization(name="bn2")(x)
-    x = tf.keras.layers.ReLU(name="relu2")(x)
-    x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool2")(x)
-
-    x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool3")(x)
-    x = tf.keras.layers.Flatten(name="flatten")(x)
-
-    x = tf.keras.layers.Dense(32, kernel_regularizer=reg, name="dense1")(x)
-    x = tf.keras.layers.BatchNormalization(name="bn3")(x)
-    x = tf.keras.layers.ReLU(name="relu3")(x)
-    x = tf.keras.layers.Dropout(DROPOUT, name="drop")(x)
-    feat = tf.keras.layers.Dense(16, activation="relu", kernel_regularizer=reg, name="latent_feat")(x)
-
-    out = tf.keras.layers.Dense(num_classes, activation="softmax", kernel_regularizer=reg, name="output")(feat)
-    return tf.keras.Model(inp, out, name="Depthwise_CNN")
-
-# 4. LSTM (~7.8k tham số)
 def build_lstm(input_dim=N_IN, num_classes=None):
-    """Tiny LSTM."""
+    """Tiny LSTM (32→16 units)."""
     num_classes = NUM_CLASSES if num_classes is None else num_classes
-    inp = tf.keras.Input(shape=(input_dim, 1), name="lstm_input")
     reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
+    inp = tf.keras.Input(shape=(input_dim, 1), name="lstm_input")
     x = tf.keras.layers.LSTM(32, return_sequences=True, name="lstm_1")(inp)
     x = tf.keras.layers.Dropout(DROPOUT, name="lstm_drop_1")(x)
     x = tf.keras.layers.LSTM(16, return_sequences=False, name="lstm_2")(x)
     x = tf.keras.layers.Dropout(DROPOUT, name="lstm_drop_2")(x)
-    feat = tf.keras.layers.Dense(16, activation="relu", kernel_regularizer=reg, name="latent_feat")(x)
-    out = tf.keras.layers.Dense(num_classes, activation="softmax", kernel_regularizer=reg, name="lstm_output")(feat)
+    x = tf.keras.layers.Dense(16, activation="relu", kernel_regularizer=reg, name="dense_shared")(x)
+    out = tf.keras.layers.Dense(num_classes, activation="softmax",
+                                kernel_regularizer=reg, name="lstm_output")(x)
     return tf.keras.Model(inp, out, name="LSTM")
 
-# 5. GRU (~6.1k tham số)
 def build_gru(input_dim=N_IN, num_classes=None):
-    """Tiny GRU."""
+    """Tiny GRU (32→16 units)."""
     num_classes = NUM_CLASSES if num_classes is None else num_classes
-    inp = tf.keras.Input(shape=(input_dim, 1), name="gru_input")
     reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
+    inp = tf.keras.Input(shape=(input_dim, 1), name="gru_input")
     x = tf.keras.layers.GRU(32, return_sequences=True, name="gru_1")(inp)
     x = tf.keras.layers.Dropout(DROPOUT, name="gru_drop_1")(x)
     x = tf.keras.layers.GRU(16, return_sequences=False, name="gru_2")(x)
     x = tf.keras.layers.Dropout(DROPOUT, name="gru_drop_2")(x)
-    feat = tf.keras.layers.Dense(16, activation="relu", kernel_regularizer=reg, name="latent_feat")(x)
-    out = tf.keras.layers.Dense(num_classes, activation="softmax", kernel_regularizer=reg, name="gru_output")(feat)
+    x = tf.keras.layers.Dense(16, activation="relu", kernel_regularizer=reg, name="dense_shared")(x)
+    out = tf.keras.layers.Dense(num_classes, activation="softmax",
+                                kernel_regularizer=reg, name="gru_output")(x)
     return tf.keras.Model(inp, out, name="GRU")
+
+def build_cnn(input_dim=N_IN, num_classes=None):
+    """Tiny 1D-CNN khớp kiến trúc deploy thực tế (fgo_ekf_tiny_cnn.keras).
+
+    Input(57) → Reshape(57,1)
+    Conv1D(16,k=5) → BN → ReLU → MaxPool(2)
+    Conv1D(32,k=3) → BN → ReLU → MaxPool(2)
+    Flatten(448) → Dense(32) → ReLU → Dropout → Dense(num_classes, softmax)
+    """
+    num_classes = NUM_CLASSES if num_classes is None else num_classes
+    reg = tf.keras.regularizers.l2(L2_REG) if L2_REG > 0 else None
+
+    inp = tf.keras.Input(shape=(input_dim,), name="cir_phy_input")
+    x = tf.keras.layers.Reshape((input_dim, 1), name="reshape")(inp)
+
+    x = tf.keras.layers.Conv1D(filters=16, kernel_size=5, padding="same",
+                                kernel_regularizer=reg, name="conv1")(x)
+    x = tf.keras.layers.BatchNormalization(name="bn1")(x)
+    x = tf.keras.layers.ReLU(name="relu1")(x)
+    x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool1")(x)
+
+    x = tf.keras.layers.Conv1D(filters=32, kernel_size=3, padding="same",
+                                kernel_regularizer=reg, name="conv2")(x)
+    x = tf.keras.layers.BatchNormalization(name="bn2")(x)
+    x = tf.keras.layers.ReLU(name="relu2")(x)
+    x = tf.keras.layers.MaxPool1D(pool_size=2, name="pool2")(x)
+
+    x = tf.keras.layers.Flatten(name="flatten")(x)
+    x = tf.keras.layers.Dense(32, kernel_regularizer=reg, name="dense_shared")(x)
+    x = tf.keras.layers.ReLU(name="relu3")(x)
+    x = tf.keras.layers.Dropout(DROPOUT, name="drop")(x)
+    out = tf.keras.layers.Dense(num_classes, activation="softmax",
+                                kernel_regularizer=reg, name="output")(x)
+    return tf.keras.Model(inp, out, name="CNN")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -210,6 +204,14 @@ def measure_latency_keras(model, sample_input, n_iters=300):
     t0 = time.perf_counter()
     for _ in range(n_iters):
         _ = model(sample_input, training=False)
+    return (time.perf_counter() - t0) / n_iters * 1000
+
+def measure_latency_sklearn(model, sample_input, n_iters=300):
+    for _ in range(30):
+        model.predict(sample_input)
+    t0 = time.perf_counter()
+    for _ in range(n_iters):
+        model.predict(sample_input)
     return (time.perf_counter() - t0) / n_iters * 1000
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -225,12 +227,12 @@ def bar_ylim(series_list, pad=3.0):
 # ══════════════════════════════════════════════════════════════════════════════
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(
-        description="So sánh 5 mô hình Tiny (MLP, CNN, Depthwise_CNN, LSTM, GRU) trên CIR.",
+        description="So sánh 6 mô hình (SVM, RF, XGB, LSTM, GRU, CNN) trên CIR 57 chiều.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""\
 Ví dụ:
   python3 Code/compare_models.py                 # học đủ nhãn của bộ dữ liệu
-  python3 Code/compare_models.py --labels 0,3    # chỉ LOS (0) và Wall (3)
+  python3 Code/compare_models.py --labels 0,1,4  # chỉ LOS, Board, Table
   python3 Code/compare_models.py --dry-run       # xem trước kích thước & tham số
 """)
     ap.add_argument("-l", "--labels", default=None, metavar="DS",
@@ -258,7 +260,7 @@ def main(argv=None):
     src = (f"{NUM_CLASSES} LỚP / {N_SESSIONS} PHIÊN ĐO" if N_SESSIONS != NUM_CLASSES
            else f"{NUM_CLASSES} FILE")
     print("=" * 80)
-    print(f"SO SÁNH 5 MÔ HÌNH TINY: MLP, CNN, Depthwise_CNN, LSTM, GRU TRÊN CIR")
+    print(f"SO SÁNH 6 MÔ HÌNH: SVM, RF, XGB, LSTM, GRU, CNN TRÊN CIR")
     print(f"Đặc trưng: {feat_desc}")
     print(f"{src}: {file_names}")
     if USE_PHY:
@@ -295,44 +297,32 @@ def main(argv=None):
     X_va = scaler.transform(X_va_raw).astype(np.float32)
     X_te = scaler.transform(X_te_raw).astype(np.float32)
 
-    # Định dạng 3D (N, N_IN, 1) cho CNN, Depthwise_CNN, LSTM, GRU
+    # Định dạng 3D (N, N_IN, 1) cho LSTM, GRU
     X_tr_3d = np.expand_dims(X_tr, axis=-1)
     X_va_3d = np.expand_dims(X_va, axis=-1)
     X_te_3d = np.expand_dims(X_te, axis=-1)
 
-    # Danh sách các mô hình
+    # ── Danh sách 6 mô hình ───────────────────────────────────────────────────
+    # kind: "sklearn" hoặc "keras"
+    # CNN nhận input 2D (N,57) vì có Reshape layer bên trong
+    sklearn_configs = []
+    if not HAS_XGB:
+        sk_names = ["SVM", "RF"]
+    else:
+        sk_names = ["SVM", "RF", "XGB"]
+
     models_config = [
-        {
-            "name": "MLP",
-            "builder": lambda: build_mlp(num_classes=sub.n),
-            "X_tr": X_tr, "X_va": X_va, "X_te": X_te,
-            "sample_input": X_te[:1]
-        },
-        {
-            "name": "CNN",
-            "builder": lambda: build_cnn(num_classes=sub.n),
-            "X_tr": X_tr_3d, "X_va": X_va_3d, "X_te": X_te_3d,
-            "sample_input": X_te_3d[:1]
-        },
-        {
-            "name": "Depthwise_CNN",
-            "builder": lambda: build_depthwise_cnn(num_classes=sub.n),
-            "X_tr": X_tr_3d, "X_va": X_va_3d, "X_te": X_te_3d,
-            "sample_input": X_te_3d[:1]
-        },
-        {
-            "name": "LSTM",
-            "builder": lambda: build_lstm(num_classes=sub.n),
-            "X_tr": X_tr_3d, "X_va": X_va_3d, "X_te": X_te_3d,
-            "sample_input": X_te_3d[:1]
-        },
-        {
-            "name": "GRU",
-            "builder": lambda: build_gru(num_classes=sub.n),
-            "X_tr": X_tr_3d, "X_va": X_va_3d, "X_te": X_te_3d,
-            "sample_input": X_te_3d[:1]
-        },
+        {"name": "SVM",  "kind": "sklearn", "builder": build_svm},
+        {"name": "RF",   "kind": "sklearn", "builder": build_rf},
+        {"name": "XGB",  "kind": "sklearn", "builder": build_xgb,  "skip": not HAS_XGB},
+        {"name": "LSTM", "kind": "keras",   "builder": lambda: build_lstm(num_classes=sub.n),
+         "X_tr": X_tr_3d, "X_va": X_va_3d, "X_te": X_te_3d, "sample_input": X_te_3d[:1]},
+        {"name": "GRU",  "kind": "keras",   "builder": lambda: build_gru(num_classes=sub.n),
+         "X_tr": X_tr_3d, "X_va": X_va_3d, "X_te": X_te_3d, "sample_input": X_te_3d[:1]},
+        {"name": "CNN",  "kind": "keras",   "builder": lambda: build_cnn(num_classes=sub.n),
+         "X_tr": X_tr,    "X_va": X_va,    "X_te": X_te,    "sample_input": X_te[:1]},
     ]
+    models_config = [c for c in models_config if not c.get("skip", False)]
 
     if args.dry_run:
         print(f"\n[DRY-RUN] Dừng trước khi huấn luyện — không ghi gì.")
@@ -340,9 +330,12 @@ def main(argv=None):
         print(f"  Dữ liệu  : Train {len(X_tr):,} | Val {len(X_va):,} | "
               f"Test {len(X_te):,} mẫu × {X_tr.shape[1]} đặc trưng")
         for cfg in models_config:
-            m = cfg["builder"]()
-            print(f"  {cfg['name']:<14}: vào {m.input_shape} → ra {m.output_shape} "
-                  f"({m.count_params():,} tham số, ~{m.count_params()*4/1024:.1f} KB)")
+            if cfg["kind"] == "keras":
+                m = cfg["builder"]()
+                print(f"  {cfg['name']:<6} [Keras  ]: vào {m.input_shape} → "
+                      f"{m.count_params():,} tham số (~{m.count_params()*4/1024:.1f} KB)")
+            else:
+                print(f"  {cfg['name']:<6} [sklearn]: (tham số phụ thuộc dữ liệu)")
         print(f"  Thư mục kết quả: {OUT_DIR}")
         return
 
@@ -355,56 +348,62 @@ def main(argv=None):
         print(f"▶ BẮT ĐẦU HUẤN LUYỆN MÔ HÌNH: {mname}")
         print("=" * 60)
 
-        tf.keras.backend.clear_session()
-        tf.keras.utils.set_random_seed(SEED)
+        # ── Sklearn (SVM / RF / XGB) ──────────────────────────────────────────
+        if cfg["kind"] == "sklearn":
+            model = cfg["builder"](num_classes=sub.n)
+            t_start = time.perf_counter()
+            model.fit(X_tr, y_tr)
+            train_time = time.perf_counter() - t_start
+            stopped_epoch = "-"
+            n_params = "-"
 
-        model = cfg["builder"]()
-        model.compile(
-            optimizer=tf.keras.optimizers.Adam(LR, clipnorm=1.0),
-            loss="sparse_categorical_crossentropy",
-            metrics=["accuracy"]
-        )
-        
-        n_params = model.count_params()
-        print(f"Kiến trúc {mname}: {n_params:,} tham số (~{n_params*4/1024:.1f} KB)")
+            preds = model.predict(X_te)
+            lat = measure_latency_sklearn(model, X_te[:1])
 
-        es = tf.keras.callbacks.EarlyStopping(
-            monitor="val_loss", patience=ES_PAT, min_delta=1e-5,
-            restore_best_weights=True, verbose=1
-        )
+        # ── Keras (LSTM / GRU / CNN) ──────────────────────────────────────────
+        else:
+            tf.keras.backend.clear_session()
+            tf.keras.utils.set_random_seed(SEED)
 
-        t_start = time.perf_counter()
-        history = model.fit(
-            cfg["X_tr"], y_tr,
-            validation_data=(cfg["X_va"], y_va),
-            epochs=EPOCHS,
-            batch_size=BATCH_SIZE,
-            callbacks=[es],
-            verbose=1,
-            class_weight=class_weight
-        )
-        train_time = time.perf_counter() - t_start
-        stopped_epoch = len(history.history["loss"])
+            model = cfg["builder"]()
+            model.compile(
+                optimizer=tf.keras.optimizers.Adam(LR, clipnorm=1.0),
+                loss="sparse_categorical_crossentropy",
+                metrics=["accuracy"]
+            )
+            n_params = model.count_params()
+            print(f"Kiến trúc {mname}: {n_params:,} tham số (~{n_params*4/1024:.1f} KB)")
 
-        # Dự đoán trên Test set
-        probs = model.predict(cfg["X_te"], batch_size=BATCH_SIZE, verbose=0)
-        preds = np.argmax(probs, axis=1)
+            es = tf.keras.callbacks.EarlyStopping(
+                monitor="val_loss", patience=ES_PAT, min_delta=1e-5,
+                restore_best_weights=True, verbose=1
+            )
+            t_start = time.perf_counter()
+            history = model.fit(
+                cfg["X_tr"], y_tr,
+                validation_data=(cfg["X_va"], y_va),
+                epochs=EPOCHS, batch_size=BATCH_SIZE,
+                callbacks=[es], verbose=1,
+                class_weight=class_weight
+            )
+            train_time = time.perf_counter() - t_start
+            stopped_epoch = len(history.history["loss"])
 
+            probs = model.predict(cfg["X_te"], batch_size=BATCH_SIZE, verbose=0)
+            preds = np.argmax(probs, axis=1)
+            lat = measure_latency_keras(model, cfg["sample_input"])
+
+        # ── Tính chỉ số chung ─────────────────────────────────────────────────
         acc = accuracy_score(y_te, preds) * 100
-        prec, rec, f1, _ = precision_recall_fscore_support(y_te, preds, average="macro")
-        prec_w, rec_w, f1_w, _ = precision_recall_fscore_support(y_te, preds, average="weighted")
-        
+        _, _, f1,   _ = precision_recall_fscore_support(y_te, preds, average="macro")
+        _, _, f1_w, _ = precision_recall_fscore_support(y_te, preds, average="weighted")
         cm = confusion_matrix(y_te, preds)
         cms[mname] = cm
 
-        # Độ chính xác từng class
         class_accs = {}
         for c_idx, c_name in enumerate(sub.names):
             total_c = np.sum(y_te == c_idx)
-            corr_c  = cm[c_idx, c_idx]
-            class_accs[c_name] = (corr_c / total_c) * 100 if total_c else 0.0
-
-        lat = measure_latency_keras(model, cfg["sample_input"])
+            class_accs[c_name] = (cm[c_idx, c_idx] / total_c * 100) if total_c else 0.0
 
         print(f"→ Kết quả {mname}:")
         print(f"   Accuracy:        {acc:.2f}%")
@@ -412,7 +411,8 @@ def main(argv=None):
         for c_name, c_acc in class_accs.items():
             print(f"   {c_name + ' Acc:':<17}{c_acc:.2f}%")
         print(f"   Latency:         {lat:.3f} ms / sample")
-        print(f"   Train time:      {train_time:.1f} s ({stopped_epoch} epochs)")
+        print(f"   Train time:      {train_time:.1f} s"
+              + (f" ({stopped_epoch} epochs)" if stopped_epoch != "-" else ""))
 
         row = {
             "Model":           mname,
@@ -441,7 +441,7 @@ def main(argv=None):
     df_res.to_csv(csv_path, index=False)
 
     print("\n" + "=" * 80)
-    print("BẢNG TỔNG HỢP SO SÁNH 5 MÔ HÌNH")
+    print("BẢNG TỔNG HỢP SO SÁNH 6 MÔ HÌNH: SVM, RF, XGB, LSTM, GRU, CNN")
     print("=" * 80)
     print(df_res.to_string(index=False))
     print("=" * 80)

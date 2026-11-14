@@ -195,6 +195,8 @@ def main():
     parser.add_argument("--turn-pulse", type=float, default=0.65, help="Thời lượng giữ lệnh xoay (giây, mặc định 0.65s giống make terminal)")
     parser.add_argument("--no-teleop", action="store_true", help="Tắt tính năng điều khiển xe bằng bàn phím")
     parser.add_argument("--no-classify", action="store_true", help="Chạy chế độ chỉ hồi quy Bias (Regression Only), bỏ qua nhánh phân loại NLOS (Ablation w/o Classification)")
+    parser.add_argument("--ui-telemetry-host", type=str, default="100.68.95.86", help="IP máy tính nhận Telemetry UDP (mặc định: 100.68.95.86)")
+    parser.add_argument("--ui-telemetry-port", type=int, default=9876, help="Port UDP máy tính nhận Telemetry (mặc định: 9876)")
     args = parser.parse_args()
 
     if args.output:
@@ -509,6 +511,28 @@ def main():
                 cycle_count += 1
                 fps = total_records / max(1e-3, now - start_time)
                 t_str = datetime.fromtimestamp(recv_time).strftime("%H:%M:%S.%f")[:-4]
+
+                if args.ui_telemetry_host:
+                    try:
+                        import json, socket
+                        if not hasattr(main, "_telem_sock"):
+                            main._telem_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+                        telem_data = {
+                            "t": now,
+                            "x": float(cur_pos[0]),
+                            "y": float(cur_pos[1]),
+                            "lse_x": float(lse_x),
+                            "lse_y": float(lse_y),
+                            "v": float(cur_v),
+                            "yaw": float(cur_deg),
+                            "nav_status": "REALTIME_TRACKING"
+                        }
+                        main._telem_sock.sendto(
+                            json.dumps(telem_data).encode("utf-8"),
+                            (args.ui_telemetry_host, args.ui_telemetry_port)
+                        )
+                    except Exception:
+                        pass
 
                 x_mm = cur_pos[0]
                 y_mm = cur_pos[1]

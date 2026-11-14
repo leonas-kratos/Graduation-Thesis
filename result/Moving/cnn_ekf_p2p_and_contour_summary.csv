@@ -1,0 +1,10 @@
+Quỹ đạo,Method,P2P_MAE_mm,P2P_RMSE_mm,Contour_MAE_mm,Contour_RMSE_mm,Contour_P90_mm,Contour_Max_mm
+Square 2400x3618mm,Baseline EKF,313.48,331.5,191.28,212.11,296.43,457.58
+Square 2400x3618mm,EKF + SF,483.38,546.36,230.94,262.33,403.16,574.77
+Square 2400x3618mm,CNN-EKF (Đề xuất),255.02,288.61,81.97,105.03,156.33,405.11
+Rectangle 8294x3609mm,Baseline EKF,308.28,337.38,143.22,170.76,272.19,470.26
+Rectangle 8294x3609mm,EKF + SF,366.57,437.94,213.4,264.44,351.64,862.23
+Rectangle 8294x3609mm,CNN-EKF (Đề xuất),176.22,217.84,90.94,120.68,186.74,465.29
+Board Rectangle (Obstacle 3&4),Baseline EKF,317.2,353.05,157.34,188.61,308.73,449.45
+Board Rectangle (Obstacle 3&4),EKF + SF,309.71,365.48,135.26,169.13,306.13,421.09
+Board Rectangle (Obstacle 3&4),CNN-EKF (Đề xuất),216.69,258.24,108.55,130.56,219.86,335.25

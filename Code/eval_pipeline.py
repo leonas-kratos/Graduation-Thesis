@@ -29,6 +29,7 @@ Kiến trúc hoàn chỉnh bao gồm 3 tầng:
 from pathlib import Path
 import re
 import sys
+import subprocess
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -39,7 +40,193 @@ from sklearn.preprocessing import StandardScaler
 from scipy.optimize import least_squares
 
 sys.path.append("Code")
-from exp_kalmannet import GRUKalmanNet, train_kalmannet, run_kalmannet_trajectory
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Cấu hình Background Map (315G2.drawio.pdf) — dùng chung với plot_trajectories
+# ─────────────────────────────────────────────────────────────────────────────
+HERE = Path(__file__).resolve().parent
+PDF_BG_NAME = "315G2.drawio.pdf"
+BG_CACHE_SVG = HERE / "315G2.svg"
+
+BG_EXTENT_M = [-1.2500, 11.6264, -1.0500, 6.9008]
+SVG_WIDTH_PT  = 3427.9199
+SVG_HEIGHT_PT = 2117.04
+
+METHOD_COLORS = {
+    "1. LSE":                  "#e74c3c",
+    "2. CNN-LSE":              "#e67e22",
+    "3. EKF":                  "#3498db",
+    "4. CNN-EKF (R const)":    "#9b59b6",
+    "5. CNN-EKF (R adaptive)": "#27ae60",
+}
+METHOD_DASH = {
+    "1. LSE":                  "12,8",
+    "2. CNN-LSE":              "6,4,2,4",
+    "3. EKF":                  "6,4,2,4",
+    "4. CNN-EKF (R const)":    "10,6",
+    "5. CNN-EKF (R adaptive)": "",        # liền nét
+}
+METHOD_LW = {
+    "1. LSE":                  5.5,
+    "2. CNN-LSE":              5.5,
+    "3. EKF":                  5.5,
+    "4. CNN-EKF (R const)":    6.5,
+    "5. CNN-EKF (R adaptive)": 7.5,
+}
+
+
+def _get_svg_base():
+    """Trả về nội dung SVG 315G2 (convert từ PDF nếu cần)."""
+    if not BG_CACHE_SVG.exists():
+        pdf_path = HERE / PDF_BG_NAME
+        if pdf_path.exists():
+            try:
+                subprocess.run(["pdftocairo", "-svg", str(pdf_path), str(BG_CACHE_SVG)], check=True)
+            except Exception as e:
+                print(f"⚠️ Lỗi convert PDF sang SVG: {e}")
+                return None
+    if BG_CACHE_SVG.exists():
+        return BG_CACHE_SVG.read_text(encoding="utf-8")
+    return None
+
+
+def _svg_coord(xm, ym):
+    """Chuyển tọa độ mét sang pixel SVG."""
+    W_m = BG_EXTENT_M[1] - BG_EXTENT_M[0]
+    H_m = BG_EXTENT_M[3] - BG_EXTENT_M[2]
+    xs = (xm - BG_EXTENT_M[0]) * (SVG_WIDTH_PT / W_m)
+    ys = (BG_EXTENT_M[3] - ym) * (SVG_HEIGHT_PT / H_m)
+    return xs, ys
+
+
+def _export_traj_pdf(svg_base, gt_pts_mm, ests_mm, anchors_mm,
+                     traj_label, stats_dict, pdf_out: Path):
+    """
+    Ghép quỹ đạo Ground Truth + ước lượng vào bản vẽ vector 315G2 → PDF.
+    gt_pts_mm   : Nx2 array điểm GT (mm)
+    ests_mm     : dict name -> Nx2 array (mm)
+    anchors_mm  : dict aid -> (x,y) mm
+    """
+    overlay = ['<g id="eval_traj_layer" font-family="-apple-system, sans-serif">']
+
+    # 1. Ground Truth (nét đứt đen, đường đi thực tế)
+    pts_gt = [_svg_coord(p[0] / 1000.0, p[1] / 1000.0) for p in gt_pts_mm]
+    d_gt = "M " + " L ".join(f"{x:.2f},{y:.2f}" for x, y in pts_gt)
+    overlay.append(
+        f'<path d="{d_gt}" stroke="#000000" stroke-width="8" '
+        f'stroke-dasharray="24,14" fill="none" />'
+    )
+
+    # 2. Các thuật toán ước lượng
+    for name, xy in ests_mm.items():
+        c   = METHOD_COLORS.get(name, "#1f77b4")
+        lw  = METHOD_LW.get(name, 5.5)
+        da  = METHOD_DASH.get(name, "")
+        pts = [_svg_coord(p[0] / 1000.0, p[1] / 1000.0) for p in xy]
+        d_k = "M " + " L ".join(f"{x:.2f},{y:.2f}" for x, y in pts)
+        da_attr = f'stroke-dasharray="{da}"' if da else ""
+        overlay.append(
+            f'<path d="{d_k}" stroke="{c}" stroke-width="{lw}" '
+            f'{da_attr} fill="none" />'
+        )
+
+    # 3. Anchors UWB
+    for aid, (ax, ay) in anchors_mm.items():
+        sx, sy = _svg_coord(ax / 1000.0, ay / 1000.0)
+        overlay.append(
+            f'<rect x="{sx-18:.2f}" y="{sy-18:.2f}" width="36" height="36" '
+            f'fill="#dc2626" stroke="#000000" stroke-width="3" />'
+        )
+        overlay.append(
+            f'<text x="{sx+24:.2f}" y="{sy+10:.2f}" fill="#dc2626" '
+            f'font-size="36px" font-weight="bold">{aid}</text>'
+        )
+
+    # 4. Chú thích — 2 hàng: GT + hàng 1 ở trên, hàng 2 ở dưới
+    # Ước tính độ rộng mỗi ký tự ~14.5px ở font-size 26px (SVG pt)
+    CHAR_W   = 14.5
+    LINE_W   = 80    # chiều dài đoạn gạch
+    PAD_L    = 20    # khoảng cách gạch → text
+    ITEM_GAP = 30    # khoảng cách thêm giữa các item
+
+    def _item_w(label):
+        return LINE_W + PAD_L + int(len(label) * CHAR_W) + ITEM_GAP
+
+    # Xây danh sách item: (label, color, dash, lw)
+    items = []
+    gt_label = "Đường đi thực tế"
+    items.append((gt_label, "#000000", "16,10", 6))
+    for name, _ in ests_mm.items():
+        short = name.split(". ")[-1]
+        rmse_str = f" ({stats_dict[name]['rmse_cm']:.1f} cm)" if name in stats_dict else ""
+        label = short + rmse_str
+        c  = METHOD_COLORS.get(name, "#1f77b4")
+        da = METHOD_DASH.get(name, "")
+        lw = METHOD_LW.get(name, 5.5)
+        items.append((label, c, da, lw))
+
+    # Chia 2 hàng: hàng 1 = GT + nửa đầu methods, hàng 2 = nửa sau
+    mid = (len(items) + 1) // 2
+    rows = [items[:mid], items[mid:]]
+
+    ROW_H    = 68    # chiều cao mỗi hàng
+    PADDING  = 28    # padding trái/phải của box
+    n_rows   = 2 if rows[1] else 1
+    row_widths = [
+        PADDING + sum(_item_w(lbl) for lbl, *_ in row) + PADDING
+        for row in rows if row
+    ]
+    box_w = max(row_widths)
+    box_h = n_rows * ROW_H + 24
+
+    legend_x = max(200, (SVG_WIDTH_PT - box_w) // 2)
+    legend_y = 55
+
+    overlay.append(
+        f'<rect x="{legend_x}" y="{legend_y}" width="{box_w}" height="{box_h}" '
+        f'rx="12" fill="#ffffff" opacity="0.94" stroke="#cccccc" stroke-width="2" />'
+    )
+
+    for r_idx, row in enumerate(rows):
+        if not row:
+            continue
+        cy = legend_y + 18 + r_idx * ROW_H  # baseline Y của hàng
+        cx = legend_x + PADDING
+        for label, c, da, lw_item in row:
+            da_attr = f'stroke-dasharray="{da}"' if da else ""
+            is_gt   = (label == gt_label)
+            fw      = "normal" if is_gt else "bold"
+            overlay.append(
+                f'<line x1="{cx}" y1="{cy+22}" x2="{cx+LINE_W}" y2="{cy+22}" '
+                f'stroke="{c}" stroke-width="{lw_item}" {da_attr} />'
+            )
+            overlay.append(
+                f'<text x="{cx+LINE_W+PAD_L}" y="{cy+30}" '
+                f'font-size="26px" font-weight="{fw}" fill="{c}">{label}</text>'
+            )
+            cx += _item_w(label)
+
+    overlay.append("</g>")
+
+    idx = svg_base.rfind("</svg>")
+    merged_svg = svg_base[:idx] + "\n".join(overlay) + "\n</svg>"
+
+    tmp_svg = pdf_out.with_suffix(".tmp.svg")
+    tmp_svg.write_text(merged_svg, encoding="utf-8")
+    try:
+        subprocess.run(
+            ["rsvg-convert", "-f", "pdf", "-o", str(pdf_out), str(tmp_svg)],
+            check=True
+        )
+        subprocess.run(
+            ["rsvg-convert", "-f", "png", "-w", "2800",
+             "-o", str(pdf_out.with_suffix(".png")), str(tmp_svg)],
+            check=True
+        )
+    except Exception as e:
+        print(f"⚠️ Lỗi render vector: {e}")
+    finally:
+        tmp_svg.unlink(missing_ok=True)
 
 SEED = 456
 tf.keras.utils.set_random_seed(SEED)
@@ -508,10 +695,10 @@ def compute_los_prioritized_consensus(state, P_cov, anchor_keys, anchors, correc
     return c_weights
 
 
-def run_cnn_ekf_tracking(cycles, anchor_keys, anchors, init_pos, model=None, scaler=None, use_sf=True, use_consensus=True, prioritize_los=True):
+def run_cnn_ekf_tracking(cycles, anchor_keys, anchors, init_pos, model=None, scaler=None, use_sf=True, use_consensus=True, prioritize_los=True, use_plos_adaptive=False):
     state = np.array(init_pos, dtype=np.float64)
     P = np.eye(2, dtype=np.float64) * 200.0
-    Q_base = np.eye(2, dtype=np.float64) * 10.0
+    Q_base = np.eye(2, dtype=np.float64) * 45.0
     R_base = 120.0**2
 
     # Batch pre-compute AI predictions for extreme speed
@@ -562,9 +749,9 @@ def run_cnn_ekf_tracking(cycles, anchor_keys, anchors, init_pos, model=None, sca
             dx = v * np.cos(theta_rad) * dt
             dy = v * np.sin(theta_rad) * dt
             state = state + np.array([dx, dy])
-            Q_k = Q_base * (1.0 + (v / 100.0)**2) * (dt / 0.05)
+            Q_k = Q_base * (1.0 + (v / 100.0)**2)
         else:
-            Q_k = Q_base * 4.0 * (dt / 0.05)
+            Q_k = Q_base * 4.0
 
         P = P + Q_k
 
@@ -607,7 +794,12 @@ def run_cnn_ekf_tracking(cycles, anchor_keys, anchors, init_pos, model=None, sca
             H = (state - pa) / pred_dist
             H = H.reshape(1, 2)
             c_factor = c_weights[aid]
-            R_k = R_base / max(1e-3, c_factor)
+            if use_plos_adaptive and model is not None:
+                p_los = p_los_dict[aid]
+                gamma_los = 1.0 + 3.0 * (1.0 - p_los)
+            else:
+                gamma_los = 1.0
+            R_k = R_base * gamma_los / max(1e-3, c_factor)
 
             z = corrected_ranges[aid]
             y_res = z - pred_dist
@@ -635,6 +827,30 @@ def run_lse_tracking(cycles, anchor_keys, anchors):
         p_est = res.x
         positions.append(p_est)
         prev_pos = p_est
+    return np.array(positions)
+
+
+def run_cnn_lse_tracking(cycles, anchor_keys, anchors, model, scaler):
+    """CNN bias correction + Nonlinear LSE (không EKF)."""
+    flat_feats, pairs = [], []
+    for k in range(len(cycles)):
+        for aid in anchor_keys:
+            flat_feats.append(cycles[k]["features"][aid])
+            pairs.append((k, aid))
+    flat_scaled = scaler.transform(np.array(flat_feats, dtype=np.float32))
+    preds = model.predict(flat_scaled, batch_size=1024, verbose=0)
+    b_preds = preds[0] if isinstance(preds, (list, tuple)) else preds
+    ai_bias = {pair: float(b_preds[i][0]) for i, pair in enumerate(pairs)}
+
+    positions, prev_pos = [], None
+    for k, c in enumerate(cycles):
+        corrected = {aid: max(10.0, c["ranges_2d"][aid] - ai_bias[(k, aid)]) for aid in anchor_keys}
+        init = solve_linear_lse(anchor_keys, anchors, corrected) if prev_pos is None else prev_pos
+        def residuals(p, corr=corrected):
+            return [np.linalg.norm(p - anchors[a]) - corr[a] for a in anchor_keys]
+        res = least_squares(residuals, init, method="lm", max_nfev=50)
+        positions.append(res.x)
+        prev_pos = res.x
     return np.array(positions)
 
 
@@ -718,48 +934,63 @@ def plot_p2p_evaluation(output_dir: Path, loop_name: str, loop_info: dict, ancho
     P5 = loop_info.get("p5", None)
 
     METHOD_STYLES = {
-        "1. Baseline EKF": ("#e74c3c", "--", 1.5),
-        "2. EKF + SF": ("#3498db", "-.", 1.7),
-        "3. KalmanNet (IEEE TSP 2022)": ("#9b59b6", ":", 1.9),
-        "4. CNN-SF-EKF (Không Consensus)": ("#e67e22", "--", 2.0),
-        "5. FGO-EKF (Đề xuất: Có Consensus)": ("#27ae60", "-", 2.5)
+        "1. LSE":                  ("#e74c3c", "--",  1.5),
+        "2. CNN-LSE":              ("#e67e22", "-.",  1.7),
+        "3. EKF":                  ("#3498db", "-.",  1.7),
+        "4. CNN-EKF (R const)":    ("#9b59b6", "--",  2.0),
+        "5. CNN-EKF (R adaptive)": ("#27ae60", "-",   2.5),
     }
 
     p2p_errors = {}
     for name, pos in methods_dict.items():
         p2p_errors[name] = np.linalg.norm(pos - gt_loop, axis=1)
 
-    # 1. Trajectory 2D Comparison
-    plt.figure(figsize=(11, 7), dpi=300)
-    plt.plot([0, 10236, 10236, 0, 0], [0, 0, 5909, 5909, 0], "k--", alpha=0.3, label="Phòng 315-G2 (10.2m x 5.9m)")
-    for aid, pos in anchors.items():
-        plt.scatter(pos[0], pos[1], marker="^", s=180, c="red", edgecolors="black", zorder=5)
-        plt.text(pos[0] + 100, pos[1] + 100, f"{aid.upper()}", fontsize=9, weight="bold", color="darkred")
+    # Tính stats để truyền vào legend vector
+    stats_p2p = {
+        name: {"rmse_cm": float(np.sqrt(np.mean(p2p_errors[name]**2))) / 10.0}
+        for name in methods_dict
+    }
 
-    if P5 is not None:
-        rect_x = [P1[0], P2[0], P3[0], P4[0], P5[0]]
-        rect_y = [P1[1], P2[1], P3[1], P4[1], P5[1]]
+    # 1. Quỹ đạo 2D — vector background 315G2
+    svg_base = _get_svg_base()
+    if svg_base is not None:
+        pdf_out = output_dir / "quy_dao_2d.pdf"
+        _export_traj_pdf(svg_base, gt_loop, methods_dict, anchors,
+                         loop_name, stats_p2p, pdf_out)
+        print(f"  📄 Quỹ đạo vector: {pdf_out}")
     else:
-        rect_x = [P1[0], P2[0], P3[0], P4[0], P1[0]]
-        rect_y = [P1[1], P2[1], P3[1], P4[1], P1[1]]
-    plt.plot(rect_x, rect_y, "k-", linewidth=3.2, label=f"Ground Truth ({int(loop_info['dim_x'])}x{int(loop_info['dim_y'])} mm)", zorder=4)
+        # Fallback matplotlib nếu không có file PDF
+        plt.figure(figsize=(11, 7), dpi=300)
+        plt.plot([0, 10236, 10236, 0, 0], [0, 0, 5909, 5909, 0],
+                 "k--", alpha=0.3, label="Phòng 315-G2")
+        for aid, pos in anchors.items():
+            plt.scatter(pos[0], pos[1], marker="^", s=180, c="red",
+                        edgecolors="black", zorder=5)
+            plt.text(pos[0] + 100, pos[1] + 100, f"{aid.upper()}",
+                     fontsize=9, weight="bold", color="darkred")
+        if P5 is not None:
+            rect_x = [P1[0], P2[0], P3[0], P4[0], P5[0]]
+            rect_y = [P1[1], P2[1], P3[1], P4[1], P5[1]]
+        else:
+            rect_x = [P1[0], P2[0], P3[0], P4[0], P1[0]]
+            rect_y = [P1[1], P2[1], P3[1], P4[1], P1[1]]
+        plt.plot(rect_x, rect_y, "k-", linewidth=3.2,
+                 label="Đường đi thực tế", zorder=4)
+        for name, pos in methods_dict.items():
+            col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
+            plt.plot(pos[:, 0], pos[:, 1], color=col, linestyle=ls,
+                     linewidth=lw, label=name)
+        plt.xlabel("Tọa độ X (mm)", fontsize=11)
+        plt.ylabel("Tọa độ Y (mm)", fontsize=11)
+        plt.xlim(-500, 11000)
+        plt.ylim(-500, 6500)
+        plt.grid(True, linestyle=":", alpha=0.6)
+        plt.legend(loc="upper right", framealpha=0.9)
+        plt.tight_layout()
+        plt.savefig(output_dir / "quy_dao_2d.png", dpi=300)
+        plt.close()
 
-    for name, pos in methods_dict.items():
-        col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
-        plt.plot(pos[:, 0], pos[:, 1], color=col, linestyle=ls, linewidth=lw, label=name)
-
-    plt.title(f"Quỹ đạo 2D định vị thực tế (Point-to-Point) - {loop_name}", fontsize=13, weight="bold", pad=12)
-    plt.xlabel("Tọa độ X (mm)", fontsize=11)
-    plt.ylabel("Tọa độ Y (mm)", fontsize=11)
-    plt.xlim(-500, 11000)
-    plt.ylim(-500, 6500)
-    plt.grid(True, linestyle=":", alpha=0.6)
-    plt.legend(loc="upper right", framealpha=0.9)
-    plt.tight_layout()
-    plt.savefig(output_dir / "trajectory_2d_comparison.png", dpi=300)
-    plt.close()
-
-    # 2. Error CDF Distribution
+    # 2. CDF sai số P2P
     plt.figure(figsize=(9, 6), dpi=300)
     for name, err in p2p_errors.items():
         col, ls, _ = METHOD_STYLES.get(name, ("blue", "-", 1.5))
@@ -767,85 +998,83 @@ def plot_p2p_evaluation(output_dir: Path, loop_name: str, loop_info: dict, ancho
         cdf = np.arange(1, len(s_err) + 1) / len(s_err)
         rmse_val = np.sqrt(np.mean(err**2))
         med_val = np.median(err)
-        plt.plot(s_err, cdf, label=f"{name} (Med: {med_val:.1f}mm, RMSE: {rmse_val:.1f}mm)", color=col, linestyle=ls, linewidth=2.2)
-
-    plt.title(f"Hàm phân bố tích lũy sai số Point-to-Point (CDF) - {loop_name}", fontsize=13, weight="bold", pad=12)
-    plt.xlabel("Sai số Point-to-Point (mm)", fontsize=11)
-    plt.ylabel("Xác suất tích lũy P(Error <= x)", fontsize=11)
+        short = name.split(". ")[-1]
+        plt.plot(s_err, cdf,
+                 label=f"{short}  Med={med_val:.0f} mm  RMSE={rmse_val:.0f} mm",
+                 color=col, linestyle=ls, linewidth=2.2)
+    plt.xlabel("Sai số (mm)", fontsize=12)
+    plt.ylabel("CDF", fontsize=12)
     plt.grid(True, linestyle=":", alpha=0.6)
-    plt.legend(loc="lower right")
+    plt.legend(loc="lower right", fontsize=9)
     plt.tight_layout()
-    plt.savefig(output_dir / "p2p_error_cdf.png", dpi=300)
-    plt.savefig(output_dir / "error_cdf_distribution.png", dpi=300)
+    plt.savefig(output_dir / "cdf_sai_so_p2p.png", dpi=300)
     plt.close()
 
-    # 3. Error Over Time
+    # 3. Sai số theo thời gian
     plt.figure(figsize=(11, 5.5), dpi=300)
     for name, err in p2p_errors.items():
         col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
-        plt.plot(time_axis, err, color=col, linestyle=ls, linewidth=lw, label=name)
+        short = name.split(". ")[-1]
+        plt.plot(time_axis, err, color=col, linestyle=ls, linewidth=lw, label=short)
     plt.xlabel("Thời gian (giây)", fontsize=11)
-    plt.ylabel("Sai số Point-to-Point (mm)", fontsize=11)
-    plt.title(f"Biến thiên sai số Point-to-Point theo thời gian ({loop_name})", fontsize=13, weight="bold")
+    plt.ylabel("Sai số (mm)", fontsize=11)
     plt.grid(True, linestyle=":", alpha=0.6)
     plt.legend(loc="upper right")
     plt.tight_layout()
-    plt.savefig(output_dir / "p2p_error_over_time.png", dpi=300)
-    plt.savefig(output_dir / "error_over_time.png", dpi=300)
+    plt.savefig(output_dir / "sai_so_theo_thoi_gian_p2p.png", dpi=300)
     plt.close()
 
-    # 4. Tracking X(t) and Y(t)
+    # 4. Bám tọa độ X(t) và Y(t)
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 8), dpi=300, sharex=True)
-    ax1.plot(time_axis, gt_loop[:, 0], "k-", linewidth=2.5, label="Ground Truth X(t)")
+    ax1.plot(time_axis, gt_loop[:, 0], "k-", linewidth=2.5, label="Đường đi thực tế X(t)")
     for name, pos in methods_dict.items():
         col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
-        ax1.plot(time_axis, pos[:, 0], color=col, linestyle=ls, linewidth=lw, label=name)
+        ax1.plot(time_axis, pos[:, 0], color=col, linestyle=ls, linewidth=lw,
+                 label=name.split(". ")[-1])
     ax1.set_ylabel("Tọa độ X (mm)", fontsize=11)
-    ax1.set_title(f"Bám tọa độ X(t) và Y(t) ({loop_name})", fontsize=13, weight="bold")
     ax1.grid(True, linestyle=":", alpha=0.6)
-    ax1.legend(loc="upper left")
+    ax1.legend(loc="upper left", fontsize=9)
 
-    ax2.plot(time_axis, gt_loop[:, 1], "k-", linewidth=2.5, label="Ground Truth Y(t)")
+    ax2.plot(time_axis, gt_loop[:, 1], "k-", linewidth=2.5, label="Đường đi thực tế Y(t)")
     for name, pos in methods_dict.items():
         col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
-        ax2.plot(time_axis, pos[:, 1], color=col, linestyle=ls, linewidth=lw, label=name)
+        ax2.plot(time_axis, pos[:, 1], color=col, linestyle=ls, linewidth=lw,
+                 label=name.split(". ")[-1])
     ax2.set_xlabel("Thời gian (giây)", fontsize=11)
     ax2.set_ylabel("Tọa độ Y (mm)", fontsize=11)
     ax2.grid(True, linestyle=":", alpha=0.6)
-    ax2.legend(loc="upper right")
+    ax2.legend(loc="upper right", fontsize=9)
     plt.tight_layout()
-    plt.savefig(output_dir / "tracking_xy_time.png", dpi=300)
+    plt.savefig(output_dir / "bam_toa_do_xy_theo_t.png", dpi=300)
     plt.close()
 
-    # 5. Metrics Bar Chart
-    plt.figure(figsize=(11, 5.5), dpi=300)
+    # 5. Biểu đồ cột MAE/RMSE
     labels = list(methods_dict.keys())
     short_labels = [k.split(". ")[-1] for k in labels]
-    mae_vals = [np.mean(p2p_errors[m]) for m in labels]
+    mae_vals  = [np.mean(p2p_errors[m]) for m in labels]
     rmse_vals = [np.sqrt(np.mean(p2p_errors[m]**2)) for m in labels]
 
+    plt.figure(figsize=(11, 5.5), dpi=300)
     x = np.arange(len(labels))
     width = 0.35
-    plt.bar(x - width/2, mae_vals, width, label="MAE (mm)", color="#3498db", edgecolor="black")
+    plt.bar(x - width/2, mae_vals,  width, label="MAE (mm)",  color="#3498db", edgecolor="black")
     plt.bar(x + width/2, rmse_vals, width, label="RMSE (mm)", color="#e74c3c", edgecolor="black")
-    plt.ylabel("Sai số Point-to-Point (mm)", fontsize=11)
-    plt.title(f"So sánh định lượng Point-to-Point MAE và RMSE ({loop_name})", fontsize=13, weight="bold", pad=12)
+    plt.ylabel("Sai số (mm)", fontsize=11)
     plt.xticks(x, short_labels, fontsize=10, weight="bold", rotation=10)
     plt.grid(axis="y", linestyle=":", alpha=0.7)
     plt.legend()
     plt.tight_layout()
-    plt.savefig(output_dir / "p2p_metrics_bar_chart.png", dpi=300)
-    plt.savefig(output_dir / "metrics_bar_chart.png", dpi=300)
+    plt.savefig(output_dir / "bieu_do_cot_p2p.png", dpi=300)
     plt.close()
 
-    # 6. Save CSVs
-    est_dict = {"time_sec": time_axis, "GT_X": gt_loop[:, 0], "GT_Y": gt_loop[:, 1]}
+    # 6. Lưu CSV
+    est_dict = {"thoi_gian_s": time_axis, "GT_X": gt_loop[:, 0], "GT_Y": gt_loop[:, 1]}
     for name, pos in methods_dict.items():
         tag = name.split(". ")[-1].replace(" ", "_").replace("(", "").replace(")", "").replace(":", "")
-        est_dict[f"{tag}_X"] = pos[:, 0]
-        est_dict[f"{tag}_Y"] = pos[:, 1]
+        est_dict[f"{tag}_X"]   = pos[:, 0]
+        est_dict[f"{tag}_Y"]   = pos[:, 1]
         est_dict[f"{tag}_Err"] = p2p_errors[name]
-    pd.DataFrame(est_dict).to_csv(output_dir / "trajectory_estimates.csv", index=False)
+    pd.DataFrame(est_dict).to_csv(output_dir / "uoc_luong_quy_dao.csv", index=False)
 
     summary_records = []
     for name in labels:
@@ -853,14 +1082,13 @@ def plot_p2p_evaluation(output_dir: Path, loop_name: str, loop_info: dict, ancho
         summary_records.append({
             "Quỹ đạo": loop_name,
             "Method": name.split(". ")[-1],
-            "MAE_mm": float(np.mean(err)),
-            "RMSE_mm": float(np.sqrt(np.mean(err**2))),
-            "Max_mm": float(np.max(err)),
-            "P90_mm": float(np.percentile(err, 90)),
+            "MAE_mm":    float(np.mean(err)),
+            "RMSE_mm":   float(np.sqrt(np.mean(err**2))),
+            "Max_mm":    float(np.max(err)),
+            "P90_mm":    float(np.percentile(err, 90)),
             "Median_mm": float(np.median(err))
         })
-    pd.DataFrame(summary_records).to_csv(output_dir / "p2p_metrics_summary.csv", index=False)
-    pd.DataFrame(summary_records).to_csv(output_dir / "metrics_summary.csv", index=False)
+    pd.DataFrame(summary_records).to_csv(output_dir / "chi_so_p2p.csv", index=False)
     return summary_records
 
 
@@ -871,48 +1099,64 @@ def plot_contour_evaluation(output_dir: Path, loop_name: str, loop_info: dict, a
     P5 = loop_info.get("p5", None)
 
     METHOD_STYLES = {
-        "1. Baseline EKF": ("#e74c3c", "--", 1.5),
-        "2. EKF + SF": ("#3498db", "-.", 1.7),
-        "3. KalmanNet (IEEE TSP 2022)": ("#9b59b6", ":", 1.9),
-        "4. CNN-SF-EKF (Không Consensus)": ("#e67e22", "--", 2.0),
-        "5. FGO-EKF (Đề xuất: Có Consensus)": ("#27ae60", "-", 2.5)
+        "1. LSE":                  ("#e74c3c", "--",  1.5),
+        "2. CNN-LSE":              ("#e67e22", "-.",  1.7),
+        "3. EKF":                  ("#3498db", "-.",  1.7),
+        "4. CNN-EKF (R const)":    ("#9b59b6", "--",  2.0),
+        "5. CNN-EKF (R adaptive)": ("#27ae60", "-",   2.5),
     }
 
     contour_errors = {}
     for name, pos in methods_dict.items():
         contour_errors[name] = np.array([dist_to_rect(p, P1, P2, P3, P4, P5) for p in pos])
 
-    # 1. Contour Trajectory 2D (Bám sát chu vi)
-    plt.figure(figsize=(11, 7), dpi=300)
-    plt.plot([0, 10236, 10236, 0, 0], [0, 0, 5909, 5909, 0], "k--", alpha=0.3, label="Phòng 315-G2 (10.2m x 5.9m)")
-    for aid, pos in anchors.items():
-        plt.scatter(pos[0], pos[1], marker="^", s=180, c="red", edgecolors="black", zorder=5)
-        plt.text(pos[0] + 100, pos[1] + 100, f"{aid.upper()}", fontsize=9, weight="bold", color="darkred")
+    # Tính stats để truyền vào legend vector
+    stats_contour = {
+        name: {"rmse_cm": float(np.sqrt(np.mean(contour_errors[name]**2))) / 10.0}
+        for name in methods_dict
+    }
 
+    # Ground Truth polyline (đường đi thực tế)
     if P5 is not None:
-        rect_x = [P1[0], P2[0], P3[0], P4[0], P5[0]]
-        rect_y = [P1[1], P2[1], P3[1], P4[1], P5[1]]
+        gt_pts = np.array([P1, P2, P3, P4, P5])
     else:
-        rect_x = [P1[0], P2[0], P3[0], P4[0], P1[0]]
-        rect_y = [P1[1], P2[1], P3[1], P4[1], P1[1]]
-    plt.plot(rect_x, rect_y, "k-", linewidth=3.5, label=f"Đường bao danh định (Contour {int(loop_info['dim_x'])}x{int(loop_info['dim_y'])} mm)", zorder=4)
+        gt_pts = np.array([P1, P2, P3, P4, P1])
 
-    for name, pos in methods_dict.items():
-        col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
-        plt.plot(pos[:, 0], pos[:, 1], color=col, linestyle=ls, linewidth=lw, label=name)
+    # 1. Quỹ đạo Contour 2D — vector background 315G2
+    svg_base = _get_svg_base()
+    if svg_base is not None:
+        pdf_out = output_dir / "quy_dao_contour_2d.pdf"
+        _export_traj_pdf(svg_base, gt_pts, methods_dict, anchors,
+                         loop_name, stats_contour, pdf_out)
+        print(f"  📄 Quỹ đạo contour vector: {pdf_out}")
+    else:
+        # Fallback matplotlib
+        plt.figure(figsize=(11, 7), dpi=300)
+        plt.plot([0, 10236, 10236, 0, 0], [0, 0, 5909, 5909, 0],
+                 "k--", alpha=0.3, label="Phòng 315-G2")
+        for aid, pos in anchors.items():
+            plt.scatter(pos[0], pos[1], marker="^", s=180, c="red",
+                        edgecolors="black", zorder=5)
+            plt.text(pos[0] + 100, pos[1] + 100, f"{aid.upper()}",
+                     fontsize=9, weight="bold", color="darkred")
+        plt.plot(gt_pts[:, 0], gt_pts[:, 1], "k-", linewidth=3.5,
+                 label=f"Đường đi thực tế ({int(loop_info['dim_x'])}x{int(loop_info['dim_y'])} mm)",
+                 zorder=4)
+        for name, pos in methods_dict.items():
+            col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
+            plt.plot(pos[:, 0], pos[:, 1], color=col, linestyle=ls,
+                     linewidth=lw, label=name.split(". ")[-1])
+        plt.xlabel("Tọa độ X (mm)", fontsize=11)
+        plt.ylabel("Tọa độ Y (mm)", fontsize=11)
+        plt.xlim(-500, 11000)
+        plt.ylim(-500, 6500)
+        plt.grid(True, linestyle=":", alpha=0.6)
+        plt.legend(loc="upper right", framealpha=0.9)
+        plt.tight_layout()
+        plt.savefig(output_dir / "quy_dao_contour_2d.png", dpi=300)
+        plt.close()
 
-    plt.title(f"Đánh giá độ bám chu vi đường biên (Contour 2D) - {loop_name}", fontsize=13, weight="bold", pad=12)
-    plt.xlabel("Tọa độ X (mm)", fontsize=11)
-    plt.ylabel("Tọa độ Y (mm)", fontsize=11)
-    plt.xlim(-500, 11000)
-    plt.ylim(-500, 6500)
-    plt.grid(True, linestyle=":", alpha=0.6)
-    plt.legend(loc="upper right", framealpha=0.9)
-    plt.tight_layout()
-    plt.savefig(output_dir / "contour_trajectory_2d.png", dpi=300)
-    plt.close()
-
-    # 2. Contour CDF Distribution
+    # 2. CDF sai số Contour
     plt.figure(figsize=(9, 6), dpi=300)
     for name, err in contour_errors.items():
         col, ls, _ = METHOD_STYLES.get(name, ("blue", "-", 1.5))
@@ -920,49 +1164,49 @@ def plot_contour_evaluation(output_dir: Path, loop_name: str, loop_info: dict, a
         cdf = np.arange(1, len(s_err) + 1) / len(s_err)
         rmse_val = np.sqrt(np.mean(err**2))
         med_val = np.median(err)
-        plt.plot(s_err, cdf, label=f"{name} (Med: {med_val:.1f}mm, RMSE: {rmse_val:.1f}mm)", color=col, linestyle=ls, linewidth=2.2)
-
-    plt.title(f"Hàm phân bố tích lũy sai số bám đường Contour (CDF) - {loop_name}", fontsize=13, weight="bold", pad=12)
-    plt.xlabel("Sai số khoảng cách vuông góc tới chu vi (mm)", fontsize=11)
-    plt.ylabel("Xác suất tích lũy P(Error <= x)", fontsize=11)
+        short = name.split(". ")[-1]
+        plt.plot(s_err, cdf,
+                 label=f"{short}  Med={med_val:.0f} mm  RMSE={rmse_val:.0f} mm",
+                 color=col, linestyle=ls, linewidth=2.2)
+    plt.xlabel("Sai số (mm)", fontsize=12)
+    plt.ylabel("CDF", fontsize=12)
     plt.grid(True, linestyle=":", alpha=0.6)
-    plt.legend(loc="lower right")
+    plt.legend(loc="lower right", fontsize=9)
     plt.tight_layout()
-    plt.savefig(output_dir / "contour_error_cdf.png", dpi=300)
+    plt.savefig(output_dir / "cdf_sai_so_contour.png", dpi=300)
     plt.close()
 
-    # 3. Contour Error Over Time
+    # 3. Sai số bám đường theo thời gian
     plt.figure(figsize=(11, 5.5), dpi=300)
     for name, err in contour_errors.items():
         col, ls, lw = METHOD_STYLES.get(name, ("blue", "-", 1.5))
-        plt.plot(time_axis, err, color=col, linestyle=ls, linewidth=lw, label=name)
+        short = name.split(". ")[-1]
+        plt.plot(time_axis, err, color=col, linestyle=ls, linewidth=lw, label=short)
     plt.xlabel("Thời gian (giây)", fontsize=11)
-    plt.ylabel("Độ lệch vuông góc tới mép đường (mm)", fontsize=11)
-    plt.title(f"Biến thiên sai số bám đường theo thời gian ({loop_name})", fontsize=13, weight="bold")
+    plt.ylabel("Sai số (mm)", fontsize=11)
     plt.grid(True, linestyle=":", alpha=0.6)
     plt.legend(loc="upper right")
     plt.tight_layout()
-    plt.savefig(output_dir / "contour_error_over_time.png", dpi=300)
+    plt.savefig(output_dir / "sai_so_theo_thoi_gian_contour.png", dpi=300)
     plt.close()
 
-    # 4. Contour Metrics Bar Chart
-    plt.figure(figsize=(11, 5.5), dpi=300)
+    # 4. Biểu đồ cột MAE/RMSE
     labels = list(methods_dict.keys())
     short_labels = [k.split(". ")[-1] for k in labels]
-    mae_vals = [np.mean(contour_errors[m]) for m in labels]
+    mae_vals  = [np.mean(contour_errors[m]) for m in labels]
     rmse_vals = [np.sqrt(np.mean(contour_errors[m]**2)) for m in labels]
 
+    plt.figure(figsize=(11, 5.5), dpi=300)
     x = np.arange(len(labels))
     width = 0.35
-    plt.bar(x - width/2, mae_vals, width, label="Contour MAE (mm)", color="#2ecc71", edgecolor="black")
-    plt.bar(x + width/2, rmse_vals, width, label="Contour RMSE (mm)", color="#e67e22", edgecolor="black")
-    plt.ylabel("Sai số bám đường (mm)", fontsize=11)
-    plt.title(f"So sánh định lượng sai số bám đường Contour MAE và RMSE ({loop_name})", fontsize=13, weight="bold", pad=12)
+    plt.bar(x - width/2, mae_vals,  width, label="MAE (mm)",  color="#2ecc71", edgecolor="black")
+    plt.bar(x + width/2, rmse_vals, width, label="RMSE (mm)", color="#e67e22", edgecolor="black")
+    plt.ylabel("Sai số (mm)", fontsize=11)
     plt.xticks(x, short_labels, fontsize=10, weight="bold", rotation=10)
     plt.grid(axis="y", linestyle=":", alpha=0.7)
     plt.legend()
     plt.tight_layout()
-    plt.savefig(output_dir / "contour_metrics_bar_chart.png", dpi=300)
+    plt.savefig(output_dir / "bieu_do_cot_contour.png", dpi=300)
     plt.close()
 
     # 5. Save Contour CSV
@@ -978,7 +1222,7 @@ def plot_contour_evaluation(output_dir: Path, loop_name: str, loop_info: dict, a
             "Contour_P90_mm": float(np.percentile(err, 90)),
             "Contour_Median_mm": float(np.median(err))
         })
-    pd.DataFrame(summary_records).to_csv(output_dir / "contour_metrics_summary.csv", index=False)
+    pd.DataFrame(summary_records).to_csv(output_dir / "chi_so_contour.csv", index=False)
     return summary_records
 
 
@@ -988,11 +1232,11 @@ def main():
     print("   (Hệ thống FGO-EKF đề xuất: Tiny 1D-CNN <10k params + LOS-Consensus + SF)")
     print("=" * 82)
 
-    base_moving_out = Path("result/Moving")
-    if not base_moving_out.exists() and Path("../result/Moving").exists():
-        base_moving_out = Path("../result/Moving")
-    
-    p2p_root = base_moving_out / "Point_to_Point"
+    base_moving_out = Path("result/offline")
+    if not base_moving_out.exists() and Path("../result/offline").exists():
+        base_moving_out = Path("../result/offline")
+
+    p2p_root     = base_moving_out / "Point_to_Point"
     contour_root = base_moving_out / "Contour"
 
     p2p_root.mkdir(parents=True, exist_ok=True)
@@ -1034,14 +1278,8 @@ def main():
             c_acc = np.mean(preds_lbl[c_mask] == c_id) if np.sum(c_mask) > 0 else 0.0
             print(f"     * Độ chính xác nhận dạng nhãn {c_name:5s}: {c_acc * 100:.2f}%")
 
-    # 2. Huấn luyện KalmanNet trên đoạn thẳng
-    print("\n[2/5] Đang huấn luyện GRU-KalmanNet (IEEE TSP 2022) trên đoạn thẳng...")
-    knet_model = GRUKalmanNet(n_anchors=len(anchor_keys), state_dim=2, hidden_dim=64)
-    train_kalmannet(knet_model, cycles_straight, anchor_keys, anchors, straight_info, epochs=80, lr=1e-3)
-    print("  -> Đã huấn luyện xong mô hình GRU-KalmanNet.")
-
-    # 3. Xử lý Square
-    print("\n[3/5] Đang xử lý Quỹ đạo Hình vuông (Square 2400x3618 mm)...")
+    # 2. Xử lý Square
+    print("\n[2/4] Đang xử lý Quỹ đạo Hình vuông (Square 2400x3618 mm)...")
     cycles_sq, _ = load_cycles_with_features(get_path("Data/Moving/Square_315G2_2400x3618mm.csv"), anchors)
     gt_sq_all, loop_sq_idx = build_loop_ground_truth(cycles_sq, square_info)
     gt_sq = gt_sq_all[loop_sq_idx]
@@ -1052,27 +1290,19 @@ def main():
     lse_sq_all = run_lse_tracking(cycles_sq, anchor_keys, anchors)
     init_pos_sq = lse_sq_all[0]
 
-    pos_base_sq = run_cnn_ekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=None, scaler=None, use_sf=False, use_consensus=False)[loop_sq_idx]
-    pos_sf_sq   = run_cnn_ekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=None, scaler=None, use_sf=True, use_consensus=False)[loop_sq_idx]
-    pos_knet_sq = run_kalmannet_trajectory(knet_model, cycles_sq, anchor_keys, anchors, init_pos_sq)[loop_sq_idx]
-    pos_nocons_sq = run_cnn_ekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=False, prioritize_los=False)[loop_sq_idx]
-    pos_fgo_ekf_sq = run_cnn_ekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=True, prioritize_los=True)[loop_sq_idx]
-
     methods_sq = {
-        "1. Baseline EKF": pos_base_sq,
-        "2. EKF + SF": pos_sf_sq,
-        "3. KalmanNet (IEEE TSP 2022)": pos_knet_sq,
-        "4. CNN-SF-EKF (Không Consensus)": pos_nocons_sq,
-        "5. FGO-EKF (Đề xuất: Có Consensus)": pos_fgo_ekf_sq
+        "1. LSE":                  lse_sq_all[loop_sq_idx],
+        "2. CNN-LSE":              run_cnn_lse_tracking(cycles_sq, anchor_keys, anchors, fgo_ekf_cnn_model, scaler)[loop_sq_idx],
+        "3. EKF":                  run_cnn_ekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=None, scaler=None, use_sf=True, use_consensus=False)[loop_sq_idx],
+        "4. CNN-EKF (R const)":    run_cnn_ekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=False, use_plos_adaptive=False)[loop_sq_idx],
+        "5. CNN-EKF (R adaptive)": run_cnn_ekf_tracking(cycles_sq, anchor_keys, anchors, init_pos_sq, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=False, use_plos_adaptive=True)[loop_sq_idx],
     }
 
-    # Xuất P2P và Contour cho Square
     rec_sq_p2p = plot_p2p_evaluation(p2p_root / "Square", "Square 2400x3618mm", square_info, anchors, time_sq, gt_sq, methods_sq)
-    plot_p2p_evaluation(legacy_root / "Square", "Square 2400x3618mm", square_info, anchors, time_sq, gt_sq, methods_sq)
     rec_sq_contour = plot_contour_evaluation(contour_root / "Square", "Square 2400x3618mm", square_info, anchors, time_sq, methods_sq)
 
-    # 4. Xử lý Rectangle (Vật cản Table)
-    print("\n[4/5] Đang xử lý Quỹ đạo Hình chữ nhật (Rectangle 8294x3609 mm - Vật cản Table)...")
+    # 3. Xử lý Rectangle (Vật cản Table)
+    print("\n[3/4] Đang xử lý Quỹ đạo Hình chữ nhật (Rectangle 8294x3609 mm - Vật cản Table)...")
     cycles_rect, _ = load_cycles_with_features(get_path("Data/Moving/Rectangle_315G2_8294x3609.csv"), anchors)
     gt_rect_all, loop_rect_idx = build_loop_ground_truth(cycles_rect, rect_info)
     gt_rect = gt_rect_all[loop_rect_idx]
@@ -1083,27 +1313,19 @@ def main():
     lse_rect_all = run_lse_tracking(cycles_rect, anchor_keys, anchors)
     init_pos_rect = lse_rect_all[0]
 
-    pos_base_rect = run_cnn_ekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=None, scaler=None, use_sf=False, use_consensus=False)[loop_rect_idx]
-    pos_sf_rect   = run_cnn_ekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=None, scaler=None, use_sf=True, use_consensus=False)[loop_rect_idx]
-    pos_knet_rect = run_kalmannet_trajectory(knet_model, cycles_rect, anchor_keys, anchors, init_pos_rect)[loop_rect_idx]
-    pos_nocons_rect = run_cnn_ekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=False, prioritize_los=False)[loop_rect_idx]
-    pos_fgo_ekf_rect = run_cnn_ekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=True, prioritize_los=True)[loop_rect_idx]
-
     methods_rect = {
-        "1. Baseline EKF": pos_base_rect,
-        "2. EKF + SF": pos_sf_rect,
-        "3. KalmanNet (IEEE TSP 2022)": pos_knet_rect,
-        "4. CNN-SF-EKF (Không Consensus)": pos_nocons_rect,
-        "5. FGO-EKF (Đề xuất: Có Consensus)": pos_fgo_ekf_rect
+        "1. LSE":                  lse_rect_all[loop_rect_idx],
+        "2. CNN-LSE":              run_cnn_lse_tracking(cycles_rect, anchor_keys, anchors, fgo_ekf_cnn_model, scaler)[loop_rect_idx],
+        "3. EKF":                  run_cnn_ekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=None, scaler=None, use_sf=True, use_consensus=False)[loop_rect_idx],
+        "4. CNN-EKF (R const)":    run_cnn_ekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=False, use_plos_adaptive=False)[loop_rect_idx],
+        "5. CNN-EKF (R adaptive)": run_cnn_ekf_tracking(cycles_rect, anchor_keys, anchors, init_pos_rect, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=False, use_plos_adaptive=True)[loop_rect_idx],
     }
 
-    # Xuất P2P và Contour cho Rectangle
     rec_rect_p2p = plot_p2p_evaluation(p2p_root / "Rectangle", "Rectangle 8294x3609mm", rect_info, anchors, time_rect, gt_rect, methods_rect)
-    plot_p2p_evaluation(legacy_root / "Rectangle", "Rectangle 8294x3609mm", rect_info, anchors, time_rect, gt_rect, methods_rect)
     rec_rect_contour = plot_contour_evaluation(contour_root / "Rectangle", "Rectangle 8294x3609mm", rect_info, anchors, time_rect, methods_rect)
 
-    # 5. Xử lý Board Rectangle (Vật cản Board 3&4)
-    print("\n[5/5] Đang xử lý Quỹ đạo Hình chữ nhật Board (Board 3&4 - Vật cản Board)...")
+    # 4. Xử lý Board Rectangle (Vật cản Board 3&4)
+    print("\n[4/4] Đang xử lý Quỹ đạo Hình chữ nhật Board (Board 3&4 - Vật cản Board)...")
     cycles_board, _ = load_cycles_with_features(get_path("Data/Moving/Moving_Rectangle_Board_3and4.csv"), anchors)
     gt_board_all, loop_board_idx = build_loop_ground_truth(cycles_board, board_info)
     gt_board = gt_board_all[loop_board_idx]
@@ -1114,37 +1336,24 @@ def main():
     lse_board_all = run_lse_tracking(cycles_board, anchor_keys, anchors)
     init_pos_board = lse_board_all[0]
 
-    pos_base_board = run_cnn_ekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=None, scaler=None, use_sf=False, use_consensus=False)[loop_board_idx]
-    pos_sf_board   = run_cnn_ekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=None, scaler=None, use_sf=True, use_consensus=False)[loop_board_idx]
-    pos_knet_board = run_kalmannet_trajectory(knet_model, cycles_board, anchor_keys, anchors, init_pos_board)[loop_board_idx]
-    pos_nocons_board = run_cnn_ekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=False, prioritize_los=False)[loop_board_idx]
-    pos_fgo_ekf_board = run_cnn_ekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=True, prioritize_los=True)[loop_board_idx]
-
     methods_board = {
-        "1. Baseline EKF": pos_base_board,
-        "2. EKF + SF": pos_sf_board,
-        "3. KalmanNet (IEEE TSP 2022)": pos_knet_board,
-        "4. CNN-SF-EKF (Không Consensus)": pos_nocons_board,
-        "5. FGO-EKF (Đề xuất: Có Consensus)": pos_fgo_ekf_board
+        "1. LSE":                  lse_board_all[loop_board_idx],
+        "2. CNN-LSE":              run_cnn_lse_tracking(cycles_board, anchor_keys, anchors, fgo_ekf_cnn_model, scaler)[loop_board_idx],
+        "3. EKF":                  run_cnn_ekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=None, scaler=None, use_sf=True, use_consensus=False)[loop_board_idx],
+        "4. CNN-EKF (R const)":    run_cnn_ekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=False, use_plos_adaptive=False)[loop_board_idx],
+        "5. CNN-EKF (R adaptive)": run_cnn_ekf_tracking(cycles_board, anchor_keys, anchors, init_pos_board, model=fgo_ekf_cnn_model, scaler=scaler, use_sf=True, use_consensus=False, use_plos_adaptive=True)[loop_board_idx],
     }
 
-    # Xuất P2P và Contour cho Board Rectangle
     rec_board_p2p = plot_p2p_evaluation(p2p_root / "Board_Rectangle", "Board Rectangle (Obstacle 3&4)", board_info, anchors, time_board, gt_board, methods_board)
-    plot_p2p_evaluation(legacy_root / "Board_Rectangle", "Board Rectangle (Obstacle 3&4)", board_info, anchors, time_board, gt_board, methods_board)
     rec_board_contour = plot_contour_evaluation(contour_root / "Board_Rectangle", "Board Rectangle (Obstacle 3&4)", board_info, anchors, time_board, methods_board)
 
-    # 6. Lưu bảng tổng hợp
+    # Lưu bảng tổng hợp
     p2p_all = rec_sq_p2p + rec_rect_p2p + rec_board_p2p
-    p2p_df = pd.DataFrame(p2p_all)
-    p2p_df.to_csv(p2p_root / "p2p_overall_summary.csv", index=False)
-    p2p_df.to_csv(legacy_root / "fgo_ekf_overall_summary.csv", index=False)
-    p2p_df.to_csv(legacy_root / "fgo_ekf_comparison.csv", index=False)
+    pd.DataFrame(p2p_all).to_csv(p2p_root / "tom_tat_p2p.csv", index=False)
 
     contour_all = rec_sq_contour + rec_rect_contour + rec_board_contour
-    contour_df = pd.DataFrame(contour_all)
-    contour_df.to_csv(contour_root / "contour_overall_summary.csv", index=False)
+    pd.DataFrame(contour_all).to_csv(contour_root / "tom_tat_contour.csv", index=False)
 
-    # Bảng tổng hợp đối chiếu cả P2P và Bám đường
     comparison_records = []
     for r_p2p, r_c in zip(p2p_all, contour_all):
         comparison_records.append({
@@ -1158,19 +1367,16 @@ def main():
             "Contour_Max_mm": round(r_c["Contour_Max_mm"], 2)
         })
     comp_df = pd.DataFrame(comparison_records)
-    comp_df.to_csv(base_moving_out / "p2p_vs_contour_comparison.csv", index=False)
-    comp_df.to_csv(legacy_root / "fgo_ekf_p2p_and_contour_summary.csv", index=False)
+    comp_df.to_csv(base_moving_out / "so_sanh_p2p_vs_contour.csv", index=False)
 
     print("\n" + "=" * 90)
-    print("BẢNG TỔNG HỢP SO SÁNH HIỆU NĂNG: POINT-TO-POINT (P2P) VÀ BÁM ĐƯỜNG (CONTOUR):")
+    print("BẢNG TỔNG HỢP SO SÁNH HIỆU NĂNG: ĐIỂM-ĐẾN-ĐIỂM (P2P) VÀ BÁM ĐƯỜNG (CONTOUR):")
     print(comp_df.to_string(index=False))
     print("=" * 90)
-    print(f"\n[HOÀN TẤT] Dữ liệu đã được chia tách thành công vào 2 thư mục:")
+    print(f"\n[HOÀN TẤT]")
     print(f"  1. Thư mục Point-to-Point : {p2p_root.resolve()}")
-    print(f"  2. Thư mục Bám đường     : {contour_root.resolve()}")
-    print(f"  3. Bảng đối chiếu tổng hợp: {(base_moving_out / 'p2p_vs_contour_comparison.csv').resolve()}")
+    print(f"  2. Thư mục Bám đường      : {contour_root.resolve()}")
 
 
 if __name__ == "__main__":
-    from run_fgoekf_evaluation import main as eval_main
-    eval_main()
+    main()
