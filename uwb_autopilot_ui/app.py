@@ -108,10 +108,10 @@ class AutopilotUI(QMainWindow):
         self._prev_motion_pos = None  # Điểm mốc để tính góc hướng khi xe di chuyển
         self._motion_yaw = None
         self.anchors = {
-            "0x1001": (4000.0, 8800.0),
-            "0x1002": (0.0, 8800.0),
-            "0x1003": (0.0, 0.0),
-            "0x1004": (4000.0, 0.0),
+            "0x1001": (0.0, 0.0),
+            "0x1002": (0.0, 5909.0),
+            "0x1003": (10236.0, 5909.0),
+            "0x1004": (10236.0, 0.0),
         }
 
         self.pi_process = None
@@ -423,7 +423,7 @@ class AutopilotUI(QMainWindow):
 
     def plot_map(self):
         self.ax.clear()
-        self.ax.set_title("🗺️ UWB 2D Coordinate Space & Robot Path Plan", fontsize=12, fontweight="bold")
+        self.ax.set_title("UWB 2D Coordinate Space & Robot Path Plan", fontsize=12, fontweight="bold")
         self.ax.set_xlabel("X (mm)", fontsize=10)
         self.ax.set_ylabel("Y (mm)", fontsize=10)
         self.ax.grid(True, linestyle="--", alpha=0.6)
@@ -479,18 +479,26 @@ class AutopilotUI(QMainWindow):
         self.ax.set_xlim(-800, 11200)
         self.ax.set_ylim(-800, 7000)
         self.ax.set_aspect("equal", adjustable="box")
-        self.ax.legend(loc="upper right", fontsize=8)
+        handles, labels = self.ax.get_legend_handles_labels()
+        if handles:
+            self.ax.legend(handles, labels, loc="upper right", fontsize=8)
         self.canvas.draw()
 
     # ── TELEMETRY REALTIME ──────────────────────────────────────────────
     def on_telemetry(self, data: dict):
         x = data.get("x")
         y = data.get("y")
-        yaw = data.get("yaw", 0.0)
-        v = data.get("v", 0.0)
+        yaw = data.get("yaw")
+        if yaw is None:
+            yaw = 0.0
+        v = data.get("v")
+        if v is None:
+            v = 0.0
         status = data.get("nav_status", "")
         wp_idx = data.get("wp_idx", 0)
-        dist = data.get("dist_to_wp", 0.0)
+        dist = data.get("dist_to_wp")
+        if dist is None:
+            dist = 0.0
         lse_x = data.get("lse_x")
         lse_y = data.get("lse_y")
 
