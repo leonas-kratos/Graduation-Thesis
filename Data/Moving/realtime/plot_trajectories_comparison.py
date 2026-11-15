@@ -36,6 +36,17 @@ HERE = Path(__file__).resolve().parent
 COLORS = {"LSE": "#b0b0b0", "EKF": "#ff7f0e", "CNNEKF": "#1f77b4",
           "FGOEKF": "#2ca02c", "CNNFGO": "#9467bd"}
 
+# Tên hiển thị: key = tên cột CSV, value = nhãn in ra
+# CNNEKF_CONST được gán động trong main() dựa vào tên file
+DISPLAY_NAMES = {
+    "LSE":         "CNN LSE",
+    "EKF":         "EKF",
+    "CNNEKF":      "CNN-EKF (adaptive R)",
+    "CNNEKFCONST": "CNN-EKF (const R)",
+    "FGOEKF":      "FGO-EKF",
+    "CNNFGO":      "CNN-FGO",
+}
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Cấu hình Background Map (315G2.drawio.pdf)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -89,15 +100,18 @@ def export_vector_pdf(svg_base, gt, ests, anchors, traj_name, stats_dict, pdf_ou
     d_gt = 'M ' + ' L '.join(f'{x:.2f},{y:.2f}' for x, y in pts_gt)
     overlay.append(f'<path d="{d_gt}" stroke="#000000" stroke-width="7" stroke-dasharray="24,14" fill="none" />')
 
-    # 2. LSE (chấm tròn)
-    if "LSE" in ests:
-        for p in ests["LSE"][::5]:
-            x, y = to_svg(p[0] / 1000.0, p[1] / 1000.0)
-            overlay.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="4.5" fill="{COLORS["LSE"]}" opacity="0.45" />')
-
-    # 3. CNNEKF / Các thuật toán chính
+    # 2. LSE (chấm tròn) — bắt tất cả key có "LSE" trong tên
     for k, xy in ests.items():
-        if k == "LSE":
+        if "LSE" not in k:
+            continue
+        c = COLORS.get(k, "#b0b0b0")
+        for p in xy[::5]:
+            x, y = to_svg(p[0] / 1000.0, p[1] / 1000.0)
+            overlay.append(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="4.5" fill="{c}" opacity="0.45" />')
+
+    # 3. Các thuật toán chính (line)
+    for k, xy in ests.items():
+        if "LSE" in k:
             continue
         c = COLORS.get(k, "#1f77b4")
         pts_k = [to_svg(p[0] / 1000.0, p[1] / 1000.0) for p in xy]
@@ -114,22 +128,35 @@ def export_vector_pdf(svg_base, gt, ests, anchors, traj_name, stats_dict, pdf_ou
     legend_items = [f'Ground Truth ({traj_name})']
     for k in ests:
         if k in stats_dict:
-            legend_items.append(f'{k} (RMSE {stats_dict[k]["RMSE_cm"]:.1f} cm)')
+            label = DISPLAY_NAMES.get(k, k)
+            legend_items.append(f'{label} (RMSE {stats_dict[k]["RMSE_cm"]:.1f} cm)')
 
-    overlay.append('''
-    <g transform="translate(1000, 70)">
-      <rect x="0" y="0" width="1420" height="85" rx="10" fill="#ffffff" opacity="0.94" stroke="#bbbbbb" stroke-width="2" />
-      <!-- GT -->
-      <line x1="40" y1="42" x2="110" y2="42" stroke="#000000" stroke-width="6" stroke-dasharray="16,10" />
-      <text x="125" y="52" font-size="28px" fill="#000000">Ground Truth</text>
-      <!-- CNN-EKF -->
-      <line x1="490" y1="42" x2="560" y2="42" stroke="#1f77b4" stroke-width="6" />
-      <text x="575" y="52" font-size="28px" fill="#1f77b4" font-weight="bold">CNNEKF</text>
-      <!-- LSE -->
-      <circle cx="950" cy="42" r="8" fill="#b0b0b0" />
-      <text x="975" y="52" font-size="28px" fill="#555555">LSE</text>
-    </g>
-    ''')
+    # Legend động: GT → LSE trước → EKF sau
+    legend_entries = []
+    legend_entries.append(("gt", "#000000", "Ground Truth"))
+    for k in sorted(ests, key=lambda x: (0 if "LSE" in x else 1)):
+        c = COLORS.get(k, "#1f77b4")
+        label = DISPLAY_NAMES.get(k, k)
+        legend_entries.append(("lse" if "LSE" in k else "line", c, label))
+
+    item_w = 480
+    total_w = item_w * len(legend_entries) + 80
+    legend_svg = [f'<g transform="translate(400, 70)">',
+                  f'<rect x="0" y="0" width="{total_w}" height="85" rx="10" fill="#ffffff" opacity="0.94" stroke="#bbbbbb" stroke-width="2" />']
+    x_cur = 40
+    for kind, color, label in legend_entries:
+        if kind == "gt":
+            legend_svg.append(f'<line x1="{x_cur}" y1="42" x2="{x_cur+70}" y2="42" stroke="{color}" stroke-width="6" stroke-dasharray="16,10" />')
+            legend_svg.append(f'<text x="{x_cur+85}" y="52" font-size="28px" fill="{color}">{label}</text>')
+        elif kind == "lse":
+            legend_svg.append(f'<circle cx="{x_cur+10}" cy="42" r="8" fill="{color}" />')
+            legend_svg.append(f'<text x="{x_cur+30}" y="52" font-size="28px" fill="{color}">{label}</text>')
+        else:
+            legend_svg.append(f'<line x1="{x_cur}" y1="42" x2="{x_cur+70}" y2="42" stroke="{color}" stroke-width="6" />')
+            legend_svg.append(f'<text x="{x_cur+85}" y="52" font-size="28px" fill="{color}" font-weight="bold">{label}</text>')
+        x_cur += item_w
+    legend_svg.append('</g>')
+    overlay.append('\n'.join(legend_svg))
 
     overlay.append('</g>')
 
@@ -238,6 +265,12 @@ def main():
         if not ests:
             print(f"⚠️ Bỏ qua {f}: không có cột X_*_mm/Y_*_mm")
             continue
+
+        # Đổi tên key CNNEKF theo tên file: ekfconst → CNNEKFCONST, còn lại giữ CNNEKF
+        is_const = "ekfconst" in Path(f).name.lower()
+        if "CNNEKF" in ests and is_const:
+            ests["CNNEKFCONST"] = ests.pop("CNNEKF")
+
         # Chọn quỹ đạo: theo --traj hoặc RMSE nhỏ nhất của thuật toán chính (không phải LSE)
         main_key = next((k for k in ests if k != "LSE"), "LSE")
         if args.traj and args.traj != "auto":
@@ -248,14 +281,15 @@ def main():
 
         print("=" * 78)
         print(f"📄 {Path(f).name}  |  Quỹ đạo chuẩn: {traj_name}")
-        print(f"{'Thuật toán':<10} {'N':>7} {'RMSE':>8} {'Mean':>8} {'Median':>8} {'P95':>8} {'Max':>8}  (cm)")
+        print(f"{'Thuật toán':<24} {'N':>7} {'RMSE':>8} {'Mean':>8} {'Median':>8} {'P95':>8} {'Max':>8}  (cm)")
         stats_by_algo = {}
         for k, xy in ests.items():
             s = stats(dist_to_polyline(xy, gt))
             stats_by_algo[k] = s
-            print(f"{k:<10} {s['N']:>7d} {s['RMSE_cm']:>8.1f} {s['Mean_cm']:>8.1f} "
+            label = DISPLAY_NAMES.get(k, k)
+            print(f"{label:<24} {s['N']:>7d} {s['RMSE_cm']:>8.1f} {s['Mean_cm']:>8.1f} "
                   f"{s['Median_cm']:>8.1f} {s['P95_cm']:>8.1f} {s['Max_cm']:>8.1f}")
-            rows.append({"file": Path(f).name, "trajectory": traj_name, "algorithm": k,
+            rows.append({"file": Path(f).name, "trajectory": traj_name, "algorithm": label,
                          **{kk: round(v, 2) if isinstance(v, float) else v for kk, v in s.items()}})
 
         pdf_out = out_dir / f"{Path(f).stem}_trajectory.pdf"
