@@ -1,6 +1,0 @@
-Quỹ đạo,Method,MAE_mm,RMSE_mm,Max_mm,P90_mm,Median_mm
-Rectangle 8294×3609 mm (Table obstacle),SF-EKF,276.98,343.28,1167.19,519.46,224.34
-Rectangle 8294×3609 mm (Table obstacle),CNN-EKF,156.49,185.0,681.72,265.97,137.82
-Rectangle 8294×3609 mm (Table obstacle),KalmanNet,175.51,196.03,465.18,296.11,166.56
-Rectangle 8294×3609 mm (Table obstacle),Pure-FGO (Không EKF),141.33,166.0,567.19,230.77,127.59
-Rectangle 8294×3609 mm (Table obstacle),FGO-EKF (Đề xuất),126.88,148.51,469.01,219.16,118.97

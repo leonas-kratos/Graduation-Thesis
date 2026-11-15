@@ -1,6 +1,0 @@
-Quỹ đạo,Method,Contour_MAE_mm,Contour_RMSE_mm,Contour_Max_mm,Contour_P90_mm,Contour_Median_mm
-Square 2400×3618 mm,SF-EKF,180.71,209.95,638.97,317.24,173.78
-Square 2400×3618 mm,CNN-EKF,78.11,98.08,376.21,153.56,68.31
-Square 2400×3618 mm,KalmanNet,190.13,214.27,423.71,298.12,198.37
-Square 2400×3618 mm,Pure-FGO (Không EKF),68.21,83.2,213.28,133.27,61.97
-Square 2400×3618 mm,FGO-EKF (Đề xuất),71.14,83.93,226.32,131.9,70.33
