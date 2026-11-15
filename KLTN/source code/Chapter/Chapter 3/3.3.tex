@@ -321,3 +321,52 @@ Các đồ thị CDF cung cấp thêm thông tin về sự phân bố sai số t
 
 Nhìn chung, phương pháp CNN-EKF với ma trận nhiễu đo thích nghi đạt kết quả tốt nhất xét trên RMSE và P90 trong cả ba kịch bản kiểm thử. Mặc dù mô hình CNN được huấn luyện từ dữ liệu thu thập trên quỹ đạo Đi thẳng, phương pháp vẫn duy trì được khả năng bám đường trên các quỹ đạo có hình dạng và kích thước khác nhau. Như vậy, sự kết hợp giữa hiệu chỉnh khoảng cách bằng CNN và cơ chế cập nhật nhiễu đo thích nghi trong EKF giúp nâng cao độ chính xác và tính ổn định của hệ thống định vị khi vận hành trên các quỹ đạo chưa xuất hiện trong quá trình huấn luyện.
 
+\subsubsection{Thực nghiệm thời gian thực}
+
+Để đánh giá khả năng vận hành thời gian thực của thuật toán trong điều kiện thực tế, hệ thống được triển khai và thử nghiệm trực tiếp trên xe AMR. Vị trí các anchor được giữ nguyên như trong các kịch bản kiểm thử trước đó nhằm đảm bảo tính nhất quán trong quá trình đánh giá.
+
+Quỹ đạo di chuyển của xe được thiết kế theo dạng hình chữ nhật khép kín, có kích thước $8610 \times 3180$ mm. Xe bắt đầu di chuyển từ tọa độ $(301, 789)$, lần lượt đi qua bốn cạnh của hình chữ nhật và quay trở lại vị trí xuất phát. Sơ đồ bố trí không gian và quỹ đạo thực nghiệm được thể hiện trong Hình \ref{fig:realtime}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{images/gt_realtime_start.png}
+    \caption{Quỹ đạo thực nghiệm thời gian thực}
+    \label{fig:realtime}
+\end{figure}
+
+Bên cạnh sơ đồ bố trí, Hình \ref{fig:realtrajec} trình bày hình ảnh thực tế của phòng thí nghiệm tại bốn khu vực tương ứng với các cạnh của quỹ đạo di chuyển. Các hình ảnh này cung cấp cái nhìn trực quan về môi trường triển khai, vị trí các vật cản và cách bố trí không gian trong quá trình thử nghiệm trên xe AMR.
+
+\begin{figure}[H]
+    \centering
+
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/cannh1.jpg}
+        \caption{Khu vực cạnh đầu}
+    \end{subfigure}
+    \hspace{0.005\textwidth}
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/canh2.jpg}
+        \caption{Khu vực cạnh hai}
+    \end{subfigure}
+
+    \hspace{0.005\textwidth}
+
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/canh3.jpg}
+        \caption{Khu vực cạnh ba}
+    \end{subfigure}
+    \hspace{0.005\textwidth}
+    \begin{subfigure}[t]{0.3\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{images/canh4.jpg}
+        \caption{Khu vực cạnh cuối}
+    \end{subfigure}
+
+    \caption{Ảnh phòng 315 và các khu vực thực nghiệm}
+    \label{fig:realtrajec}
+\end{figure}
+
+Kết quả từ các kịch bản kiểm thử cho thấy các thuật toán sử dụng CNN đạt hiệu quả tốt hơn so với các phương pháp còn lại. Vì vậy, trong phần này, hai thuật toán CNN LSE và CNN EKF (R adaptive) sẽ được lựa chọn để triển khai và đánh giá
