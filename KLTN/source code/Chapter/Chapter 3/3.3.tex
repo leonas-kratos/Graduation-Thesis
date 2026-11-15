@@ -369,4 +369,40 @@ Bên cạnh sơ đồ bố trí, Hình \ref{fig:realtrajec} trình bày hình �
     \label{fig:realtrajec}
 \end{figure}
 
-Kết quả từ các kịch bản kiểm thử cho thấy các thuật toán sử dụng CNN đạt hiệu quả tốt hơn so với các phương pháp còn lại. Vì vậy, trong phần này, hai thuật toán CNN LSE và CNN EKF (R adaptive) sẽ được lựa chọn để triển khai và đánh giá
+Kết quả từ các kịch bản kiểm thử cho thấy các thuật toán sử dụng CNN đạt hiệu quả tốt hơn so với các phương pháp còn lại. Vì vậy, trong phần này, ba thuật toán CNN LSE, CNN EKF ($R$ const) và CNN EKF ($R$ adaptive) được lựa chọn để triển khai và đánh giá trên Raspberry Pi 4. Mỗi thuật toán được thực nghiệm qua 3 lần chạy độc lập nhằm đánh giá tính ổn định và khả năng lặp lại của kết quả định vị.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Kết quả đánh giá định vị trong điều kiện thời gian thực}
+    \label{tab:realtime_results}
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{lccccc}
+        \hline
+        \textbf{Thuật toán} & \textbf{RMSE} & \textbf{Mean} & \textbf{Median} & \textbf{P95} & \textbf{Max} \\
+        \hline
+        CNN LSE & $13.75 \pm 0.64$ & $10.55 \pm 0.31$ & $8.80 \pm 0.18$ & $26.70 \pm 1.43$ & $74.35 \pm 5.97$ \\
+        CNN EKF ($R$ const) & $8.00 \pm 0.49$ & $6.60 \pm 0.20$ & $5.70 \pm 0.12$ & $15.30 \pm 0.45$ & $28.80 \pm 6.34$ \\
+        CNN EKF ($R$ adaptive) & $6.50 \pm 0.15$ & $5.00 \pm 0.21$ & $4.00 \pm 0.36$ & $13.00 \pm 0.90$ & $21.30 \pm 2.93$ \\
+        \hline
+    \end{tabular}
+    }
+    \vspace{1mm}
+\end{table}
+
+Kết quả cho thấy CNN EKF ($R$ adaptive) đạt độ chính xác tốt nhất với RMSE trung vị 6.50 cm, thấp hơn khoảng 18.75\% so với CNN EKF ($R$ const) và 52.73\% so với CNN LSE. Đồng thời, độ lệch chuẩn của RMSE chỉ đạt 0.15 cm, cho thấy kết quả có tính ổn định cao qua các lần thực nghiệm. So với cấu hình sử dụng ma trận nhiễu đo cố định, việc thích nghi ma trận $R$ giúp cải thiện cả độ chính xác và mức độ ổn định của kết quả định vị.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{images/cnnekfconst.pdf}
+    \caption{CNN LSE và CNN EKF (R const)}
+    \label{fig:ekfconst}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{images/cnnekfadap.pdf}
+    \caption{CNN LSE và CNN EKF (R adaptive)}
+    \label{fig:ekfadap}
+\end{figure}
+
+Bên cạnh các chỉ số định lượng, quỹ đạo ước lượng trong 2 hình \ref{fig:ekfconst} và \ref{fig:ekfadap} cũng được sử dụng để đánh giá trực quan khả năng bám quỹ đạo của hệ thống. Kết quả cho thấy CNN EKF ($R$ adaptive) tạo ra quỹ đạo mượt hơn, ít dao động hơn so với cấu hình $R$ const, đặc biệt tại các đoạn chuyển hướng. Điều này cho thấy cơ chế thích nghi phương sai nhiễu đo có hiệu quả trong việc hạn chế ảnh hưởng của các phép đo thiếu ổn định trong quá trình cập nhật EKF.
