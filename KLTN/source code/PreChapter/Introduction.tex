@@ -1,5 +1,6 @@
 % !TEX root = ../../main.tex
 \clearpage
+\phantomsection
 \section*{LỜI MỞ ĐẦU}
 \addcontentsline{toc}{section}{LỜI MỞ ĐẦU}
 
@@ -7,30 +8,30 @@
 
 \subsection*{Tính cấp thiết của đề tài}
 
-Trong xu thế tự động hóa công nghiệp và kho vận thông minh (Logistics 4.0), robot di động tự hành (Autonomous Mobile Robot -- AMR) đóng vai trò thiết yếu trong việc vận chuyển và bốc dỡ hàng hóa. Để vận hành an toàn và tối ưu, yêu cầu tiên quyết là hệ thống phải xác định vị trí của AMR với độ chính xác cao và độ trễ thấp. Trong số các công nghệ định vị vô tuyến trong nhà hiện nay, công nghệ băng siêu rộng (Ultra-Wideband -- UWB) nổi lên như một giải pháp hàng đầu nhờ băng thông truyền dẫn lớn, cho phép đo thời gian bay (Time-of-Flight) với độ phân giải cao và đạt sai số lý thuyết ở cấp độ decimet.
+Trong tự động hóa công nghiệp và kho vận thông minh, việc xác định chính xác vị trí của robot di động là yêu cầu tiên quyết để phục vụ giám sát và điều hướng di chuyển. Công nghệ băng siêu rộng UWB là giải pháp định vị trong nhà nổi bật nhờ khả năng đo cự ly chính xác ở cấp độ centimet trong điều kiện tầm nhìn thẳng.
 
-Tuy nhiên, thách thức lớn nhất của hệ thống UWB trong môi trường công nghiệp thực tế là hiện tượng phi tầm nhìn thẳng (NLOS). Khi đường truyền sóng trực tiếp giữa Tag (gắn trên AMR) và Anchor (cố định trong nhà xưởng) bị che khuất bởi máy móc, kệ hàng hoặc con người, xung tín hiệu bị tán xạ và truyền qua vật cản, gây ra sai số dịch dương có hệ thống (Positive Systematic Bias) từ vài chục centimet đến hàng mét. Các bộ lọc định vị truyền thống như EKF kết hợp Odometry thuần túy không thể triệt tiêu được sai số có kỳ vọng khác không này, dẫn đến ước lượng vị trí bị lệch khỏi quỹ đạo mong muốn. Do đó, việc nghiên cứu một giải pháp học sâu gọn nhẹ có khả năng nhận dạng kênh truyền, bù sai lệch cự ly tức thời và tích hợp thích nghi vào thuật toán định vị bám quỹ đạo động là nhiệm vụ có tính ứng dụng thực tiễn rất cao.
+Tuy nhiên, trong môi trường thực tế, tín hiệu truyền thẳng thường xuyên bị che khuất bởi máy móc, kệ hàng hoặc con người, gây ra hiện tượng phi tầm nhìn thẳng NLOS. Hiện tượng này làm trễ xung tín hiệu và tạo ra sai số đo khoảng cách dương có hệ thống lên đến hàng mét. Các bộ lọc định vị kinh điển như bình phương tối thiểu hay Kalman mở rộng thuần túy không thể loại bỏ được sai số này, dẫn đến quỹ đạo ước lượng của robot bị trôi lệch nghiêm trọng. Do đó, việc nghiên cứu một mô hình học sâu gọn nhẹ có khả năng nhận dạng trạng thái kênh truyền, bù sai lệch khoảng cách tức thời và tích hợp thích nghi vào bộ lọc CNN EKF nhằm nâng cao độ chính xác bám quỹ đạo cho robot di động trong điều kiện thời gian thực là vấn đề mang tính cấp thiết và có giá trị ứng dụng cao.
 
 \subsection*{Mục tiêu nghiên cứu}
 
-Mục tiêu chính của đề tài là nâng cao độ chính xác và tính ổn định của hệ thống định vị UWB cho robot di động tự hành AMR hoạt động trong môi trường có vật cản che khuất (NLOS). Các mục tiêu cụ thể gồm:
+Mục tiêu chính của đề tài là nâng cao độ chính xác và tính ổn định của hệ thống định vị UWB cho robot di động hoạt động trong môi trường có vật cản che khuất. Các mục tiêu cụ thể gồm:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item Phân tích đáp ứng xung kênh truyền (CIR) và các đặc trưng lớp vật lý (PHY) trích xuất từ phần cứng UWB trong các kịch bản thực tế nhằm làm rõ cơ chế gây sai lệch cự ly.
+    \item Khảo sát, phân tích đáp ứng xung kênh truyền và các đặc trưng tầng vật lý trích xuất từ phần cứng UWB trong các điều kiện môi trường thực tế nhằm làm rõ cơ chế gây sai lệch cự ly.
 
-    \item Thiết kế và huấn luyện mô hình học sâu siêu nhẹ Tiny 1D-CNN (dưới $10.000$ tham số) có khả năng đồng thời phân loại trạng thái kênh (LOS/NLOS) và hồi quy ước lượng mức sai lệch cự ly (Range Bias).
+    \item Thiết kế và huấn luyện mô hình mạng nơ-ron tích chập một chiều đa nhiệm gọn nhẹ, có khả năng đồng thời phân loại trạng thái đường truyền và ước lượng giá trị sai lệch khoảng cách.
 
-    \item Xây dựng và hiện thực hóa thuật toán định vị bám quỹ đạo động \textbf{CNN-EKF} tích hợp Odometry, IMU và UWB với cơ chế thích nghi ba tầng (xác suất LOS, hình học GDOP và kiểm định Chi-bình phương NIS) để loại bỏ quan sát NLOS xấu và duy trì tính ổn định động học.
+    \item Xây dựng và hiện thực hóa thuật toán định vị bám quỹ đạo CNN EKF tích hợp dữ liệu chuyển động từ bánh xe, cảm biến góc và các khoảng cách UWB đã được bù sai lệch, kết hợp cơ chế điều chỉnh phương sai đo thích nghi dựa trên xác suất tầm nhìn thẳng và chỉ số chuẩn hóa phần dư.
 
-    \item Đánh giá thực nghiệm toàn diện trên robot AMR qua hai kịch bản: (1) Kiểm thử trên 3 tập mẫu quỹ đạo điển hình; (2) Kiểm chứng tính ổn định (độ lặp lại) qua 3 lần chạy thật độc lập trên xe AMR tại biên bằng máy tính nhúng Raspberry Pi~4.
+    \item Đánh giá thực nghiệm toàn diện trên robot di động qua hai kịch bản: kiểm thử trên 3 tập mẫu quỹ đạo điển hình và đánh giá thời gian thực độc lập qua 3 lần chạy thật trên robot gắn máy tính nhúng Raspberry Pi 4.
 \end{itemize}
 
 \subsection*{Đối tượng và phạm vi nghiên cứu}
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textit{Đối tượng nghiên cứu:} Tín hiệu xung kênh truyền CIR và tham số PHY từ chip DecaWave DW1000; dữ liệu cảm biến Odometry và IMU trên robot AMR; kiến trúc mạng học sâu 1D-CNN và thuật toán lọc Kalman thích nghi.
+    \item \textit{Đối tượng nghiên cứu:} Tín hiệu xung kênh truyền và các tham số tầng vật lý từ chip UWB DecaWave DW1000; dữ liệu cảm biến bánh xe và cảm biến góc trên robot di động; kiến trúc mạng học sâu tích chập một chiều và thuật toán lọc Kalman mở rộng.
 
-    \item \textit{Phạm vi nghiên cứu:} Đánh giá trên nền tảng phần cứng module DWM1001 và robot AMR hoạt động trong không gian phòng thí nghiệm ($10{,}2\text{ m} \times 5{,}9\text{ m}$). Hệ thống được đánh giá qua các chỉ số sai số quỹ đạo (Contour RMSE, MAE, Median), độ ổn định phương sai qua các lần chạy và thời gian tính toán thực thi thời gian thực trên Raspberry Pi~4.
+    \item \textit{Phạm vi nghiên cứu:} Đánh giá trên nền tảng phần cứng module DWM1001 và robot di động hoạt động trong không gian phòng thí nghiệm ($10{,}2\text{ m} \times 5{,}9\text{ m}$). Hệ thống được đánh giá qua các chỉ số sai số quỹ đạo, độ ổn định qua các lần chạy và thời gian tính toán thực thi thời gian thực trên Raspberry Pi~4.
 \end{itemize}
 
 \subsection*{Bố cục của khóa luận}
@@ -38,11 +39,11 @@ Mục tiêu chính của đề tài là nâng cao độ chính xác và tính �
 Khóa luận được cấu trúc thành ba chương chính:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textit{Chương I -- Tổng quan về định vị trong nhà bằng công nghệ UWB và bài toán NLOS:} Tổng quan về nguyên lý UWB, mô hình kênh truyền CIR, nguồn gốc sai số NLOS và các phương pháp giải quyết hiện nay.
+    \item \textit{Chương I -- Tổng quan về định vị trong nhà bằng công nghệ UWB và bài toán NLOS:} Tổng quan về nguyên lý UWB, mô hình kênh truyền, nguồn gốc sai số do vật cản che khuất và các phương pháp giải quyết hiện nay.
 
-    \item \textit{Chương II -- Cơ sở lý thuyết và phương pháp đề xuất:} Trình bày vector đặc trưng kết hợp $57$ chiều, kiến trúc mạng Tiny 1D-CNN đa nhiệm và thuật toán định vị bám quỹ đạo CNN-EKF thích nghi đề xuất.
+    \item \textit{Chương II -- Cơ sở lý thuyết và phương pháp đề xuất:} Trình bày vector đặc trưng kết hợp 57 chiều, kiến trúc mạng nơ-ron tích chập đa nhiệm và thuật toán định vị bám quỹ đạo CNN-EKF thích nghi đề xuất.
 
-    \item \textit{Chương III -- Hệ thống thực nghiệm và kết quả đánh giá:} Trình bày cấu hình robot AMR, quy trình thu thập dữ liệu, kết quả sai số cự ly, độ chính xác phân loại kênh và kết quả định vị qua hai kịch bản thực nghiệm.
+    \item \textit{Chương III -- Hệ thống thực nghiệm và kết quả đánh giá:} Trình bày cấu hình phần cứng robot di động, quy trình thu thập dữ liệu, kết quả sai số cự ly, độ chính xác phân loại kênh và kết quả định vị qua hai kịch bản thực nghiệm.
 \end{itemize}
 
 \clearpage

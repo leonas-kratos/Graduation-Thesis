@@ -1,5 +1,6 @@
 % !TEX root = ../../main.tex
 \clearpage
+\phantomsection
 \begin{center}
     {\bfseries\fontsize{18pt}{22pt}\selectfont
     TÓM TẮT
@@ -9,14 +10,10 @@
 
 \vspace{0.3cm}
 
-Định vị trong nhà sử dụng công nghệ băng siêu rộng (Ultra-Wideband -- UWB) đạt độ chính xác cao nhờ khả năng đo thời gian truyền sóng chính xác. Tuy nhiên, khi đường truyền trực tiếp bị vật cản che chắn (phi tầm nhìn thẳng -- NLOS), xung đầu tiên đến muộn hơn, gây ra sai số đo cự ly dương có hệ thống từ vài chục centimet đến hàng mét, làm suy giảm nghiêm trọng độ chính xác của các thuật toán định vị thông thường.
+Định vị trong nhà bằng công nghệ băng siêu rộng UWB thường chịu ảnh hưởng nặng nề bởi hiện tượng phi tầm nhìn thẳng NLOS khi có vật cản che chắn, dẫn đến sai số đo khoảng cách dương từ vài chục centimet đến hàng mét. Khóa luận đề xuất giải pháp định vị bám quỹ đạo CNN EKF cho robot di động nhằm khắc phục vấn đề này. Mô hình học sâu 1D-CNN gọn nhẹ khai thác 57 đặc trưng gồm đáp ứng xung kênh truyền CIR và các thông số tầng vật lý từ phần cứng UWB, thực hiện đồng thời hai nhiệm vụ: phân loại trạng thái đường truyền đạt F1-score 93,45\% và ước lượng giá trị sai lệch khoảng cách để bù trừ trực tiếp vào kết quả đo. Thuật toán CNN EKF dung hợp thông tin chuyển động từ bánh xe, cảm biến góc với các phép đo khoảng cách đã hiệu chỉnh.
 
-Khóa luận đề xuất giải pháp định vị bám quỹ đạo động \textbf{CNN-EKF} (\textit{Convolutional Neural Network -- Extended Kalman Filter}) dành cho robot di động tự hành (AMR). Giải pháp sử dụng mạng học sâu siêu nhẹ Tiny 1D-CNN (dưới $10.000$ tham số) khai thác vector đặc trưng kết hợp $57$ chiều gồm $50$ mẫu đáp ứng xung kênh truyền (CIR) và $7$ đặc trưng lớp vật lý (PHY) từ chip DecaWave DW1000. Mô hình đồng thời phân loại xác suất tầm nhìn thẳng $p_{\text{LOS}}$ và bù sai lệch cự ly (Range Bias). Thuật toán CNN-EKF kết hợp động học Odometry bánh xe với ma trận phương sai đo thích nghi ba tầng (độ tin cậy LOS, hình học GDOP và kiểm định Chi-bình phương $\chi^2$ NIS), giúp loại bỏ triệt để các quan sát NLOS nhiễu nặng và duy trì quỹ đạo ước lượng mượt mà.
-
-Hệ thống được kiểm chứng thực nghiệm toàn diện trên robot AMR di chuyển với vận tốc trung bình thực tế khoảng $0{,}17\text{ m/s}$ trong phòng thí nghiệm ($10{,}2\text{ m} \times 5{,}9\text{ m}$) qua hai kịch bản:
-(1) \textit{Kịch bản kiểm thử trên 3 tập mẫu quỹ đạo}: CNN-EKF giảm rõ rệt sai số quỹ đạo Contour RMSE so với Baseline EKF (Quỹ đạo 1: $210{,}18 \rightarrow 84{,}27\text{ mm}$, Quỹ đạo 2: $180{,}33 \rightarrow 105{,}89\text{ mm}$, Quỹ đạo 3: $194{,}59 \rightarrow 124{,}24\text{ mm}$);
-(2) \textit{Kịch bản chạy thực tế 3 lần độc lập trên xe AMR}: thuật toán chứng minh tính lặp lại và độ bền vững vượt trội với sai số Contour RMSE trung vị đạt $9{,}65\text{ cm}$ ($96{,}5\text{ mm}$), sai số trung vị $6{,}71\text{ cm}$, và phương sai RMSE qua 3 lần chạy đạt mức siêu nhỏ $0{,}0182\text{ cm}^2$ (độ lệch chuẩn $\pm 0{,}14\text{ cm}$), cải thiện hơn $54\%$ độ chính xác và ổn định hơn $142$ lần so với Baseline EKF. Toàn bộ thuật toán vận hành thời gian thực tại biên trên máy tính nhúng Raspberry Pi~4 ở tần số $20{,}24\text{ Hz}$ với tổng thời gian tính toán $< 1{,}2\text{ ms}$, đáp ứng hoàn hảo các yêu cầu điều hướng chính xác trong nhà xưởng và kho bãi thông minh.
+Kết quả kiểm thử trên 3 quỹ đạo mẫu cho thấy thuật toán đạt sai số bám đường lần lượt là 90,83 mm, 129,54 mm và 118,10 mm, giảm từ 50,3\% đến 65,4\% so với phương pháp bình phương tối thiểu LSE. Khi thực nghiệm thời gian thực qua 3 lần chạy độc lập trên robot di động trong phòng thí nghiệm, CNN-EKF thích nghi đạt sai số RMSE trung bình 6,50 cm, sai số trung bình 5,00 cm và sai số trung vị 4,00 cm, giảm hơn 18,7\% so với cấu hình dùng phương sai cố định và hơn 52,7\% so với CNN-LSE. Hệ thống vận hành ổn định theo thời gian thực trên máy tính nhúng Raspberry Pi 4, đáp ứng tốt yêu cầu định vị chính xác cho robot di động trong nhà.
 
 \vspace{0.4cm}
-\noindent\textbf{Từ khóa:} định vị UWB, đáp ứng xung kênh truyền CIR, nhận dạng NLOS, robot di động tự hành AMR, CNN-EKF, dung hợp cảm biến thích nghi.
+\noindent Từ khóa: định vị UWB, đáp ứng xung kênh truyền CIR, nhận dạng NLOS, robot di động, CNN-EKF, dung hợp cảm biến thích nghi.
 \clearpage

@@ -1,34 +1,37 @@
 % !TEX root = ../../main.tex
 \clearpage
+\phantomsection
 \section*{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
 \addcontentsline{toc}{section}{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
 
 \subsection*{1. Kết luận}
 
-Khóa luận nghiên cứu giải pháp cải thiện độ chính xác định vị UWB trong nhà dưới tác động của điều kiện phi tầm nhìn thẳng (NLOS) bằng việc kết hợp mô hình học sâu siêu nhẹ Tiny 1D-CNN với thuật toán lọc bám quỹ đạo thích nghi CNN-EKF. Các kết quả nghiên cứu chính đạt được bao gồm:
+Khóa luận đã nghiên cứu và phát triển giải pháp nâng cao độ chính xác và tính ổn định của hệ thống định vị UWB trong nhà khi bị vật cản che khuất, thông qua việc kết hợp mô hình học sâu tích chập một chiều với bộ lọc Kalman mở rộng CNN EKF cho robot di động. Các kết quả nghiên cứu chính đạt được gồm:
 
 \begin{enumerate}[leftmargin=1.5cm]
-    \item \textbf{Hệ thống và dữ liệu thực nghiệm:} Triển khai hoàn chỉnh trên nút UWB DecaWave DWM1001 (DW1000 + nRF52832) gắn trên nền tảng robot xe tự hành trang bị Odometry và IMU; xây dựng vector đặc trưng kết hợp $57$ chiều (50 mẫu CIR quanh First Path và 7 đặc trưng kênh vật lý PHY) cho phép nắm bắt trọn vẹn đặc tính hình thái và suy hao năng lượng của kênh truyền.
+    \item Xây dựng hệ thống thực nghiệm trên phần cứng UWB giao tiếp tuần tự, tích hợp trên robot di động trang bị cảm biến bánh xe và cảm biến góc. Trích xuất thành công vector 57 đặc trưng gồm đáp ứng xung kênh truyền và các tham số tầng vật lý, phản ánh rõ nét sự thay đổi của tín hiệu qua từng điều kiện che khuất.
 
-    \item \textbf{Mô hình học sâu siêu nhẹ và lượng hóa INT8:} Thiết kế thành công kiến trúc mạng nơ-ron tích chập 1D (dưới $10.000$ tham số) đa nhiệm, vừa phân loại xác suất truyền thẳng $p_{\text{LOS}}$ vừa hồi quy giá trị Range Bias; sau khi lượng hóa sau huấn luyện (PTQ) sang định dạng số nguyên 8-bit (INT8), dung lượng mô hình giảm $2{,}37$ lần (xuống chỉ còn $17{,}92\text{ KB}$ Flash) với độ chính xác đạt $92{,}74\%$ và độ trễ suy luận chỉ $0{,}003\text{ ms}$.
+    \item Thiết kế mô hình học sâu tích chập một chiều gọn nhẹ thực hiện đồng thời hai nhiệm vụ: phân loại trạng thái đường truyền đạt F1-score 93,45\% và ước lượng trực tiếp giá trị sai lệch khoảng cách để bù trừ vào kết quả đo.
 
-    \item \textbf{Thuật toán định vị CNN-EKF đề xuất:} Dung hợp hài hòa giữa bước bù trừ sai lệch Range Bias từ mô hình học sâu, ma trận nhiễu quá trình $Q_k$ đồng bộ theo bước thời gian thực tế $\Delta t$, và bộ lọc Kalman mở rộng với ma trận phương sai đo thích nghi ba tầng (độ tin cậy LOS, suy giảm hình học GDOP và kiểm định $\chi^2$ NIS), loại bỏ hoàn toàn các cấu trúc trễ đa epoch phức tạp để tập trung tối ưu hóa tính toán tại biên.
+    \item Hiện thực hóa thuật toán định vị CNN EKF dung hợp thông tin chuyển động của robot với các phép đo khoảng cách đã hiệu chỉnh, đồng thời ứng dụng ma trận phương sai đo thích nghi dựa trên xác suất tầm nhìn thẳng và chỉ số chuẩn hóa phần dư để hạn chế ảnh hưởng của các phép đo kém tin cậy.
 
-    \item \textbf{Đánh giá thực nghiệm qua hai kịch bản toàn diện:}
+    \item Đánh giá thực nghiệm qua hai kịch bản:
     \begin{itemize}
-        \item \textit{Kịch bản 1 (Kiểm thử trên 3 tập mẫu quỹ đạo):} CNN-EKF chứng minh khả năng kháng nhiễu và bù sai lệch vượt trội so với Baseline EKF (Contour RMSE giảm từ $36{,}2\%$ đến $59{,}9\%$), và giảm từ $58\%$ đến $68\%$ so với giải thuật bình phương tối thiểu LSE thô.
-        \item \textit{Kịch bản 2 (Kiểm chứng tính ổn định qua 3 lần chạy thật trên xe tự hành):} Trong điều kiện xe chạy thực tế với vận tốc trung bình khoảng $0{,}17\text{ m/s}$ (xe chuyển động không đều do người điều khiển), CNN-EKF đạt độ chính xác xuất sắc với sai số RMSE trung vị chỉ **$9{,}65\text{ cm}$** ($96{,}5\text{ mm}$), sai số trung vị chỉ **$6{,}71\text{ cm}$**, và phương sai sai số qua 3 lần chạy đạt mức siêu nhỏ **$0{,}0182\text{ cm}^2$** (độ lệch chuẩn $\pm 0{,}14\text{ cm}$, ổn định hơn EKF gấp 142 lần).
+        \item Kịch bản kiểm thử trên 3 quỹ đạo mẫu đạt sai số bám đường lần lượt là 90,83 mm, 129,54 mm và 118,10 mm, giảm từ 50,3\% đến 65,4\% so với phương pháp bình phương tối thiểu LSE.
+        \item Kịch bản thực nghiệm thời gian thực qua 3 lần chạy độc lập trên xe robot đạt sai số RMSE trung bình 6,50 cm, sai số trung bình 5,00 cm và sai số trung vị 4,00 cm, giảm hơn 18,7\% so với cấu hình dùng phương sai cố định và hơn 52,7\% so với CNN-LSE.
     \end{itemize}
 
-    \item \textbf{Khả năng triển khai thời gian thực tại biên:} Toàn bộ chuỗi thuật toán từ trích xuất đặc trưng, suy luận Tiny 1D-CNN bằng công cụ Pure NumPy C-BLAS đến cập nhật CNN-EKF chạy mượt mà trên máy tính biên Raspberry Pi~4 ở tần số $20{,}24\text{ Hz}$ với tổng thời gian xử lý chỉ khoảng $1{,}2\text{ ms}$ (chiếm $< 2{,}5\%$ chu kỳ trích mẫu), chứng minh tính khả thi ứng dụng thực tiễn cao cho các phương tiện tự hành trong công nghiệp.
+    \item Toàn bộ thuật toán được cài đặt và vận hành ổn định theo thời gian thực trên máy tính nhúng Raspberry Pi 4 gắn trên robot, tạo quỹ đạo ước lượng mượt mà và khẳng định tính khả thi khi ứng dụng định vị cho robot di động trong nhà xưởng.
 \end{enumerate}
 
 \subsection*{2. Hướng phát triển}
 
+Từ các kết quả đạt được, khóa luận đề xuất một số định hướng phát triển tiếp theo nhằm hoàn thiện và nâng cao khả năng ứng dụng thực tế của hệ thống:
+
 \begin{enumerate}[leftmargin=1.5cm]
-    \item Triển khai trọn vẹn mô hình INT8 lên vi điều khiển gắn trực tiếp tại nút UWB bằng thư viện CMSIS-NN, khảo sát chi tiết mức độ tiêu thụ năng lượng và độ bền pin trong các kịch bản mạng cảm biến năng lượng thấp.
+    \item Nghiên cứu tối ưu hóa và lượng hóa mô hình học sâu để nạp trực tiếp vào bộ nhớ của các vi điều khiển năng lượng thấp gắn tại từng nút thu phát UWB, qua đó phân tán khối lượng tính toán và giảm tải băng thông truyền dữ liệu về bộ xử lý trung tâm.
 
-    \item Mở rộng bài toán định vị sang kịch bản người đi bộ mang thiết bị Tag di chuyển trong nhà (khi không có cảm biến đo quãng đường bánh xe Odometry), xây dựng mô hình chuyển động PDR kết hợp IMU thích nghi.
+    \item Mở rộng phạm vi khảo sát và thu thập dữ liệu trong các không gian công nghiệp có quy mô lớn hơn với nhiều dạng vật cản động và vật cản phức tạp, đồng thời phát triển các giải thuật học thích nghi trực tuyến giúp hệ thống tự động hiệu chỉnh thông số khi điều kiện môi trường xung quanh thay đổi.
 
-    \item Nghiên cứu tích hợp trên các thế hệ chip vô tuyến UWB mới tuân chuẩn IEEE 802.15.4z (như DecaWave DW3000), khai thác thêm trường mã bảo mật STS và khả năng đo góc tới của tín hiệu (AoA/PDoA) để tăng cường độ chính xác định vị chỉ với số lượng Anchor tối thiểu.
+    \item Xây dựng bài toán dung hợp đa cảm biến bằng cách kết hợp thông tin định vị UWB với các cảm biến phụ trợ sẵn có trên robot như cảm biến đo quét laser hoặc thị giác máy tính, nhằm duy trì khả năng bám quỹ đạo liên tục và nâng cao độ bền vững của hệ thống trong các trường hợp tín hiệu vô tuyến bị che chắn hoàn toàn.
 \end{enumerate}
