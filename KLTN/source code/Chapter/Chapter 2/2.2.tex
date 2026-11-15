@@ -7,99 +7,100 @@ Xét theo mục tiêu xử lý, các phương pháp này có thể được chia
 
 \paragraph{Phân loại theo mục tiêu bài toán}
 
-\textbf{Nhận dạng trạng thái LOS/NLOS (Classification)}
+\begin{enumerate}[label=\alph*)]
+    \item \textbf{Nhận dạng trạng thái LOS/NLOS (Classification):}
+    Nhận dạng trạng thái LOS/NLOS là bài toán phân loại nhằm xác định điều kiện truyền sóng giữa Tag và Anchor dựa trên các đặc trưng của tín hiệu thu được. Đây thường được mô hình hóa thành bài toán phân loại nhị phân, trong đó đầu ra của mô hình là một trong hai nhãn LOS hoặc NLOS.
 
-Nhận dạng trạng thái LOS/NLOS là bài toán phân loại nhằm xác định điều kiện truyền sóng giữa Tag và Anchor dựa trên các đặc trưng của tín hiệu thu được. Đây thường được mô hình hóa thành bài toán phân loại nhị phân, trong đó đầu ra của mô hình là một trong hai nhãn LOS hoặc NLOS.
+    Các thuật toán như K-Nearest Neighbors (KNN), Support Vector Machine (SVM) và Random Forest (RF) có thể được sử dụng để thực hiện nhiệm vụ này. Đối với các mô hình học sâu, Multi-Layer Perceptron (MLP) và Convolutional Neural Network (CNN) có khả năng khai thác các mối quan hệ phức tạp hơn trong dữ liệu CIR.
 
-Các thuật toán như K-Nearest Neighbors (KNN), Support Vector Machine (SVM) và Random Forest (RF) có thể được sử dụng để thực hiện nhiệm vụ này. Đối với các mô hình học sâu, Multi-Layer Perceptron (MLP) và Convolutional Neural Network (CNN) có khả năng khai thác các mối quan hệ phức tạp hơn trong dữ liệu CIR.
+    Ưu điểm của phương pháp phân loại là khả năng đánh giá trực tiếp độ tin cậy của từng liên kết truyền thông. Sau khi nhận dạng, các liên kết NLOS có thể được loại bỏ hoặc giảm trọng số trong thuật toán định vị. Tuy nhiên, kết quả phân loại chỉ cung cấp thông tin về trạng thái truyền sóng mà không trực tiếp xác định mức độ sai lệch khoảng cách. Do đó, việc phân loại chính xác LOS/NLOS chưa đồng nghĩa với việc loại bỏ hoàn toàn sai số định vị, đặc biệt trong trường hợp các liên kết NLOS có mức độ sai lệch rất khác nhau.
 
-Ưu điểm của phương pháp phân loại là khả năng đánh giá trực tiếp độ tin cậy của từng liên kết truyền thông. Sau khi nhận dạng, các liên kết NLOS có thể được loại bỏ hoặc giảm trọng số trong thuật toán định vị. Tuy nhiên, kết quả phân loại chỉ cung cấp thông tin về trạng thái truyền sóng mà không trực tiếp xác định mức độ sai lệch khoảng cách. Do đó, việc phân loại chính xác LOS/NLOS chưa đồng nghĩa với việc loại bỏ hoàn toàn sai số định vị, đặc biệt trong trường hợp các liên kết NLOS có mức độ sai lệch rất khác nhau.
+    \item \textbf{Ước lượng sai số đo cự ly (Regression):}
+    Khác với bài toán phân loại, hồi quy tập trung vào việc ước lượng trực tiếp giá trị sai số khoảng cách gây ra bởi điều kiện NLOS. Thay vì chỉ xác định một liên kết thuộc trạng thái LOS hay NLOS, mô hình hồi quy dự đoán mức độ sai lệch giữa khoảng cách đo được và khoảng cách hình học thực tế.
 
-\textbf{Ước lượng sai số đo cự ly (Regression)}
+    Với liên kết thứ $i$, sai số đo cự ly có thể được xác định từ dữ liệu tham chiếu như sau:
 
-Khác với bài toán phân loại, hồi quy tập trung vào việc ước lượng trực tiếp giá trị sai số khoảng cách gây ra bởi điều kiện NLOS. Thay vì chỉ xác định một liên kết thuộc trạng thái LOS hay NLOS, mô hình hồi quy dự đoán mức độ sai lệch giữa khoảng cách đo được và khoảng cách hình học thực tế.
+    \begin{equation}
+        e_i = d_{\text{meas},i} - d_{\text{true},i}
+        \label{eq:range_error}
+    \end{equation}
 
-Với liên kết thứ $i$, sai số đo cự ly có thể được xác định từ dữ liệu tham chiếu như sau:
+    Trong đó, $d_{\text{meas},i}$ là khoảng cách đo được từ hệ thống UWB và $d_{\text{true},i}$ là khoảng cách hình học thực tế giữa Tag và Anchor. Mục tiêu của mô hình hồi quy là xây dựng một hàm ánh xạ từ đặc trưng tín hiệu CIR sang giá trị sai số đo cự ly:
 
-\begin{equation}
-    e_i = d_{\text{meas},i} - d_{\text{true},i}
-    \label{eq:range_error}
-\end{equation}
+    \begin{equation}
+        \hat{e}_i = f(\mathbf{x}_i;\boldsymbol{\theta})
+        \label{eq:regression_nlos}
+    \end{equation}
 
-Trong đó, $d_{\text{meas},i}$ là khoảng cách đo được từ hệ thống UWB và $d_{\text{true},i}$ là khoảng cách hình học thực tế giữa Tag và Anchor. Mục tiêu của mô hình hồi quy là xây dựng một hàm ánh xạ từ đặc trưng tín hiệu CIR sang giá trị sai số đo cự ly:
+    Trong đó, $\mathbf{x}_i$ biểu diễn vector đặc trưng đầu vào được trích xuất từ CIR, $\boldsymbol{\theta}$ là tập tham số của mô hình và $\hat{e}_i$ là sai số khoảng cách được ước lượng.
 
-\begin{equation}
-    \hat{e}_i = f(\mathbf{x}_i;\boldsymbol{\theta})
-    \label{eq:regression_nlos}
-\end{equation}
+    Sau khi xác định được sai số, khoảng cách đo ban đầu được hiệu chỉnh theo biểu thức:
 
-Trong đó, $\mathbf{x}_i$ biểu diễn vector đặc trưng đầu vào được trích xuất từ CIR, $\boldsymbol{\theta}$ là tập tham số của mô hình và $\hat{e}_i$ là sai số khoảng cách được ước lượng.
+    \begin{equation}
+        d_{\text{corr},i} =
+        d_{\text{meas},i} - \hat{e}_i
+        \label{eq:range_correction}
+    \end{equation}
 
-Sau khi xác định được sai số, khoảng cách đo ban đầu được hiệu chỉnh theo biểu thức:
+    Các thuật toán hồi quy tuyến tính (Linear Regression), Support Vector Regression (SVR), Random Forest Regression và MLP có thể được sử dụng cho nhiệm vụ này. Trong đó, các phương pháp hồi quy phi tuyến có khả năng mô hình hóa mối quan hệ phức tạp giữa đặc trưng CIR và sai số khoảng cách, vốn khó được biểu diễn bằng các mô hình tuyến tính đơn giản.
 
-\begin{equation}
-    d_{\text{corr},i} =
-    d_{\text{meas},i} - \hat{e}_i
-    \label{eq:range_correction}
-\end{equation}
-
-Các thuật toán hồi quy tuyến tính (Linear Regression), Support Vector Regression (SVR), Random Forest Regression và MLP có thể được sử dụng cho nhiệm vụ này. Trong đó, các phương pháp hồi quy phi tuyến có khả năng mô hình hóa mối quan hệ phức tạp giữa đặc trưng CIR và sai số khoảng cách, vốn khó được biểu diễn bằng các mô hình tuyến tính đơn giản.
-
-Ưu điểm quan trọng của phương pháp hồi quy là khả năng hiệu chỉnh trực tiếp khoảng cách đo mà không cần loại bỏ hoàn toàn các liên kết NLOS. Điều này đặc biệt có ý nghĩa trong các hệ thống có số lượng Anchor hạn chế, khi việc loại bỏ một số lượng lớn liên kết có thể làm suy giảm khả năng quan sát và tính ổn định của bài toán định vị. Tuy nhiên, độ chính xác của phương pháp phụ thuộc đáng kể vào chất lượng dữ liệu huấn luyện, độ đại diện của các môi trường đo và khả năng tổng quát hóa của mô hình đối với các điều kiện truyền sóng chưa xuất hiện trong tập dữ liệu.
+    Ưu điểm quan trọng của phương pháp hồi quy là khả năng hiệu chỉnh trực tiếp khoảng cách đo mà không cần loại bỏ hoàn toàn các liên kết NLOS. Điều này đặc biệt có ý nghĩa trong các hệ thống có số lượng Anchor hạn chế, khi việc loại bỏ một số lượng lớn liên kết có thể làm suy giảm khả năng quan sát và tính ổn định của bài toán định vị. Tuy nhiên, độ chính xác của phương pháp phụ thuộc đáng kể vào chất lượng dữ liệu huấn luyện, độ đại diện của các môi trường đo và khả năng tổng quát hóa của mô hình đối với các điều kiện truyền sóng chưa xuất hiện trong tập dữ liệu.
+\end{enumerate}
 
 \paragraph{Phân loại theo kiến trúc mô hình}
 
-\textbf{Nhóm phương pháp học máy truyền thống}
-Các phương pháp học máy truyền thống thường yêu cầu quá trình trích xuất và lựa chọn đặc trưng trước khi đưa dữ liệu vào mô hình. Đối với bài toán UWB, các đặc trưng đầu vào thường được xây dựng từ những thông số thống kê của CIR và các đặc trưng liên quan đến đường truyền đầu tiên. Cách tiếp cận này giúp giảm số chiều dữ liệu, hạn chế độ phức tạp tính toán và tạo điều kiện thuận lợi cho việc triển khai trên các nền tảng phần cứng có tài nguyên hạn chế.
+\begin{enumerate}[label=\alph*)]
+    \item \textbf{Nhóm phương pháp học máy truyền thống:}
+    Các phương pháp học máy truyền thống thường yêu cầu quá trình trích xuất và lựa chọn đặc trưng trước khi đưa dữ liệu vào mô hình. Đối với bài toán UWB, các đặc trưng đầu vào thường được xây dựng từ những thông số thống kê của CIR và các đặc trưng liên quan đến đường truyền đầu tiên. Cách tiếp cận này giúp giảm số chiều dữ liệu, hạn chế độ phức tạp tính toán và tạo điều kiện thuận lợi cho việc triển khai trên các nền tảng phần cứng có tài nguyên hạn chế.
 
-Một số thuật toán tiêu biểu được sử dụng trong nhận dạng LOS/NLOS và giảm thiểu sai số đo cự ly bao gồm SVM, Random Forest và XGBoost. Nguyên lý hoạt động tổng quát của ba phương pháp này được minh họa trong Hình~\ref{fig:traditional_ml}.
+    Một số thuật toán tiêu biểu được sử dụng trong nhận dạng LOS/NLOS và giảm thiểu sai số đo cự ly bao gồm SVM, Random Forest và XGBoost. Nguyên lý hoạt động tổng quát của ba phương pháp này được minh họa trong Hình~\ref{fig:traditional_ml}.
 
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.95\linewidth]{images/ML.png}
-    \caption{Nguyên lý hoạt động của các thuật toán học máy}
-    \label{fig:traditional_ml}
-\end{figure}
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.95\linewidth]{images/ML.png}
+        \caption{Nguyên lý hoạt động của các thuật toán học máy}
+        \label{fig:traditional_ml}
+    \end{figure}
 
-\begin{itemize}
-    \item \textbf{Support Vector Machine (SVM):}
-    Là thuật toán phân loại tìm kiếm siêu phẳng tối ưu nhằm phân tách các lớp dữ liệu với biên phân cách lớn nhất. Thông qua các hàm kernel như Radial Basis Function (RBF), SVM có thể xử lý các quan hệ phi tuyến trong không gian đặc trưng. Đối với bài toán ước lượng sai số cự ly, phiên bản Support Vector Regression (SVR) được sử dụng để dự đoán giá trị liên tục thay vì nhãn phân loại.
+    \begin{itemize}
+        \item \textbf{Support Vector Machine (SVM):}
+        Là thuật toán phân loại tìm kiếm siêu phẳng tối ưu nhằm phân tách các lớp dữ liệu với biên phân cách lớn nhất. Thông qua các hàm kernel như Radial Basis Function (RBF), SVM có thể xử lý các quan hệ phi tuyến trong không gian đặc trưng. Đối với bài toán ước lượng sai số cự ly, phiên bản Support Vector Regression (SVR) được sử dụng để dự đoán giá trị liên tục thay vì nhãn phân loại.
 
-    \item \textbf{Random Forest (RF):}
-    Là phương pháp học tổ hợp sử dụng nhiều cây quyết định được huấn luyện trên các tập mẫu và tập đặc trưng khác nhau. Kết quả phân loại được xác định thông qua cơ chế bỏ phiếu, trong khi kết quả hồi quy thường được tính bằng giá trị trung bình của các cây. RF có khả năng mô hình hóa quan hệ phi tuyến, xử lý dữ liệu có nhiều đặc trưng và tương đối ít yêu cầu về chuẩn hóa dữ liệu.
+        \item \textbf{Random Forest (RF):}
+        Là phương pháp học tổ hợp sử dụng nhiều cây quyết định được huấn luyện trên các tập mẫu và tập đặc trưng khác nhau. Kết quả phân loại được xác định thông qua cơ chế bỏ phiếu, trong khi kết quả hồi quy thường được tính bằng giá trị trung bình của các cây. RF có khả năng mô hình hóa quan hệ phi tuyến, xử lý dữ liệu có nhiều đặc trưng và tương đối ít yêu cầu về chuẩn hóa dữ liệu.
 
-    \item \textbf{Extreme Gradient Boosting (XGBoost):}
-    Là thuật toán học tổ hợp dựa trên cơ chế tăng cường gradient, trong đó các cây quyết định được xây dựng tuần tự nhằm giảm sai số của mô hình trước đó. XGBoost có khả năng khai thác các quan hệ phi tuyến và tương tác giữa các đặc trưng, đồng thời cung cấp nhiều cơ chế điều chuẩn nhằm hạn chế hiện tượng quá khớp.
-\end{itemize}
+        \item \textbf{Extreme Gradient Boosting (XGBoost):}
+        Là thuật toán học tổ hợp dựa trên cơ chế tăng cường gradient, trong đó các cây quyết định được xây dựng tuần tự nhằm giảm sai số của mô hình trước đó. XGBoost có khả năng khai thác các quan hệ phi tuyến và tương tác giữa các đặc trưng, đồng thời cung cấp nhiều cơ chế điều chuẩn nhằm hạn chế hiện tượng quá khớp.
+    \end{itemize}
 
-Nhìn chung, các phương pháp học máy truyền thống có ưu điểm về cấu trúc mô hình tương đối đơn giản, thời gian huấn luyện và yêu cầu tài nguyên có thể được kiểm soát tốt. Chúng đặc biệt phù hợp khi dữ liệu huấn luyện có kích thước vừa phải và các đặc trưng đầu vào đã được thiết kế phù hợp với bài toán. Tuy nhiên, hiệu quả của các mô hình này phụ thuộc nhiều vào chất lượng quá trình trích xuất đặc trưng. Khi sử dụng trực tiếp chuỗi CIR có số lượng mẫu lớn, việc xây dựng các đặc trưng thủ công có thể không khai thác được đầy đủ thông tin về cấu trúc tín hiệu và các thành phần đa đường.
+    Nhìn chung, các phương pháp học máy truyền thống có ưu điểm về cấu trúc mô hình tương đối đơn giản, thời gian huấn luyện và yêu cầu tài nguyên có thể được kiểm soát tốt. Chúng đặc biệt phù hợp khi dữ liệu huấn luyện có kích thước vừa phải và các đặc trưng đầu vào đã được thiết kế phù hợp với bài toán. Tuy nhiên, hiệu quả của các mô hình này phụ thuộc nhiều vào chất lượng quá trình trích xuất đặc trưng. Khi sử dụng trực tiếp chuỗi CIR có số lượng mẫu lớn, việc xây dựng các đặc trưng thủ công có thể không khai thác được đầy đủ thông tin về cấu trúc tín hiệu và các thành phần đa đường.
 
-\textbf{Nhóm phương pháp học sâu}
+    \item \textbf{Nhóm phương pháp học sâu:}
+    Khác với học máy truyền thống, các phương pháp học sâu sử dụng nhiều lớp biến đổi phi tuyến để tự động học các biểu diễn đặc trưng từ dữ liệu đầu vào. Đối với hệ thống UWB, mô hình có thể được huấn luyện trực tiếp trên chuỗi CIR hoặc kết hợp CIR với các thông số đặc trưng của kênh truyền. Cách tiếp cận này cho phép khai thác đồng thời thông tin về biên độ, cấu trúc tín hiệu và mối quan hệ giữa các thành phần đa đường.
 
-Khác với học máy truyền thống, các phương pháp học sâu sử dụng nhiều lớp biến đổi phi tuyến để tự động học các biểu diễn đặc trưng từ dữ liệu đầu vào. Đối với hệ thống UWB, mô hình có thể được huấn luyện trực tiếp trên chuỗi CIR hoặc kết hợp CIR với các thông số đặc trưng của kênh truyền. Cách tiếp cận này cho phép khai thác đồng thời thông tin về biên độ, cấu trúc tín hiệu và mối quan hệ giữa các thành phần đa đường.
+    Một số kiến trúc học sâu thường được ứng dụng trong bài toán nhận dạng NLOS và giảm thiểu sai số đo cự ly bao gồm CNN, LSTM và GRU. Cấu trúc tổng quát của các kiến trúc này được minh họa trong Hình~\ref{fig:deep_learning}.
 
-Một số kiến trúc học sâu thường được ứng dụng trong bài toán nhận dạng NLOS và giảm thiểu sai số đo cự ly bao gồm CNN, LSTM và GRU. Cấu trúc tổng quát của các kiến trúc này được minh họa trong Hình~\ref{fig:deep_learning}.
+    \begin{figure}[htbp]
+        \centering
+        \includegraphics[width=0.7\linewidth]{images/DL.png}
+        \caption{Nguyên lý hoạt động của các thuật toán học sâu}
+        \label{fig:deep_learning}
+    \end{figure}
 
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.7\linewidth]{images/DL.png}
-    \caption{Nguyên lý hoạt động của các thuật toán học sâu}
-    \label{fig:deep_learning}
-\end{figure}
+    \begin{itemize}
+        \item \textbf{Convolutional Neural Network (CNN):}
+        Là mạng nơ-ron sử dụng các phép tích chập để trích xuất đặc trưng cục bộ từ dữ liệu. Đối với tín hiệu CIR, các lớp tích chập có khả năng nhận dạng các mẫu biến thiên về biên độ, vị trí đỉnh tín hiệu và cấu trúc đa đường. Sau các lớp tích chập, lớp Pooling thực hiện giảm kích thước biểu diễn đặc trưng, trước khi dữ liệu được đưa qua các lớp FC (Fully connected) để thực hiện phân loại hoặc hồi quy. Việc sử dụng các bộ lọc có trọng số chia sẻ giúp giảm số lượng tham số so với các mạng học sâu khác có cùng quy mô đầu vào.
 
-\begin{itemize}
-    \item \textbf{Convolutional Neural Network (CNN):}
-    Là mạng nơ-ron sử dụng các phép tích chập để trích xuất đặc trưng cục bộ từ dữ liệu. Đối với tín hiệu CIR, các lớp tích chập có khả năng nhận dạng các mẫu biến thiên về biên độ, vị trí đỉnh tín hiệu và cấu trúc đa đường. Sau các lớp tích chập, lớp Pooling thực hiện giảm kích thước biểu diễn đặc trưng, trước khi dữ liệu được đưa qua các lớp FC (Fully connected) để thực hiện phân loại hoặc hồi quy. Việc sử dụng các bộ lọc có trọng số chia sẻ giúp giảm số lượng tham số so với các mạng học sâu khác có cùng quy mô đầu vào.
+        \item \textbf{Long Short-Term Memory (LSTM):}
+        Là một kiến trúc mạng nơ-ron hồi tiếp được thiết kế nhằm học các mối quan hệ phụ thuộc theo chuỗi. LSTM sử dụng ba cơ chế cổng chính gồm cổng quên (Forget Gate), cổng đầu vào (Input Gate) và cổng đầu ra (Output Gate) để kiểm soát quá trình lưu trữ, cập nhật và truyền thông tin qua các bước thời gian. Nhờ đó, mô hình có khả năng duy trì những thông tin quan trọng và hạn chế hiện tượng suy giảm gradient khi xử lý các chuỗi dữ liệu dài. Đối với CIR, LSTM có thể khai thác mối quan hệ phụ thuộc giữa các vị trí mẫu, hỗ trợ nhận dạng cấu trúc tín hiệu và ước lượng sai số đo cự ly.
 
-    \item \textbf{Long Short-Term Memory (LSTM):}
-    Là một kiến trúc mạng nơ-ron hồi tiếp được thiết kế nhằm học các mối quan hệ phụ thuộc theo chuỗi. LSTM sử dụng ba cơ chế cổng chính gồm cổng quên (Forget Gate), cổng đầu vào (Input Gate) và cổng đầu ra (Output Gate) để kiểm soát quá trình lưu trữ, cập nhật và truyền thông tin qua các bước thời gian. Nhờ đó, mô hình có khả năng duy trì những thông tin quan trọng và hạn chế hiện tượng suy giảm gradient khi xử lý các chuỗi dữ liệu dài. Đối với CIR, LSTM có thể khai thác mối quan hệ phụ thuộc giữa các vị trí mẫu, hỗ trợ nhận dạng cấu trúc tín hiệu và ước lượng sai số đo cự ly.
+        \item \textbf{Gated Recurrent Unit (GRU):}
+        Là một biến thể của mạng nơ-ron hồi tiếp có cơ chế cổng, được phát triển nhằm đơn giản hóa cấu trúc của LSTM. GRU sử dụng hai cổng chính gồm cổng cập nhật (Update Gate) và cổng đặt lại (Reset Gate) để điều khiển lượng thông tin được duy trì từ trạng thái trước và lượng thông tin mới được đưa vào trạng thái hiện tại. Khác với LSTM, GRU không sử dụng trạng thái bộ nhớ riêng biệt mà kết hợp thông tin này trong trạng thái ẩn. Nhờ có cấu trúc đơn giản hơn và số lượng tham số thường ít hơn LSTM, GRU có thể giảm chi phí tính toán trong khi vẫn duy trì khả năng học các mối quan hệ phụ thuộc theo chuỗi. Đây là đặc điểm có ý nghĩa đối với các hệ thống UWB yêu cầu triển khai mô hình trên nền tảng phần cứng có tài nguyên hạn chế.
+    \end{itemize}
 
-    \item \textbf{Gated Recurrent Unit (GRU):}
-    Là một biến thể của mạng nơ-ron hồi tiếp có cơ chế cổng, được phát triển nhằm đơn giản hóa cấu trúc của LSTM. GRU sử dụng hai cổng chính gồm cổng cập nhật (Update Gate) và cổng đặt lại (Reset Gate) để điều khiển lượng thông tin được duy trì từ trạng thái trước và lượng thông tin mới được đưa vào trạng thái hiện tại. Khác với LSTM, GRU không sử dụng trạng thái bộ nhớ riêng biệt mà kết hợp thông tin này trong trạng thái ẩn. Nhờ có cấu trúc đơn giản hơn và số lượng tham số thường ít hơn LSTM, GRU có thể giảm chi phí tính toán trong khi vẫn duy trì khả năng học các mối quan hệ phụ thuộc theo chuỗi. Đây là đặc điểm có ý nghĩa đối với các hệ thống UWB yêu cầu triển khai mô hình trên nền tảng phần cứng có tài nguyên hạn chế.
-\end{itemize}
+    Ưu điểm nổi bật của học sâu là khả năng tự động học đặc trưng và mô hình hóa các quan hệ phi tuyến phức tạp từ dữ liệu CIR. Trong đó, CNN tập trung khai thác các đặc trưng cục bộ thông qua phép tích chập, trong khi LSTM và GRU có khả năng mô hình hóa mối quan hệ phụ thuộc giữa các vị trí trong chuỗi tín hiệu. Điều này giúp hạn chế sự phụ thuộc vào quá trình thiết kế đặc trưng thủ công, đồng thời tạo điều kiện kết hợp nhiều nguồn thông tin như chuỗi CIR và các thông số đặc trưng của kênh truyền.
 
-Ưu điểm nổi bật của học sâu là khả năng tự động học đặc trưng và mô hình hóa các quan hệ phi tuyến phức tạp từ dữ liệu CIR. Trong đó, CNN tập trung khai thác các đặc trưng cục bộ thông qua phép tích chập, trong khi LSTM và GRU có khả năng mô hình hóa mối quan hệ phụ thuộc giữa các vị trí trong chuỗi tín hiệu. Điều này giúp hạn chế sự phụ thuộc vào quá trình thiết kế đặc trưng thủ công, đồng thời tạo điều kiện kết hợp nhiều nguồn thông tin như chuỗi CIR và các thông số đặc trưng của kênh truyền.
+    Tuy nhiên, các mô hình học sâu thường yêu cầu lượng dữ liệu huấn luyện đủ lớn, quá trình tối ưu hóa phức tạp và tài nguyên tính toán đáng kể. Ngoài ra, hiệu quả của mô hình có thể suy giảm khi áp dụng trong môi trường truyền sóng khác với môi trường được sử dụng trong quá trình huấn luyện.
 
-Tuy nhiên, các mô hình học sâu thường yêu cầu lượng dữ liệu huấn luyện đủ lớn, quá trình tối ưu hóa phức tạp và tài nguyên tính toán đáng kể. Ngoài ra, hiệu quả của mô hình có thể suy giảm khi áp dụng trong môi trường truyền sóng khác với môi trường được sử dụng trong quá trình huấn luyện.
-
-Đối với các hệ thống định vị UWB triển khai trên nền tảng nhúng, việc lựa chọn kiến trúc học sâu cần cân bằng giữa độ chính xác dự đoán, số lượng tham số, bộ nhớ sử dụng và thời gian suy luận. Vì vậy, các mô hình có cấu trúc gọn nhẹ, khả năng kết hợp dữ liệu CIR với các đặc trưng thống kê và hỗ trợ tối ưu hóa triển khai trên vi điều khiển là những hướng tiếp cận có tiềm năng ứng dụng thực tế.
+    Đối với các hệ thống định vị UWB triển khai trên nền tảng nhúng, việc lựa chọn kiến trúc học sâu cần cân bằng giữa độ chính xác dự đoán, số lượng tham số, bộ nhớ sử dụng và thời gian suy luận. Vì vậy, các mô hình có cấu trúc gọn nhẹ, khả năng kết hợp dữ liệu CIR với các đặc trưng thống kê và hỗ trợ tối ưu hóa triển khai trên vi điều khiển là những hướng tiếp cận có tiềm năng ứng dụng thực tế.
+\end{enumerate}

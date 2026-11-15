@@ -10,7 +10,7 @@ Thiết bị định vị UWB, phương pháp đo khoảng cách và thuật to�
 
 Do firmware mặc định của nhà sản xuất chủ yếu tập trung vào chức năng đo khoảng cách, việc truy xuất các thông tin vật lý bên trong quá trình truyền nhận tín hiệu còn gặp nhiều hạn chế. Vì vậy, firmware cho các module UWB trong khóa luận được tùy chỉnh dựa trên mã nguồn mẫu do Qorvo cung cấp. Việc tùy chỉnh này cho phép chủ động điều khiển quá trình đo khoảng cách, đồng thời trích xuất thêm các thông tin cần thiết phục vụ xây dựng và huấn luyện mô hình học máy.
 
-\textbf{Kiến trúc giao tiếp RING:}
+\paragraph{Kiến trúc giao tiếp RING:}
 
 Thay vì triển khai cơ chế TDMA với việc phân chia khe thời gian phức tạp, hệ thống sử dụng cơ chế giao tiếp tuần tự RING. Theo đó, TAG lần lượt thực hiện quá trình đo khoảng cách với từng Anchor theo một thứ tự xác định. Sau khi hoàn thành giao tiếp với Anchor hiện tại, TAG chuyển sang Anchor tiếp theo cho đến khi hoàn tất một chu kỳ đo với toàn bộ hệ thống.
 
@@ -23,7 +23,7 @@ Thay vì triển khai cơ chế TDMA với việc phân chia khe thời gian ph�
 
 Cơ chế RING được minh họa trong hình \ref{fig:uwb_ring}. Trong đó, TAG đóng vai trò điều phối quá trình đo, lần lượt trao đổi dữ liệu với Anchor 1, Anchor 2, Anchor 3 và Anchor 4. Việc tổ chức giao tiếp theo trình tự giúp hạn chế xung đột truyền thông giữa các module, đồng thời đơn giản hóa việc triển khai và đồng bộ dữ liệu đo.
 
-\textbf{Cấu hình truyền nhận UWB:}
+\paragraph{Cấu hình truyền nhận UWB:}
 
 Các module TAG và Anchor sử dụng cùng cấu hình tầng vật lý nhằm đảm bảo khả năng tương thích trong quá trình truyền nhận. Các thông số cấu hình được thiết lập như sau:
 

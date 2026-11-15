@@ -41,6 +41,12 @@ matplotlib.use("Qt5Agg")
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
 from matplotlib.figure import Figure
+import matplotlib.image as mpimg
+
+BG_EXTENT_MM = [-1250.0, 11626.4, -1050.0, 6900.8]
+BG_IMAGE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bg_315G2.png")
+if not os.path.exists(BG_IMAGE_PATH):
+    BG_IMAGE_PATH = "/run/media/leonas/DATA/Graduation-Thesis/Data/Moving/realtime/315G2.drawio.png"
 
 
 DEFAULT_PI_USER = "gialong-pi"
@@ -266,6 +272,14 @@ class OnlyUIWindow(QMainWindow):
         self.car_traj_history: List[Tuple[float, float]] = []
         self.anchors = dict(DEFAULT_ANCHORS)
         self._prev_pos_for_yaw = None
+
+        # Nạp background 315G2
+        self.bg_img = None
+        if os.path.exists(BG_IMAGE_PATH):
+            try:
+                self.bg_img = mpimg.imread(BG_IMAGE_PATH)
+            except Exception as e:
+                print(f"Lỗi load bg: {e}")
 
         self.packet_count = 0
         self.last_packet_time = 0.0
@@ -566,10 +580,14 @@ class OnlyUIWindow(QMainWindow):
 
     def plot_map(self):
         self.ax.clear()
-        self.ax.set_title("🗺️ UWB 2D Realtime Algorithm Trajectory Monitor", fontsize=12, fontweight="bold")
+        self.ax.set_title("🗺️ UWB 2D Realtime Algorithm Trajectory Monitor (Room 315G2)", fontsize=12, fontweight="bold")
         self.ax.set_xlabel("X (mm)", fontsize=10)
         self.ax.set_ylabel("Y (mm)", fontsize=10)
-        self.ax.grid(True, linestyle="--", alpha=0.6)
+        self.ax.grid(True, linestyle="--", alpha=0.4)
+
+        # 0. Background 315G2
+        if hasattr(self, "bg_img") and self.bg_img is not None:
+            self.ax.imshow(self.bg_img, extent=BG_EXTENT_MM, origin="upper", alpha=0.9, zorder=1)
 
         # 1. 4 Anchors UWB
         for aid, (ax, ay) in self.anchors.items():
@@ -615,8 +633,8 @@ class OnlyUIWindow(QMainWindow):
                 self.ax.text(cx + 80, cy + 80, f"Xe: ({cx:.0f}, {cy:.0f})\n(Chờ di chuyển)",
                              fontsize=9, fontweight="bold", color="#a04000", zorder=9)
 
-        self.ax.set_xlim(-800, 11200)
-        self.ax.set_ylim(-800, 7000)
+        self.ax.set_xlim(-1250, 11626)
+        self.ax.set_ylim(-1050, 6900)
         self.ax.set_aspect("equal", adjustable="box")
         self.ax.legend(loc="upper right", fontsize=8)
         self.canvas.draw()

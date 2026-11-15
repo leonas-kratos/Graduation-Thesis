@@ -40,6 +40,13 @@
 \renewcommand{\figurename}{Hình}
 \renewcommand{\tablename}{Bảng}
 
+% Cài đặt độ sâu đánh số mục và mục lục (hỗ trợ đến cấp 4: paragraph dạng 1.1.1.1)
+\setcounter{secnumdepth}{4}
+\setcounter{tocdepth}{4}
+\renewcommand{\theparagraph}{\thesubsubsection.\arabic{paragraph}}
+\renewcommand{\cftparaindent}{7.0em}
+\renewcommand{\cftparanumwidth}{3.2em}
+
 % ===== Macro mở đầu một chương mới =====
 % \chuong{số Ả-rập}{số La Mã}{TIÊU ĐỀ CHƯƠNG}
 % Đặt lại toàn bộ bộ đếm để hình vẽ, bảng biểu, công thức và các mục con
@@ -49,6 +56,7 @@
   \setcounter{section}{#1}%
   \setcounter{subsection}{0}%
   \setcounter{subsubsection}{0}%
+  \setcounter{paragraph}{0}%
   \setcounter{figure}{0}%
   \setcounter{table}{0}%
   \setcounter{equation}{0}%

@@ -19,7 +19,7 @@ phương sai nhiễu nền, biên độ đỉnh của ba đường tín hiệu �
 
 Quá trình thu thập dữ liệu được chia thành hai giai đoạn tương ứng với hai nhiệm vụ: phân loại môi trường và hiệu chỉnh sai số khoảng cách.
 
-\subsubsection{Thu thập dữ liệu phân loại}
+\paragraph{Thu thập dữ liệu phân loại}
 
 Giai đoạn đầu tiên nhằm xây dựng tập dữ liệu phục vụ huấn luyện mô hình nhận dạng ba trạng thái môi trường, bao gồm LOS, Bàn và Bảng. Trong đó, hai môi trường Bàn và Bảng được lựa chọn dựa trên kết quả khảo sát trước đó, cho thấy sự xuất hiện của các vật cản này có thể làm gia tăng đáng kể sai số đo khoảng cách.
 
@@ -27,7 +27,7 @@ Quá trình thu thập được thực hiện bằng cách bố trí vật cản
 
 Mỗi môi trường sẽ thu thập 10.000 mẫu trong mỗi đợt. Quá trình này được lặp lại qua hai đợt, cách nhau một ngày nhằm thu thập dữ liệu tại các thời điểm khác nhau. Như vậy, tổng số lượng dữ liệu thu được là 60.000 mẫu, được sử dụng để huấn luyện và đánh giá mô hình phân loại.
 
-\subsubsection{Thu thập dữ liệu hiệu chỉnh sai số}
+\paragraph{Thu thập dữ liệu hiệu chỉnh sai số}
 
 Giai đoạn thứ hai tập trung xây dựng tập dữ liệu phục vụ huấn luyện và đánh giá khả năng hiệu chỉnh sai số khoảng cách của mô hình. Khác với kịch bản thu thập dữ liệu phân loại, giai đoạn này chú trọng khảo sát sự biến thiên của sai số đo trong quá trình tag di chuyển theo các quỹ đạo khác nhau, qua đó đánh giá khả năng hiệu chỉnh khoảng cách trong những điều kiện di chuyển đa dạng.
 
@@ -93,7 +93,7 @@ Trong số bốn kịch bản khảo sát, kịch bản Đi thẳng có quỹ đ
 
 \subsubsection{Kiểm thử}
 
-\textbf{Kiểm thử phân loại}
+\paragraph{Kiểm thử phân loại}
 
 Trước khi đưa vào huấn luyện, dữ liệu được chuẩn hóa bằng phương pháp StandardScaler theo công thức:
 
@@ -160,7 +160,7 @@ Kết quả cho thấy mô hình đạt F1-score trung bình 93,45\%, cho thấy
 
 Các trường hợp phân loại nhầm chủ yếu xảy ra giữa lớp LOS và Bàn. Điều này cho thấy hai nhóm đối tượng này có một mức độ tương đồng nhất định trong đặc trưng đầu vào. Nhìn chung, với F1-score trung bình đạt 93,45\%, mô hình CNN cho thấy khả năng phân loại tốt trên tập kiểm thử và có thể được sử dụng làm cơ sở cho các bước đánh giá tiếp theo.
 
-\textbf{Kiểm thử hiệu chỉnh sai số}
+\paragraph{Kiểm thử hiệu chỉnh sai số}
 
 Khác với mô hình phân loại được huấn luyện trên tập dữ liệu tĩnh với nhãn lớp xác định trước, mô hình hiệu chỉnh sai số được huấn luyện trực tiếp từ dữ liệu thu thập trong kịch bản Đi thẳng. Nhãn huấn luyện là giá trị range bias thực tế của từng anchor tại từng thời điểm:
 
@@ -405,4 +405,4 @@ Kết quả cho thấy CNN EKF ($R$ adaptive) đạt độ chính xác tốt nh�
     \label{fig:ekfadap}
 \end{figure}
 
-Bên cạnh các chỉ số định lượng, quỹ đạo ước lượng trong 2 hình \ref{fig:ekfconst} và \ref{fig:ekfadap} cũng được sử dụng để đánh giá trực quan khả năng bám quỹ đạo của hệ thống. Kết quả cho thấy CNN EKF ($R$ adaptive) tạo ra quỹ đạo mượt hơn, ít dao động hơn so với cấu hình $R$ const, đặc biệt tại các đoạn chuyển hướng. Điều này cho thấy cơ chế thích nghi phương sai nhiễu đo có hiệu quả trong việc hạn chế ảnh hưởng của các phép đo thiếu ổn định trong quá trình cập nhật EKF.
+Bên cạnh các chỉ số định lượng, quỹ đạo ước lượng trong 2 hình \ref{fig:ekfconst} và \ref{fig:ekfadap} cũng được sử dụng để đánh giá trực quan khả năng bám quỹ đạo của hệ thống. Kết quả cho thấy CNN EKF ($R$ adaptive) tạo ra quỹ đạo mượt hơn, ít dao động hơn so với cấu hình $R$ const, đặc biệt tại các đoạn chuyển hướng. Điều này cho thấy cơ chế thích nghi có hiệu quả trong việc hạn chế ảnh hưởng của các phép đo thiếu ổn định trong quá trình cập nhật EKF.

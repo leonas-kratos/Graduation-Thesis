@@ -48,6 +48,11 @@ except ImportError:
     # Fallback: copy inline nếu không import được
     from realtime_cnnekf import RealtimeCNNEKFTracker
 
+try:
+    from obstacle_avoidance import ObstacleManager
+except ImportError:
+    ObstacleManager = None
+
 
 # ═══════════════════════════════════════════════════════════════════════════
 # 1. Parse setup.txt (anchor + quỹ đạo)
@@ -161,7 +166,8 @@ class AutoPilot(threading.Thread):
                  turn_tol_deg: float = 6.0,
                  alpha_deadband_deg: float = 5.0,        # FIX1: dead-band góc lái
                  max_angular: float = 1.6,
-                 loop: bool = False):
+                 loop: bool = False,
+                 safety_dist_mm: float = 50.0):
         super().__init__(daemon=True)
         self.robot_reader = robot_reader
         self.waypoints = waypoints
@@ -175,6 +181,10 @@ class AutoPilot(threading.Thread):
         self.alpha_db = math.radians(float(alpha_deadband_deg))  # FIX1
         self.max_angular = float(max_angular)
         self.loop = bool(loop)
+        self.safety_dist_mm = float(safety_dist_mm)
+
+        # Quản lý vật cản phòng 315G2
+        self.obs_mgr = ObstacleManager(safety_dist_mm=self.safety_dist_mm) if ObstacleManager else None
 
         # State (cập nhật từ CNN-EKF thread qua set_state)
         self._lock = threading.Lock()
@@ -412,10 +422,32 @@ class AutoPilot(threading.Thread):
                     time.sleep(0.08)
                     continue
 
-            # ── E. Pure Pursuit bình thường ───────────────────────────
+            # ── B2. KIỂM TRA VẬT CẢN & NÉ TRÁNH AN TOÀN (315G2) ──
+            # Áp dụng ngay cả khi chưa calib xong hoặc đang chạy
+            if self.obs_mgr:
+                is_crit, min_obs_dist, cl_ob = self.obs_mgr.check_collision(pos[0], pos[1])
+                if is_crit:
+                    ob_name = cl_ob.get("name", "Vật cản") if cl_ob else "Vật cản"
+                    self.status = f"🛑 NGUY HIỂM: GẦN {ob_name} ({min_obs_dist:.0f}mm < {self.safety_dist_mm:.0f}mm) - DỪNG XE"
+                    print(f"\n🛑 [VẬT CẢN]: Xe cách {ob_name} chỉ {min_obs_dist:.1f} mm (< {self.safety_dist_mm:.0f} mm)! Kích hoạt phanh dừng khẩn cấp.")
+                    if self.robot_reader:
+                        self.robot_reader.send_stop()
+                    time.sleep(0.08)
+                    continue
+
+            # ── E. Pure Pursuit bình thường kết hợp APF né chướng ngại vật ──
             lp, new_seg = find_lookahead(pos, wps, self._seg_idx, self.L_fw,
                                          wp_idx=self._wp_idx)
             self._seg_idx = new_seg
+
+            # Nếu trong vùng ảnh hưởng gần vật cản: cộng lực đẩy APF dịch chuyển mạnh lookahead point ra ngoài
+            if self.obs_mgr:
+                fx, fy, cur_d = self.obs_mgr.compute_repulsive_force(pos[0], pos[1])
+                if abs(fx) > 1e-3 or abs(fy) > 1e-3:
+                    push_scale = min(300.0, max(0.0, self.obs_mgr.influence_dist - cur_d) * 1.5)
+                    norm_f = math.hypot(fx, fy)
+                    if norm_f > 1e-6:
+                        lp = lp + np.array([fx / norm_f * push_scale, fy / norm_f * push_scale])
 
             dx = lp[0] - pos[0]
             dy = lp[1] - pos[1]
@@ -505,6 +537,8 @@ def main():
                         help=f"Tốc độ xoay tại chỗ (rad/s, mặc định {DEFAULT_TELEOP_TURN})")
     parser.add_argument("--corner-radius", type=float, default=250.0,
                         help="Khoảng cách bắt đầu xoay ở waypoint góc (mm, mặc định 250)")
+    parser.add_argument("--safety-dist", type=float, default=50.0,
+                        help="Khoảng cách an toàn tối thiểu tới vật cản 315G2 (mm, mặc định 50mm = 5cm)")
     parser.add_argument("--goal-radius", type=float, default=180.0,
                         help="Khoảng cách đến đích để dừng (mm, mặc định 180)")
     parser.add_argument("--turn-tol", type=float, default=6.0,
@@ -700,6 +734,7 @@ def main():
         turn_tol_deg=args.turn_tol,
         alpha_deadband_deg=args.alpha_db,
         loop=args.loop,
+        safety_dist_mm=args.safety_dist,
     )
     if args.waypoints:
         # Nếu người dùng tự click chọn lộ trình tùy chỉnh từ vị trí xe:
@@ -926,8 +961,8 @@ def main():
                         import json, socket
                         if not hasattr(main, "_telem_sock"):
                             main._telem_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                        # Gửi kèm góc yaw (đã calib từ UWB và bám theo IMU)
-                        telem_yaw = math.degrees(autopilot._yaw) if autopilot._yaw is not None else None
+                        # Gửi kèm góc yaw đo từ IMU/robot (cur_deg) để UI hiển thị chuẩn xác
+                        telem_yaw = float(cur_deg) if cur_deg is not None else None
                         telem_data = {
                             "t": now, "x": float(cur_pos[0]), "y": float(cur_pos[1]),
                             "v": float(cur_v), "yaw": telem_yaw,

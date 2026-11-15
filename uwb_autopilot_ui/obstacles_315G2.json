@@ -1,0 +1,262 @@
+[
+  {
+    "name": "Table",
+    "xmin": 1444.3,
+    "ymin": 1937.2,
+    "xmax": 4521.9,
+    "ymax": 3176.3,
+    "w": 3077.6,
+    "h": 1239.1,
+    "enabled": false
+  },
+  {
+    "name": "Table",
+    "xmin": 4521.4,
+    "ymin": 1936.0,
+    "xmax": 5604.1,
+    "ymax": 2846.7,
+    "w": 1082.7,
+    "h": 910.7,
+    "enabled": false
+  },
+  {
+    "name": "Desk",
+    "xmin": 1883.5,
+    "ymin": 656.0,
+    "xmax": 2804.2,
+    "ymax": 1216.8,
+    "w": 920.7,
+    "h": 560.8,
+    "enabled": false
+  },
+  {
+    "name": "Desk",
+    "xmin": 2804.2,
+    "ymin": 652.4,
+    "xmax": 3818.7,
+    "ymax": 1109.0,
+    "w": 1014.5,
+    "h": 456.6,
+    "enabled": false
+  },
+  {
+    "name": "Desk",
+    "xmin": 4391.5,
+    "ymin": 756.1,
+    "xmax": 5406.0,
+    "ymax": 1212.7,
+    "w": 1014.5,
+    "h": 456.6,
+    "enabled": false
+  },
+  {
+    "name": "Table",
+    "xmin": 1117.4,
+    "ymin": 4143.2,
+    "xmax": 2149.0,
+    "ymax": 4551.8,
+    "w": 1031.6,
+    "h": 408.6,
+    "enabled": false
+  },
+  {
+    "name": "Table",
+    "xmin": 2916.8,
+    "ymin": 4314.1,
+    "xmax": 3948.4,
+    "ymax": 4722.7,
+    "w": 1031.6,
+    "h": 408.6,
+    "enabled": false
+  },
+  {
+    "name": "Table",
+    "xmin": 4688.2,
+    "ymin": 4143.2,
+    "xmax": 5719.8,
+    "ymax": 4551.8,
+    "w": 1031.6,
+    "h": 408.6,
+    "enabled": false
+  },
+  {
+    "name": "Table",
+    "xmin": 367.8,
+    "ymin": 45.9,
+    "xmax": 811.1,
+    "ymax": 494.5,
+    "w": 443.3,
+    "h": 448.6,
+    "enabled": false
+  },
+  {
+    "name": "Board",
+    "xmin": 5634.5,
+    "ymin": 1935.9,
+    "xmax": 5721.1,
+    "ymax": 2966.7,
+    "w": 86.6,
+    "h": 1030.8,
+    "enabled": false
+  },
+  {
+    "name": "Desk",
+    "xmin": 5424.2,
+    "ymin": 756.1,
+    "xmax": 6438.7,
+    "ymax": 1212.7,
+    "w": 1014.5,
+    "h": 456.6,
+    "enabled": false
+  },
+  {
+    "name": "Table",
+    "xmin": 6431.1,
+    "ymin": 1992.3,
+    "xmax": 7665.4,
+    "ymax": 2765.3,
+    "w": 1234.3,
+    "h": 773.0,
+    "enabled": false
+  },
+  {
+    "name": "Desk",
+    "xmin": 8522.7,
+    "ymin": 1914.7,
+    "xmax": 9008.6,
+    "ymax": 2868.0,
+    "w": 485.9,
+    "h": 953.3,
+    "enabled": false
+  },
+  {
+    "name": "Desk",
+    "xmin": 8522.7,
+    "ymin": 926.8,
+    "xmax": 9008.6,
+    "ymax": 1880.1,
+    "w": 485.9,
+    "h": 953.3,
+    "enabled": false
+  },
+  {
+    "name": "Desk",
+    "xmin": 8522.7,
+    "ymin": 3164.4,
+    "xmax": 9008.6,
+    "ymax": 4117.7,
+    "w": 485.9,
+    "h": 953.3,
+    "enabled": false
+  },
+  {
+    "name": "Desk",
+    "xmin": 7994.1,
+    "ymin": 4295.5,
+    "xmax": 9008.6,
+    "ymax": 4752.1,
+    "w": 1014.5,
+    "h": 456.6,
+    "enabled": false
+  },
+  {
+    "name": "Desk",
+    "xmin": 6210.6,
+    "ymin": 4295.5,
+    "xmax": 7063.1,
+    "ymax": 4696.0,
+    "w": 852.5,
+    "h": 400.5,
+    "enabled": false
+  },
+  {
+    "name": "Desk",
+    "xmin": 6054.6,
+    "ymin": 4697.8,
+    "xmax": 6480.9,
+    "ymax": 5267.5,
+    "w": 426.3,
+    "h": 569.7,
+    "enabled": false
+  },
+  {
+    "name": "Desk",
+    "xmin": 6054.6,
+    "ymin": 5277.6,
+    "xmax": 6480.9,
+    "ymax": 5847.3,
+    "w": 426.3,
+    "h": 569.7,
+    "enabled": false
+  },
+  {
+    "name": "Desk",
+    "xmin": 8671.0,
+    "ymin": 3835.4,
+    "xmax": 8860.2,
+    "ymax": 4059.2,
+    "w": 189.2,
+    "h": 223.8,
+    "enabled": false
+  },
+  {
+    "name": "Desk",
+    "xmin": 21.6,
+    "ymin": 919.9,
+    "xmax": 367.7,
+    "ymax": 3829.5,
+    "w": 346.1,
+    "h": 2909.6,
+    "enabled": false
+  },
+  {
+    "name": "Table",
+    "xmin": 21.7,
+    "ymin": 696.1,
+    "xmax": 259.9,
+    "ymax": 919.9,
+    "w": 238.2,
+    "h": 223.8,
+    "enabled": false
+  },
+  {
+    "name": "Table",
+    "xmin": 4190.3,
+    "ymin": 1015.4,
+    "xmax": 5294.7,
+    "ymax": 1666.5,
+    "w": 1104.4,
+    "h": 651.1,
+    "enabled": false
+  },
+  {
+    "name": "Box_TuChon_24",
+    "xmin": 1158.4,
+    "ymin": -120.8,
+    "xmax": 3481.4,
+    "ymax": 584.7,
+    "w": 2323.0,
+    "h": 705.5,
+    "enabled": true
+  },
+  {
+    "name": "Box_TuChon_25",
+    "xmin": 4238.6,
+    "ymin": -0.3,
+    "xmax": 6819.7,
+    "ymax": 601.9,
+    "w": 2581.1,
+    "h": 602.2,
+    "enabled": true
+  },
+  {
+    "name": "Box_TuChon_26",
+    "xmin": 573.3,
+    "ymin": 1376.3,
+    "xmax": 5804.5,
+    "ymax": 3475.6,
+    "w": 5231.2,
+    "h": 2099.3,
+    "enabled": true
+  }
+]

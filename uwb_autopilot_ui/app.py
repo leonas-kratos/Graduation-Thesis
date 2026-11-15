@@ -28,7 +28,8 @@ from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QGridLayout, QLabel, QLineEdit, QPushButton, QTableWidget,
     QTableWidgetItem, QHeaderView, QTextEdit, QGroupBox, QDoubleSpinBox,
-    QCheckBox, QSplitter, QMessageBox, QFrame, QRadioButton, QButtonGroup
+    QCheckBox, QSplitter, QMessageBox, QFrame, QRadioButton, QButtonGroup,
+    QDialog, QDialogButtonBox, QListWidget, QListWidgetItem
 )
 from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QObject
 from PyQt5.QtGui import QFont, QColor
@@ -38,6 +39,24 @@ matplotlib.use("Qt5Agg")
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
 from matplotlib.figure import Figure
+import matplotlib.patches as patches
+import matplotlib.image as mpimg
+
+try:
+    from obstacle_avoidance import ObstacleManager, DEFAULT_SAFETY_DIST_MM
+except ImportError:
+    ObstacleManager = None
+    DEFAULT_SAFETY_DIST_MM = 50.0
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Cấu hình Background Map (315G2.drawio.png)
+# Extent chuẩn mét: [-1.2500, 11.6264, -1.0500, 6.9008]
+# Extent chuẩn mm:  [-1250.0, 11626.4, -1050.0, 6900.8]
+# ─────────────────────────────────────────────────────────────────────────────
+BG_EXTENT_MM = [-1250.0, 11626.4, -1050.0, 6900.8]
+BG_IMAGE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bg_315G2.png")
+if not os.path.exists(BG_IMAGE_PATH):
+    BG_IMAGE_PATH = "/run/media/leonas/DATA/Graduation-Thesis/Data/Moving/realtime/315G2.drawio.png"
 
 
 DEFAULT_PI_USER = "gialong-pi"
@@ -113,6 +132,21 @@ class AutopilotUI(QMainWindow):
             "0x1003": (10236.0, 5909.0),
             "0x1004": (10236.0, 0.0),
         }
+
+        # Nạp ảnh nền phòng 315G2 và hệ thống vật cản né va chạm
+        self.bg_img = None
+        if os.path.exists(BG_IMAGE_PATH):
+            try:
+                self.bg_img = mpimg.imread(BG_IMAGE_PATH)
+            except Exception as e:
+                print(f"⚠️ Không nạp được ảnh nền 315G2: {e}")
+
+        self.obs_mgr = ObstacleManager(safety_dist_mm=DEFAULT_SAFETY_DIST_MM) if ObstacleManager else None
+
+        # Trạng thái khoanh vùng Box vật cản bằng chuột
+        self.is_drawing_box = False
+        self.box_drag_start = None  # (x, y) bắt đầu kéo
+        self.current_preview_rect = None
 
         self.pi_process = None
         self.ssh_thread = None
@@ -233,6 +267,34 @@ class AutopilotUI(QMainWindow):
         table_layout.addLayout(btn_row)
         right_layout.addWidget(table_box)
 
+        # 2.1 Chọn / Khoanh vùng các Box Vật cản 315G2
+        obs_box = QGroupBox("🛡️ 3. Quản lý Vật Cản (Khoanh vùng Box Bàn / Bảng)")
+        obs_layout = QVBoxLayout(obs_box)
+
+        btn_obs_row = QHBoxLayout()
+        self.btn_draw_box = QPushButton("✏️ KHOANH VÙNG BOX MỚI (KÉO CHUỘT)")
+        self.btn_draw_box.setStyleSheet("background-color: #d35400; color: white; font-weight: bold; padding: 6px; border-radius: 4px;")
+        self.btn_draw_box.clicked.connect(self.toggle_draw_box_mode)
+        btn_obs_row.addWidget(self.btn_draw_box)
+
+        self.btn_toggle_obs_dialog = QPushButton("📋 Danh sách Box")
+        self.btn_toggle_obs_dialog.setStyleSheet("background-color: #2980b9; color: white; font-weight: bold; padding: 6px; border-radius: 4px;")
+        self.btn_toggle_obs_dialog.clicked.connect(self.open_obstacle_dialog)
+        btn_obs_row.addWidget(self.btn_toggle_obs_dialog)
+
+        self.btn_clear_obs = QPushButton("🗑️ Xóa hết Box")
+        self.btn_clear_obs.clicked.connect(self.clear_all_obstacles)
+        btn_obs_row.addWidget(self.btn_clear_obs)
+
+        obs_layout.addLayout(btn_obs_row)
+
+        self.chk_show_obs = QCheckBox("Hiển thị các Box đã khoanh trên bản đồ")
+        self.chk_show_obs.setChecked(True)
+        self.chk_show_obs.toggled.connect(self.plot_map)
+        obs_layout.addWidget(self.chk_show_obs)
+
+        right_layout.addWidget(obs_box)
+
         # 3. Tham số Pure Pursuit
         config_box = QGroupBox("⚙️ Tham số điều hướng (Pure Pursuit)")
         cfg_layout = QGridLayout(config_box)
@@ -332,7 +394,8 @@ class AutopilotUI(QMainWindow):
         splitter.setStretchFactor(1, 2)
 
         # Đăng ký sự kiện Click đồ thị
-        self.canvas.mpl_connect("button_press_event", self.on_map_click)
+        self.canvas.mpl_connect("button_press_event", self.on_map_press)
+        self.canvas.mpl_connect("button_release_event", self.on_map_release)
 
         # Vẽ bản đồ ban đầu
         self.plot_map()
@@ -351,6 +414,148 @@ class AutopilotUI(QMainWindow):
             return "100.68.95.86"
 
     # ── ĐỒ THỊ 2D & SỰ KIỆN CHUỘT ───────────────────────────────────────
+    def open_obstacle_dialog(self):
+        """Hộp thoại danh sách checkbox để người dùng chọn/bật/tắt từng box vật cản."""
+        if not self.obs_mgr or not self.obs_mgr.obstacles:
+            QMessageBox.information(self, "Vật cản", "Không tìm thấy danh sách box vật cản!")
+            return
+
+        dlg = QDialog(self)
+        dlg.setWindowTitle("🛡️ Chọn các Box Vật Cản (Bàn / Bảng phòng 315G2)")
+        dlg.resize(520, 480)
+        vbox = QVBoxLayout(dlg)
+
+        info_lbl = QLabel("Tích chọn các Box là vật cản cần xe né tránh (Safety dist: 50mm):")
+        info_lbl.setStyleSheet("font-weight: bold; color: #2c3e50;")
+        vbox.addWidget(info_lbl)
+
+        list_widget = QListWidget()
+        for i, ob in enumerate(self.obs_mgr.obstacles):
+            name = ob.get("name", "Vật cản")
+            xmin, ymin = ob.get("xmin", 0), ob.get("ymin", 0)
+            xmax, ymax = ob.get("xmax", 0), ob.get("ymax", 0)
+            item_text = f"Box #{i+1}: {name} [X: {xmin:.0f}..{xmax:.0f}, Y: {ymin:.0f}..{ymax:.0f} mm]"
+            item = QListWidgetItem(item_text, list_widget)
+            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
+            item.setCheckState(Qt.Checked if ob.get("enabled", True) else Qt.Unchecked)
+
+        vbox.addWidget(list_widget)
+
+        btn_row = QHBoxLayout()
+        btn_all = QPushButton("Chọn tất cả")
+        btn_none = QPushButton("Bỏ chọn hết")
+        btn_all.clicked.connect(lambda: [list_widget.item(k).setCheckState(Qt.Checked) for k in range(list_widget.count())])
+        btn_none.clicked.connect(lambda: [list_widget.item(k).setCheckState(Qt.Unchecked) for k in range(list_widget.count())])
+        btn_row.addWidget(btn_all)
+        btn_row.addWidget(btn_none)
+        vbox.addLayout(btn_row)
+
+        bbox = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        bbox.accepted.connect(dlg.accept)
+        bbox.rejected.connect(dlg.reject)
+        vbox.addWidget(bbox)
+
+        if dlg.exec_() == QDialog.Accepted:
+            for k in range(list_widget.count()):
+                is_on = (list_widget.item(k).checkState() == Qt.Checked)
+                self.obs_mgr.obstacles[k]["enabled"] = is_on
+            self.obs_mgr.update_active()
+
+            # Lưu vào file JSON và đồng bộ sang Pi
+            json_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "obstacles_315G2.json")
+            try:
+                with open(json_file, "w", encoding="utf-8") as f:
+                    json.dump(self.obs_mgr.obstacles, f, indent=2)
+                # Đồng bộ sang Pi ngầm
+                pi_ip = self.txt_pi_ip.text().strip()
+                pi_user = DEFAULT_PI_USER
+                sync_cmd = f"scp -o ConnectTimeout=3 {json_file} {pi_user}@{pi_ip}:{DEFAULT_PI_DIR}/"
+                threading.Thread(target=lambda: subprocess.run(sync_cmd, shell=True), daemon=True).start()
+            except Exception as e:
+                print(f"Lỗi lưu obstacles: {e}")
+
+            self.plot_map()
+            QMessageBox.information(self, "Đã lưu", f"Đã kích hoạt {len(self.obs_mgr.active_obstacles)} box vật cản và đồng bộ sang Pi!")
+
+    def toggle_draw_box_mode(self):
+        """Bật / Tắt chế độ kéo chuột trên bản đồ để khoanh vùng Box vật cản mới."""
+        self.is_drawing_box = not self.is_drawing_box
+        if self.is_drawing_box:
+            self.btn_draw_box.setText("❌ HỦY KHOANH VÙNG (ĐANG BẬT)")
+            self.btn_draw_box.setStyleSheet("background-color: #c0392b; color: white; font-weight: bold; padding: 6px; border-radius: 4px;")
+            QMessageBox.information(
+                self, "Chế độ Khoanh vùng Box",
+                "👉 Kéo giữ CHUỘT TRÁI từ góc này sang góc kia trên bản đồ để tạo Box vật cản mới!\nThao tác xong Box sẽ được thêm vào hệ thống và đồng bộ sang xe."
+            )
+        else:
+            self.btn_draw_box.setText("✏️ KHOANH VÙNG BOX MỚI (KÉO CHUỘT)")
+            self.btn_draw_box.setStyleSheet("background-color: #d35400; color: white; font-weight: bold; padding: 6px; border-radius: 4px;")
+            self.box_drag_start = None
+
+    def clear_all_obstacles(self):
+        """Xóa toàn bộ các box vật cản đã tạo."""
+        reply = QMessageBox.question(self, "Xác nhận", "Bạn có chắc chắn muốn xóa TOÀN BỘ box vật cản?", QMessageBox.Yes | QMessageBox.No)
+        if reply == QMessageBox.Yes and self.obs_mgr:
+            self.obs_mgr.obstacles.clear()
+            self.obs_mgr.update_active()
+            self.save_and_sync_obstacles()
+            self.plot_map()
+
+    def save_and_sync_obstacles(self):
+        """Lưu file json và đồng bộ sang Pi."""
+        if not self.obs_mgr:
+            return
+        json_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "obstacles_315G2.json")
+        try:
+            with open(json_file, "w", encoding="utf-8") as f:
+                json.dump(self.obs_mgr.obstacles, f, indent=2)
+            pi_ip = self.txt_pi_ip.text().strip()
+            pi_user = DEFAULT_PI_USER
+            sync_cmd = f"scp -o ConnectTimeout=3 {json_file} {pi_user}@{pi_ip}:{DEFAULT_PI_DIR}/"
+            threading.Thread(target=lambda: subprocess.run(sync_cmd, shell=True), daemon=True).start()
+        except Exception as e:
+            print(f"Lỗi lưu obstacles: {e}")
+
+    def on_map_press(self, event):
+        if event.inaxes != self.ax or self.toolbar.mode != "":
+            return
+        if self.is_drawing_box and event.button == 1:
+            # Bắt đầu kéo hộp
+            self.box_drag_start = (round(float(event.xdata), 1), round(float(event.ydata), 1))
+            return
+        # Nếu không ở chế độ vẽ box thì xử lý click map bình thường
+        self.on_map_click(event)
+
+    def on_map_release(self, event):
+        if event.inaxes != self.ax or self.toolbar.mode != "":
+            return
+        if self.is_drawing_box and event.button == 1 and self.box_drag_start is not None:
+            x_end = round(float(event.xdata), 1)
+            y_end = round(float(event.ydata), 1)
+            x_start, y_start = self.box_drag_start
+            self.box_drag_start = None
+
+            xmin = min(x_start, x_end)
+            xmax = max(x_start, x_end)
+            ymin = min(y_start, y_end)
+            ymax = max(y_start, y_end)
+
+            if (xmax - xmin) > 80.0 and (ymax - ymin) > 80.0:  # Hộp kích thước > 8cm
+                new_box = {
+                    "name": f"Box_TuChon_{len(self.obs_mgr.obstacles)+1}",
+                    "xmin": xmin, "ymin": ymin,
+                    "xmax": xmax, "ymax": ymax,
+                    "w": round(xmax - xmin, 1), "h": round(ymax - ymin, 1),
+                    "enabled": True
+                }
+                self.obs_mgr.obstacles.append(new_box)
+                self.obs_mgr.update_active()
+                self.save_and_sync_obstacles()
+                self.plot_map()
+                self.append_log_sig.emit(f"✅ Đã thêm Box vật cản mới: [{xmin:.0f}, {ymin:.0f}] -> [{xmax:.0f}, {ymax:.0f}] mm\n")
+            else:
+                self.plot_map()
+
     def on_map_click(self, event):
         if event.inaxes != self.ax:
             return
@@ -361,6 +566,16 @@ class AutopilotUI(QMainWindow):
         y = round(float(event.ydata), 1)
 
         if event.button == 1:  # Chuột trái: Thêm điểm
+            # Kiểm tra xem điểm có rơi vào vùng cấm (vật cản / viền an toàn 50mm) không
+            if self.obs_mgr:
+                is_crit, min_d, ob = self.obs_mgr.check_collision(x, y)
+                if is_crit:
+                    ob_name = ob.get("name", "Vật cản") if ob else "Vật cản"
+                    QMessageBox.warning(
+                        self, "Cảnh báo Vật cản 315G2",
+                        f"Điểm ({x:.0f}, {y:.0f}) quá gần {ob_name} (khoảng cách {min_d:.1f} mm < 50 mm)!\nVui lòng chọn điểm ngoài vùng an toàn."
+                    )
+                    return
             self.waypoints.append((x, y))
             self.update_table()
             self.plot_map()
@@ -423,10 +638,41 @@ class AutopilotUI(QMainWindow):
 
     def plot_map(self):
         self.ax.clear()
-        self.ax.set_title("UWB 2D Coordinate Space & Robot Path Plan", fontsize=12, fontweight="bold")
+        self.ax.set_title("UWB 2D Coordinate Space & Robot Path Plan (Room 315G2)", fontsize=12, fontweight="bold")
         self.ax.set_xlabel("X (mm)", fontsize=10)
         self.ax.set_ylabel("Y (mm)", fontsize=10)
-        self.ax.grid(True, linestyle="--", alpha=0.6)
+        self.ax.grid(True, linestyle="--", alpha=0.4)
+
+        # 0. Vẽ Bản đồ phòng thí nghiệm 315G2 (Toàn bộ nét đen là vật cản)
+        if self.bg_img is not None:
+            self.ax.imshow(self.bg_img, extent=BG_EXTENT_MM, origin="upper", alpha=0.9, zorder=1)
+
+        # 0.1 Vẽ các Box vật cản đang được kích hoạt (nếu bật checkbox)
+        if hasattr(self, "chk_show_obs") and self.chk_show_obs.isChecked() and self.obs_mgr:
+            for ob in self.obs_mgr.active_obstacles:
+                ox = ob["xmin"]
+                oy = ob["ymin"]
+                ow = ob["xmax"] - ob["xmin"]
+                oh = ob["ymax"] - ob["ymin"]
+                is_board = (ob.get("name") == "Board")
+                face_color = "#e74c3c" if is_board else "#d35400"
+                edge_color = "#922b21" if is_board else "#a04000"
+
+                rect = patches.Rectangle(
+                    (ox, oy), ow, oh,
+                    linewidth=1.5, edgecolor=edge_color,
+                    facecolor=face_color, alpha=0.35, zorder=2
+                )
+                self.ax.add_patch(rect)
+
+                # Viền an toàn 50mm
+                d_safe = self.obs_mgr.safety_dist
+                safe_rect = patches.Rectangle(
+                    (ox - d_safe, oy - d_safe), ow + 2 * d_safe, oh + 2 * d_safe,
+                    linewidth=1.0, linestyle="--", edgecolor="#c0392b",
+                    facecolor="none", alpha=0.6, zorder=2
+                )
+                self.ax.add_patch(safe_rect)
 
         # 1. Vẽ 4 UWB Anchors
         for aid, (ax, ay) in self.anchors.items():
@@ -465,7 +711,7 @@ class AutopilotUI(QMainWindow):
             # Vòng tròn xe
             self.ax.scatter(cx, cy, c="#e67e22", marker="o", s=250, edgecolors="black", linewidths=2.0, label="Car (CNN-EKF)", zorder=7)
 
-            # Mũi tên hướng Yaw của xe
+            # Mũi tên hướng Yaw của xe (góc lượng giác chuẩn Matplotlib rad = math.radians(self.car_yaw))
             arrow_len = 500.0  # mm
             import math
             rad = math.radians(self.car_yaw)
@@ -475,9 +721,9 @@ class AutopilotUI(QMainWindow):
             self.ax.text(cx + 80, cy + 80, f"Xe: ({cx:.0f}, {cy:.0f})\nYaw: {self.car_yaw:.1f}°",
                          fontsize=9, fontweight="bold", color="#a04000", zorder=9)
 
-        # Giới hạn trục tọa độ
-        self.ax.set_xlim(-800, 11200)
-        self.ax.set_ylim(-800, 7000)
+        # Giới hạn trục tọa độ (Khớp trọn vẹn phòng 315G2)
+        self.ax.set_xlim(-1250, 11626)
+        self.ax.set_ylim(-1050, 6900)
         self.ax.set_aspect("equal", adjustable="box")
         handles, labels = self.ax.get_legend_handles_labels()
         if handles:
@@ -622,6 +868,7 @@ class AutopilotUI(QMainWindow):
             f"--lookahead {lookahead:.1f} "
             f"--turn-speed {turn_speed:.2f} "
             f"--corner-radius {corner_r:.1f} "
+            f"--safety-dist 50.0 "
             f"{yaw_flag} {no_robot} {loop_flag}"
         )
 
