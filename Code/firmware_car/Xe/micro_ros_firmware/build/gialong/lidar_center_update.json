@@ -1,0 +1,25 @@
+{
+  "timestamp": "2026-10-06T17:38:06.306094+07:00",
+  "lidar_vehicle_translation_m": [
+    0,
+    0
+  ],
+  "changes": [
+    "Atomic mapped scan/registered pose publication",
+    "World endpoints projected at the same zero-offset LiDAR/vehicle origin",
+    "Live cyan points/rays start at arrow yellow dot",
+    "Historical occupied map stays in world coordinates"
+  ],
+  "source_sha256": {
+    "lidar_viewer.py": "7a81214f9ac67bf152a97f0402a60b8e797cfcf468ac7e08c429b8aa2f8e08a8",
+    "lidar_view.html": "9bb625e160a51394df52c8c67e3df8ba1334fe359ad15197108af114a1b826d7"
+  },
+  "verification": {
+    "python_syntax": "compiled",
+    "javascript_syntax": "compiled in V8",
+    "automated_tests": "not run",
+    "live_viewer": "not running on port 8765",
+    "screenshot": "requested; not received",
+    "firmware": "unchanged"
+  }
+}

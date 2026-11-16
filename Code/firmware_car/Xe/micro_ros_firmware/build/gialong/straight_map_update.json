@@ -1,0 +1,38 @@
+{
+  "timestamp": "2026-10-06T17:31:04.836470+07:00",
+  "flash_verify": "Verified OK",
+  "binary_sha256": "e788eeb010dcf5159ff692fccf5b42f601993edd2c7458603fe6d3a8d304b7ca",
+  "source_sha256": {
+    "serial_keyboard.py": "7b0b3b4d6cbe1d1d2768f6b6933626385fbf8d8acbd6be23536d486e92895682",
+    "command_path.py": "0a33cce5db318386839e13081e25443eb120cb0d5715861f619fed3f06a64f11",
+    "lidar_core.py": "933e7e84e4bf9e7c3fa558926a63f6a03581d767700f880ebe1f4290e7950865",
+    "lidar_viewer.py": "b6d78d75ac30927ac4da2f9b33690a1a88d04bfbb2a00fceb74dddbf36739796",
+    "lidar_scan_match.py": "645459e76f7be0df02229fe56b0d70d9912ecfee208c31a7187200946596ab03",
+    "occupancy_grid.py": "4c7864255bbd435fd145bc0aabbceac8e54adbba46b01a8bc7b094014ffe6e43",
+    "lidar_view.html": "5f80093864c14617a2945bb4764e10882be4d9b6452cf982c454063d2632c63e",
+    "Standalone/gialong_control/Src/control.c": "7d35bfa09cb6b5b204fa2fca2c89e268dca3cddae9b36a479f4056a9f41ebf97",
+    "Standalone/gialong_control/Src/motor_output.c": "d8031ca1b1873298b6662fccd6cafed4bac949c699d885037c1b22c35427d713",
+    "Standalone/gialong_control/Inc/motor_observer.h": "1406a38532a504cf4064d58781a9a7e44c106a3fb634c62762e0f05f2a94c2d1"
+  },
+  "drive_default_mps": 0.36,
+  "pivot_target_rpm": 15,
+  "changes": [
+    "Straight wheel encoder PI with bounded PWM correction",
+    "Bias-corrected heading and stationary yaw hold",
+    "Measured coherent wheel telemetry and device-time odometry",
+    "Growing fixed-resolution occupancy grid preserving world cell identity",
+    "Per-scan hit/free evidence and persistent map landmark alignment",
+    "World bounds and uniform browser scale with meters ruler"
+  ],
+  "verification": {
+    "firmware_compile": "passed",
+    "python_syntax_compile": "passed",
+    "javascript_syntax_compile": "passed in V8",
+    "flash": "Verified OK",
+    "automated_tests": "not run; user requested edit/flash and will try",
+    "live_motion": "not performed; user requested to try themselves",
+    "physical_left_drift": "awaiting user observation",
+    "map_in_motion": "awaiting user observation",
+    "scope_review": "manual callers; GitNexus unavailable"
+  }
+}

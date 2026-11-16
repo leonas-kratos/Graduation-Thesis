@@ -1,0 +1,22 @@
+{
+  "timestamp": "2026-10-06T18:10:30.989012+07:00",
+  "policy": {
+    "traversed_free_cell": "clear obsolete occupied evidence immediately unless same-scan endpoint hits this cell",
+    "new_obstacle_hits": 2,
+    "previously_free_obstacle_hits": 3,
+    "hits_must_be_consecutive": true,
+    "unobserved_map_cells": "unchanged",
+    "pending_returns": "do not change committed free/unknown color",
+    "growth": "preserve world-cell identity, free flags and occupied/pending evidence"
+  },
+  "source_sha256": {
+    "occupancy_grid.py": "b23b6d4e9d53b144a576a3bea72bdeb9aabe553d21304bcab85d14182a1ecf3e",
+    "lidar_viewer.py": "4a195b740c81ede79e184effa8508b32999ca8196cbfa4d8ad119da3e5053d2c"
+  },
+  "verification": {
+    "python_syntax": "compiled",
+    "behavior_tests": "not run",
+    "live_motion": "not performed",
+    "firmware": "unchanged"
+  }
+}

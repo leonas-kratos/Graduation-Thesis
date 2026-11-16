@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# PC launcher: use the same ROS distribution as the Pi mapping publisher.
+set -euo pipefail
+export DISPLAY="${DISPLAY:-:0}"
+if [ -z "${XAUTHORITY:-}" ]; then
+    export XAUTHORITY="$(systemctl --user show-environment | sed -n 's/^XAUTHORITY=//p')"
+fi
+xhost +si:localuser:root >/dev/null
+gpu_args=()
+if [ -d /dev/dri ]; then gpu_args=(--device /dev/dri); fi
+tty_args=()
+if [ -t 0 ] && [ -t 1 ]; then tty_args=(-it); fi
+exec docker run --rm "${tty_args[@]}" --name agv-rviz-pc --network host \
+    "${gpu_args[@]}" \
+    -e DISPLAY="$DISPLAY" -e QT_X11_NO_MITSHM=1 -e QT_QPA_PLATFORM=xcb \
+    -e LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-0}" \
+    -e ROS_DOMAIN_ID=0 -e ROS_LOCALHOST_ONLY=0 \
+    -e RMW_IMPLEMENTATION=rmw_fastrtps_cpp \
+    -e ROS_DISCOVERY_SERVER="${ROS_DISCOVERY_SERVER:-100.76.225.127:11811}" \
+    -e ROS_SUPER_CLIENT=TRUE \
+    -v /tmp/.X11-unix:/tmp/.X11-unix:ro \
+    -v "$HOME/ros2_ws:/ros2_ws:ro" \
+    osrf/ros:humble-desktop \
+    bash -c 'source /opt/ros/humble/setup.bash; python3 /ros2_ws/reset_agv_map.py && exec rviz2 -d /ros2_ws/agv_pi.rviz "$@"' -- "$@"

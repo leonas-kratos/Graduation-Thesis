@@ -1,0 +1,19 @@
+{
+  "timestamp": "2026-10-06T17:54:26.619853+07:00",
+  "evidence_url": "https://kommodo.ai/i/gvogQd7tp3aUPuXOobYO",
+  "evidence_image": "/tmp/xe-lidar-center-evidence.png",
+  "observed": "Arrow near canvas center; historic free-ray fan lower/left; current cyan overlay and metric ruler absent",
+  "diagnosis": "Old center-based rendering incompatible with asymmetric map growth. Image is consistent with old UI; running API unavailable, so cached/stale process not confirmed.",
+  "change": "Unique revision/session URL, matching page/API revision, automatic page refresh on revision change and cache suppression",
+  "source_sha256": {
+    "lidar_viewer.py": "8191fe0b21356272f93e5d92009de5705a76c422157c1d8be86f1e4424455ca1",
+    "lidar_view.html": "b223ee5f0b7da5df97ba1a4780703085b5804871c31e781900c1730803bfc075"
+  },
+  "verification": {
+    "python_syntax": "compiled",
+    "javascript_syntax": "compiled in V8",
+    "live_api": "connection refused",
+    "runtime_display": "not verified",
+    "firmware": "unchanged"
+  }
+}

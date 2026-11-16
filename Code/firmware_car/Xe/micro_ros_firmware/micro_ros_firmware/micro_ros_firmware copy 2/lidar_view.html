@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LiDAR 2D · Xe AGV</title>
+<style>
+  :root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101827;color:#e9f1fa}
+  body{max-width:1300px;margin:0 auto;padding:22px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  h1{font-size:1.5rem;margin:0}h2{font-size:1.1rem;margin:0 0 8px}
+  #status{padding:8px 12px;background:#25364c;border-radius:8px}
+  main{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin-top:20px}
+  section{background:#192438;border:1px solid #33465e;border-radius:12px;padding:16px}
+  canvas{width:100%;aspect-ratio:1;background:#0a1220;border-radius:8px;display:block}
+  .meta{color:#b6c8da;min-height:2em;margin:10px 0 0}
+  .warn{color:#ffca70}
+</style>
+<header><h1>LiDAR 2D · Xe AGV</h1><div id="status">Đang kết nối…</div></header>
+<main>
+  <section>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <h2>Quét LiDAR trực tiếp</h2>
+      <div style="display:flex;gap:6px;align-items:center">
+        <label style="font-size:0.85rem;color:#b6c8da;cursor:pointer"><input type="checkbox" id="map-mode" checked> Quét tạo map</label>
+        <button id="clear-map" style="background:#25364c;color:#e9f1fa;border:1px solid #33465e;border-radius:4px;padding:2px 8px;cursor:pointer;font-size:0.8rem">Xóa map</button>
+      </div>
+    </div>
+    <canvas id="scan" width="640" height="640"></canvas>
+    <p id="scan-meta" class="meta"></p>
+  </section>
+  <section><h2>Đường ước tính từ lệnh</h2><canvas id="path" width="640" height="640"></canvas><p id="path-meta" class="meta">Dựa trên tốc độ bánh mục tiêu, không phải quãng đường đo được.</p></section>
+</main>
+<script>
+const scan=document.getElementById('scan'), path=document.getElementById('path');
+const mapMode=document.getElementById('map-mode'), clearMapBtn=document.getElementById('clear-map');
+
+// Bản đồ chiếm chỗ xác suất (Log-Odds Occupancy Grid)
+// Phạm vi giá trị: Int8Array (-128 đến 127), khởi tạo 0 (chưa biết)
+// Giá trị âm (< -10): Vùng trống (Free space -> tô xám)
+// Giá trị dương (> 20): Vật cản (Obstacle -> tô đỏ)
+// Khi xe di chuyển hoặc vật cản dịch chuyển, tia quét đi qua sẽ xóa dần vật cản cũ (không bị dính vết kéo theo xe)
+const GRID_SIZE = 320;       // 320x320 ô
+const RESOLUTION = 0.04;     // 4 cm mỗi ô (phạm vi bao phủ 12.8m x 12.8m)
+const GRID_ORIGIN = GRID_SIZE / 2; // Tâm (0,0) cố định tại giữa lưới
+let gridMap = new Int8Array(GRID_SIZE * GRID_SIZE);
+let lastScanTime = null;
+
+clearMapBtn.onclick = () => {
+  gridMap.fill(0);
+};
+
+// Thuật toán vẽ đoạn thẳng Bresenham để cập nhật vùng trống (Free ray) và vật cản (Endpoint)
+function bresenhamRay(x0, y0, x1, y1) {
+  let dx = Math.abs(x1 - x0), sx = x0 < x1 ? 1 : -1;
+  let dy = -Math.abs(y1 - y0), sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  let cx = x0, cy = y0;
+
+  // Cập nhật các ô dọc theo đường đi của tia (Free space: giảm xác suất có vật cản)
+  while (true) {
+    if (cx === x1 && cy === y1) break;
+    if (cx >= 0 && cx < GRID_SIZE && cy >= 0 && cy < GRID_SIZE) {
+      const idx = cy * GRID_SIZE + cx;
+      // Giảm log-odds (tia đi qua tức là vùng trống, xóa sạch vật cản cũ)
+      gridMap[idx] = Math.max(-100, gridMap[idx] - 18);
+    }
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; cx += sx; }
+    if (e2 <= dx) { err += dx; cy += sy; }
+  }
+  // Điểm cuối là nơi tia va chạm với vật cản
+  if (x1 >= 0 && x1 < GRID_SIZE && y1 >= 0 && y1 < GRID_SIZE) {
+    const idx = y1 * GRID_SIZE + x1;
+    gridMap[idx] = Math.min(100, Math.max(0, gridMap[idx]) + 35);
+  }
+}
+
+function grid(ctx,size){
+  ctx.clearRect(0,0,size,size);ctx.strokeStyle='#274159';ctx.lineWidth=1;
+  for(let i=0;i<=size;i+=size/8){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,size);ctx.moveTo(0,i);ctx.lineTo(size,i);ctx.stroke()}
+  ctx.strokeStyle='#54738e';ctx.beginPath();ctx.moveTo(size/2,0);ctx.lineTo(size/2,size);ctx.moveTo(0,size/2);ctx.lineTo(size,size/2);ctx.stroke();
+}
+
+// Canvas đệm tĩnh cho bản đồ cố định
+const mapCanvas = document.createElement('canvas');
+mapCanvas.width = GRID_SIZE;
+mapCanvas.height = GRID_SIZE;
+const mapCtx = mapCanvas.getContext('2d');
+let mapImageData = mapCtx.createImageData(GRID_SIZE, GRID_SIZE);
+
+function updateGridMap(data) {
+  const pose = data.pose;
+  if (!data.scan.length || !mapMode.checked) return;
+  if (data.scan_time === lastScanTime) return;
+  lastScanTime = data.scan_time;
+
+  // Hệ tọa độ ROS: x_world hướng lên (+Y màn hình), y_world hướng sang trái (-X màn hình)
+  // hoặc x_world = trục tiến của xe (trên màn hình là hướng thẳng đứng lên trên ry = size/2 - pose.x * meterScale)
+  const rGridX = Math.round(GRID_ORIGIN - pose.y / RESOLUTION);
+  const rGridY = Math.round(GRID_ORIGIN - pose.x / RESOLUTION);
+
+  const stride = data.scan.length > 500 ? 2 : 1;
+  for (let i = 0; i < data.scan.length; i += stride) {
+    const [degrees, meters] = data.scan[i];
+    if (meters < 0.08 || meters > 10.0) continue;
+
+    // Tia quét 0 độ là phía trước xe
+    // Góc thế giới của tia quét: góc robot pose.yaw + góc quét degrees
+    const angleRad = degrees * Math.PI / 180 + pose.yaw;
+    // Xe tiến về phía trước theo hướng pose.yaw trong hệ toạ độ chuẩn ROS:
+    // delta_x = cos(angle) * d, delta_y = sin(angle) * d
+    const hitWorldX = pose.x + Math.cos(angleRad) * meters;
+    const hitWorldY = pose.y + Math.sin(angleRad) * meters;
+
+    // Chuyển sang toạ độ grid (trên màn hình: trục X_world hướng lên, trục Y_world hướng sang trái)
+    const hitGridX = Math.round(GRID_ORIGIN - hitWorldY / RESOLUTION);
+    const hitGridY = Math.round(GRID_ORIGIN - hitWorldX / RESOLUTION);
+
+    bresenhamRay(rGridX, rGridY, hitGridX, hitGridY);
+  }
+}
+
+function drawScan(data){
+  updateGridMap(data);
+
+  const ctx=scan.getContext('2d'), size=scan.width;
+  ctx.fillStyle='#0a1220';
+  ctx.fillRect(0,0,size,size);
+
+  // Tạo ảnh map từ GridMap
+  // log-odds <= -10: Vùng trống -> Màu xám (#7b8999, RGBA: 120, 135, 150, 220)
+  // log-odds >= 20: Vật cản -> Màu đỏ tươi (#ff3b30, RGBA: 255, 59, 48, 255)
+  // -10 < log-odds < 20: Chưa rõ (trong suốt)
+  const d = mapImageData.data;
+  let freeCount = 0, obsCount = 0;
+  for (let i = 0; i < gridMap.length; i++) {
+    const val = gridMap[i];
+    const p = i * 4;
+    if (val >= 20) {
+      d[p] = 255; d[p+1] = 45; d[p+2] = 45; d[p+3] = 255;  // Đỏ cho vật cản
+      obsCount++;
+    } else if (val <= -10) {
+      d[p] = 100; d[p+1] = 115; d[p+2] = 130; d[p+3] = 220; // Xám cho vùng trống
+      freeCount++;
+    } else {
+      d[p] = 0; d[p+1] = 0; d[p+2] = 0; d[p+3] = 0;        // Trong suốt
+    }
+  }
+  mapCtx.putImageData(mapImageData, 0, 0);
+
+  // Hệ quy chiếu cố định ở tâm màn hình (Gốc 0,0 của thế giới)
+  // Bản đồ hoàn toàn ĐỨNG IM trong khung nhìn, xe di chuyển bên trong bản đồ
+  // Trục thế giới ROS: X tiến về trước (hướng lên trên màn hình), Y sang trái (sang trái màn hình)
+  // Toạ độ màn hình: sx = size/2 - worldY * meterScale, sy = size/2 - worldX * meterScale
+  const meterScale = size / (GRID_SIZE * RESOLUTION);
+
+  // Vẽ lưới tọa độ cố định
+  grid(ctx, size);
+
+  // Vẽ bản đồ tĩnh đứng im
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(mapCanvas, 0, 0, size, size);
+
+  // 1. Vẽ toàn bộ đường đi đã di chuyển của xe (World Path)
+  if (data.path.length) {
+    ctx.strokeStyle='#ffbc72';ctx.lineWidth=2;ctx.beginPath();
+    data.path.forEach((p,i)=>{
+      const px = size/2 - p[1]*meterScale;
+      const py = size/2 - p[0]*meterScale;
+      i ? ctx.lineTo(px,py) : ctx.moveTo(px,py);
+    });
+    ctx.stroke();
+  }
+
+  // 2. Vẽ vị trí và góc hướng hiện tại của xe (Xe di chuyển theo hệ toạ độ thế giới)
+  const pose = data.pose;
+  const rx = size/2 - pose.y * meterScale;
+  const ry = size/2 - pose.x * meterScale;
+  ctx.fillStyle='#ffbc72';
+  ctx.beginPath();
+  ctx.arc(rx, ry, 6, 0, Math.PI*2);
+  ctx.fill();
+  // Góc chỉ hướng của xe: yaw = 0 -> chỉ thẳng lên (-Y màn hình)
+  // yaw > 0 (xoay trái CCW) -> nghiêng sang trái (-X màn hình)
+  ctx.strokeStyle='#ffbc72';
+  ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(rx, ry);
+  ctx.lineTo(rx - Math.sin(pose.yaw)*22, ry - Math.cos(pose.yaw)*22);
+  ctx.stroke();
+
+  // 3. Vẽ chùm tia LiDAR trực tiếp (Live Scan) quét thời gian thực phát ra từ xe
+  ctx.fillStyle='#ffff55';
+  for(const [degrees,meters] of data.scan){
+    const angleRad = degrees * Math.PI / 180 + pose.yaw;
+    const hitWorldX = pose.x + Math.cos(angleRad) * meters;
+    const hitWorldY = pose.y + Math.sin(angleRad) * meters;
+    const sx = size/2 - hitWorldY * meterScale;
+    const sy = size/2 - hitWorldX * meterScale;
+    ctx.fillRect(sx - 1, sy - 1, 2.5, 2.5);
+  }
+
+  const mapMeta = ` · Bản đồ cố định: ${obsCount} điểm cản, ${freeCount} ô trống`;
+  document.getElementById('scan-meta').textContent=
+    `${data.scan.length} tia/vòng · ${data.point_rate} điểm/s · ${data.scan_age===null?'chưa có vòng':data.scan_age.toFixed(1)+' s trước'} · Xe: (${pose.x.toFixed(2)}, ${pose.y.toFixed(2)})m · ${(pose.yaw*180/Math.PI).toFixed(0)}°${mapMeta}`;
+}
+
+function drawPath(data){
+  const ctx=path.getContext('2d'),size=path.width;grid(ctx,size);
+  const points=data.path,pose=data.pose,max=Math.max(.5,...points.flatMap(p=>[Math.abs(p[0]),Math.abs(p[1])]));const scale=size*.43/max;
+  ctx.strokeStyle='#ffbc72';ctx.lineWidth=3;ctx.beginPath();points.forEach((p,i)=>{const x=size/2-p[1]*scale,y=size/2-p[0]*scale;i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();
+  const x=size/2-pose.y*scale,y=size/2-pose.x*scale;ctx.fillStyle='#6ce7cc';ctx.beginPath();ctx.arc(x,y,6,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#6ce7cc';ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-Math.sin(pose.yaw)*20,y-Math.cos(pose.yaw)*20);ctx.stroke();
+  document.getElementById('path-meta').textContent=`X ${pose.x.toFixed(2)} m · Y ${pose.y.toFixed(2)} m · hướng ${(pose.yaw*180/Math.PI).toFixed(0)}° · ${data.stale?'telemetry cũ':'telemetry mới'} · đường ước tính từ lệnh`;
+}
+
+async function refresh(){
+  try{const response=await fetch('/api/state',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();
+    drawScan(data);drawPath(data);
+    const status=document.getElementById('status');status.textContent=`LiDAR: ${data.lidar_status}${data.lidar_error?' · '+data.lidar_error:''} · Pin: ${data.battery===null?'--':data.battery.toFixed(2)} V`;status.className=data.lidar_status==='connected'?'':'warn';
+  }catch(error){document.getElementById('status').textContent='Mất kết nối với trình xem: '+error.message}
+}
+refresh();setInterval(refresh,100);
+</script>
+</html>

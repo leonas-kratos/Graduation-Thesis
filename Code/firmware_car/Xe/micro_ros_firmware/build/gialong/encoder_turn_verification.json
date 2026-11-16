@@ -1,0 +1,1814 @@
+{
+  "date": "2026-10-06",
+  "vehicle_port": "/dev/ttyUSB1",
+  "baud": 1500000,
+  "flash_verify": "Verified OK",
+  "binary_sha256": "f1f64c0f2bd362a57ea89f9dd218fcaaddc9fad4013e83a1f2e17a5765f4e323",
+  "stop_confirmed_after_each_probe": true,
+  "user_visual_observation": "not observed",
+  "left_connector": "J8 PA6/PA7, id 2",
+  "straight_command_mps": 0.12,
+  "summaries": {
+    "FORWARD": {
+      "sample_duration_s": 0.551,
+      "yaw_delta_degrees": 0.15999999999996817,
+      "mean_yaw_rate_degrees_s": 0.2903811252268025
+    },
+    "REVERSE": {
+      "sample_duration_s": 0.557,
+      "yaw_delta_degrees": -0.15000000000000568,
+      "mean_yaw_rate_degrees_s": -0.2692998204667965
+    },
+    "TURN_RIGHT": {
+      "sample_duration_s": 0.857,
+      "yaw_delta_degrees": -9.980000000000018,
+      "mean_yaw_rate_degrees_s": -11.645274212368749
+    },
+    "TURN_LEFT": {
+      "sample_duration_s": 0.837,
+      "yaw_delta_degrees": 10.169999999999987,
+      "mean_yaw_rate_degrees_s": 12.150537634408588
+    }
+  },
+  "records": {
+    "straight": [
+      {
+        "label": "IDLE",
+        "uptime": 11652,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.36,
+          11.19
+        ],
+        "counts": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "label": "IDLE",
+        "uptime": 11693,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.36,
+          11.19
+        ],
+        "counts": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "label": "IDLE",
+        "uptime": 11754,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.34,
+          11.19
+        ],
+        "counts": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "label": "FORWARD",
+        "uptime": 11754,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.32,
+          11.19
+        ],
+        "counts": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "label": "FORWARD",
+        "uptime": 11795,
+        "target": [
+          0.122,
+          0.118
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.29,
+          11.19
+        ],
+        "counts": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "label": "FORWARD",
+        "uptime": 11856,
+        "target": [
+          0.118,
+          0.122
+        ],
+        "measured": [
+          0.047,
+          0.012,
+          0.33,
+          11.19
+        ],
+        "counts": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "label": "FORWARD",
+        "uptime": 11897,
+        "target": [
+          0.107,
+          0.133
+        ],
+        "measured": [
+          0.047,
+          0.012,
+          0.33,
+          11.19
+        ],
+        "counts": [
+          4,
+          1,
+          2
+        ]
+      },
+      {
+        "label": "FORWARD",
+        "uptime": 11958,
+        "target": [
+          0.124,
+          0.116
+        ],
+        "measured": [
+          0.059,
+          0.024,
+          0.25,
+          11.19
+        ],
+        "counts": [
+          5,
+          2,
+          2
+        ]
+      },
+      {
+        "label": "FORWARD",
+        "uptime": 11999,
+        "target": [
+          0.131,
+          0.109
+        ],
+        "measured": [
+          0.024,
+          0.047,
+          0.44,
+          11.15
+        ],
+        "counts": [
+          1,
+          3,
+          2
+        ]
+      },
+      {
+        "label": "FORWARD",
+        "uptime": 12040,
+        "target": [
+          0.113,
+          0.127
+        ],
+        "measured": [
+          0.047,
+          0.047,
+          0.35,
+          11.15
+        ],
+        "counts": [
+          2,
+          4,
+          2
+        ]
+      },
+      {
+        "label": "FORWARD",
+        "uptime": 12101,
+        "target": [
+          0.134,
+          0.106
+        ],
+        "measured": [
+          0.024,
+          0.047,
+          0.5,
+          11.15
+        ],
+        "counts": [
+          4,
+          4,
+          2
+        ]
+      },
+      {
+        "label": "FORWARD",
+        "uptime": 12142,
+        "target": [
+          0.123,
+          0.117
+        ],
+        "measured": [
+          0.036,
+          0.036,
+          0.54,
+          11.15
+        ],
+        "counts": [
+          2,
+          4,
+          2
+        ]
+      },
+      {
+        "label": "FORWARD",
+        "uptime": 12203,
+        "target": [
+          0.121,
+          0.119
+        ],
+        "measured": [
+          0.036,
+          0.024,
+          0.45,
+          11.15
+        ],
+        "counts": [
+          3,
+          3,
+          2
+        ]
+      },
+      {
+        "label": "FORWARD",
+        "uptime": 12244,
+        "target": [
+          0.134,
+          0.106
+        ],
+        "measured": [
+          0.036,
+          0.047,
+          0.49,
+          11.15
+        ],
+        "counts": [
+          3,
+          2,
+          2
+        ]
+      },
+      {
+        "label": "FORWARD",
+        "uptime": 12305,
+        "target": [
+          0.134,
+          0.106
+        ],
+        "measured": [
+          0.036,
+          0.024,
+          0.52,
+          11.15
+        ],
+        "counts": [
+          3,
+          4,
+          2
+        ]
+      },
+      {
+        "label": "FORWARD",
+        "uptime": 12346,
+        "target": [
+          0.123,
+          0.117
+        ],
+        "measured": [
+          0.047,
+          0.036,
+          0.45,
+          11.15
+        ],
+        "counts": [
+          3,
+          2,
+          2
+        ]
+      },
+      {
+        "label": "STOP",
+        "uptime": 12407,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.036,
+          0.036,
+          0.44,
+          11.15
+        ],
+        "counts": [
+          4,
+          3,
+          2
+        ]
+      },
+      {
+        "label": "STOP",
+        "uptime": 12448,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.42,
+          11.15
+        ],
+        "counts": [
+          3,
+          3,
+          2
+        ]
+      },
+      {
+        "label": "STOP",
+        "uptime": 12489,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.36,
+          11.15
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "STOP",
+        "uptime": 12550,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.31,
+          11.15
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "STOP",
+        "uptime": 12591,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.31,
+          11.15
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "STOP",
+        "uptime": 12652,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.34,
+          11.15
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "REVERSE",
+        "uptime": 12652,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.34,
+          11.15
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "REVERSE",
+        "uptime": 12693,
+        "target": [
+          -0.122,
+          -0.118
+        ],
+        "measured": [
+          -0.012,
+          -0.024,
+          0.33,
+          11.15
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "REVERSE",
+        "uptime": 12754,
+        "target": [
+          -0.119,
+          -0.121
+        ],
+        "measured": [
+          -0.071,
+          -0.071,
+          0.39,
+          11.15
+        ],
+        "counts": [
+          -1,
+          -2,
+          2
+        ]
+      },
+      {
+        "label": "REVERSE",
+        "uptime": 12795,
+        "target": [
+          -0.124,
+          -0.116
+        ],
+        "measured": [
+          -0.047,
+          -0.071,
+          0.27,
+          11.15
+        ],
+        "counts": [
+          -6,
+          -6,
+          2
+        ]
+      },
+      {
+        "label": "REVERSE",
+        "uptime": 12856,
+        "target": [
+          -0.135,
+          -0.105
+        ],
+        "measured": [
+          -0.047,
+          -0.071,
+          0.18,
+          11.15
+        ],
+        "counts": [
+          -4,
+          -6,
+          2
+        ]
+      },
+      {
+        "label": "REVERSE",
+        "uptime": 12897,
+        "target": [
+          -0.123,
+          -0.117
+        ],
+        "measured": [
+          -0.047,
+          -0.071,
+          0.18,
+          11.15
+        ],
+        "counts": [
+          -4,
+          -6,
+          2
+        ]
+      },
+      {
+        "label": "REVERSE",
+        "uptime": 12939,
+        "target": [
+          -0.131,
+          -0.109
+        ],
+        "measured": [
+          -0.071,
+          -0.071,
+          0.15,
+          11.15
+        ],
+        "counts": [
+          -4,
+          -4,
+          2
+        ]
+      },
+      {
+        "label": "REVERSE",
+        "uptime": 13001,
+        "target": [
+          -0.12,
+          -0.12
+        ],
+        "measured": [
+          -0.059,
+          -0.047,
+          0.16,
+          11.15
+        ],
+        "counts": [
+          -6,
+          -6,
+          2
+        ]
+      },
+      {
+        "label": "REVERSE",
+        "uptime": 13043,
+        "target": [
+          -0.124,
+          -0.116
+        ],
+        "measured": [
+          -0.071,
+          -0.071,
+          0.18,
+          11.15
+        ],
+        "counts": [
+          -5,
+          -4,
+          2
+        ]
+      },
+      {
+        "label": "REVERSE",
+        "uptime": 13105,
+        "target": [
+          -0.131,
+          -0.109
+        ],
+        "measured": [
+          -0.071,
+          -0.071,
+          0.18,
+          11.15
+        ],
+        "counts": [
+          -6,
+          -6,
+          2
+        ]
+      },
+      {
+        "label": "REVERSE",
+        "uptime": 13147,
+        "target": [
+          -0.125,
+          -0.115
+        ],
+        "measured": [
+          -0.059,
+          -0.059,
+          0.12,
+          11.15
+        ],
+        "counts": [
+          -5,
+          -5,
+          2
+        ]
+      },
+      {
+        "label": "REVERSE",
+        "uptime": 13189,
+        "target": [
+          -0.127,
+          -0.113
+        ],
+        "measured": [
+          -0.059,
+          -0.059,
+          0.15,
+          11.15
+        ],
+        "counts": [
+          -5,
+          -5,
+          2
+        ]
+      },
+      {
+        "label": "REVERSE",
+        "uptime": 13250,
+        "target": [
+          -0.12,
+          -0.12
+        ],
+        "measured": [
+          -0.059,
+          -0.059,
+          0.18,
+          11.15
+        ],
+        "counts": [
+          -5,
+          -5,
+          2
+        ]
+      },
+      {
+        "label": "FINAL_STOP",
+        "uptime": 13292,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          -0.047,
+          -0.059,
+          0.28,
+          11.15
+        ],
+        "counts": [
+          -4,
+          -5,
+          2
+        ]
+      },
+      {
+        "label": "FINAL_STOP",
+        "uptime": 13353,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          -0.059,
+          -0.059,
+          0.29,
+          11.15
+        ],
+        "counts": [
+          -5,
+          -5,
+          2
+        ]
+      },
+      {
+        "label": "FINAL_STOP",
+        "uptime": 13394,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.28,
+          11.15
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "FINAL_STOP",
+        "uptime": 13455,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.21,
+          11.15
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "FINAL_STOP",
+        "uptime": 13496,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.21,
+          11.15
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      }
+    ],
+    "turn": [
+      {
+        "label": "IDLE",
+        "uptime": 22292,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.15,
+          11.24
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "IDLE",
+        "uptime": 22353,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.15,
+          11.24
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "IDLE",
+        "uptime": 22394,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.17,
+          11.24
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 22394,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.17,
+          11.24
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 22455,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.17,
+          11.24
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 22496,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.047,
+          0.071,
+          0.19,
+          11.24
+        ],
+        "counts": [
+          -4,
+          6,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 22557,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.083,
+          0.119,
+          1.71,
+          11.24
+        ],
+        "counts": [
+          -7,
+          10,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 22598,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.047,
+          0.059,
+          2.56,
+          11.24
+        ],
+        "counts": [
+          -4,
+          5,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 22639,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.047,
+          0.047,
+          3.44,
+          11.24
+        ],
+        "counts": [
+          -4,
+          4,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 22700,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.012,
+          0.024,
+          3.81,
+          11.24
+        ],
+        "counts": [
+          -1,
+          2,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 22741,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.024,
+          0.059,
+          4.76,
+          11.24
+        ],
+        "counts": [
+          -2,
+          5,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 22802,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          4.89,
+          11.24
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 22843,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.059,
+          0.071,
+          5.81,
+          11.24
+        ],
+        "counts": [
+          -5,
+          6,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 22904,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          0.012,
+          0.024,
+          6.36,
+          11.24
+        ],
+        "counts": [
+          1,
+          2,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 22945,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.047,
+          0.047,
+          6.52,
+          11.24
+        ],
+        "counts": [
+          -4,
+          4,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 23006,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          0.0,
+          0.012,
+          6.79,
+          11.24
+        ],
+        "counts": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 23047,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.036,
+          0.036,
+          7.47,
+          11.21
+        ],
+        "counts": [
+          -3,
+          3,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 23108,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.036,
+          0.024,
+          7.61,
+          11.21
+        ],
+        "counts": [
+          -3,
+          2,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 23149,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.012,
+          0.047,
+          8.97,
+          11.21
+        ],
+        "counts": [
+          -1,
+          4,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 23190,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.036,
+          0.059,
+          8.85,
+          11.21
+        ],
+        "counts": [
+          -3,
+          5,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 23251,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.036,
+          0.059,
+          9.83,
+          11.21
+        ],
+        "counts": [
+          -3,
+          5,
+          2
+        ]
+      },
+      {
+        "label": "TURN_LEFT",
+        "uptime": 23292,
+        "target": [
+          -0.014,
+          0.014
+        ],
+        "measured": [
+          -0.047,
+          0.047,
+          10.34,
+          11.21
+        ],
+        "counts": [
+          -4,
+          4,
+          2
+        ]
+      },
+      {
+        "label": "STOP",
+        "uptime": 23353,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.012,
+          0.012,
+          10.72,
+          11.21
+        ],
+        "counts": [
+          1,
+          1,
+          2
+        ]
+      },
+      {
+        "label": "STOP",
+        "uptime": 23394,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          -0.036,
+          0.036,
+          11.43,
+          11.21
+        ],
+        "counts": [
+          -3,
+          3,
+          2
+        ]
+      },
+      {
+        "label": "STOP",
+        "uptime": 23455,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          -0.024,
+          0.0,
+          11.47,
+          11.21
+        ],
+        "counts": [
+          -2,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "STOP",
+        "uptime": 23496,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          11.44,
+          11.21
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "STOP",
+        "uptime": 23557,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          11.33,
+          11.21
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "STOP",
+        "uptime": 23598,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          11.43,
+          11.21
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 23598,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          11.39,
+          11.21
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 23639,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          11.39,
+          11.21
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 23700,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.047,
+          -0.047,
+          11.34,
+          11.21
+        ],
+        "counts": [
+          4,
+          -4,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 23741,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.083,
+          -0.119,
+          9.56,
+          11.21
+        ],
+        "counts": [
+          7,
+          -10,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 23802,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.047,
+          -0.071,
+          8.16,
+          11.21
+        ],
+        "counts": [
+          4,
+          -6,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 23843,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.071,
+          -0.107,
+          7.97,
+          11.21
+        ],
+        "counts": [
+          6,
+          -9,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 23904,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.083,
+          -0.095,
+          6.7,
+          11.21
+        ],
+        "counts": [
+          7,
+          -8,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 23945,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.0,
+          -0.036,
+          6.18,
+          11.21
+        ],
+        "counts": [
+          0,
+          -3,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 24006,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.095,
+          -0.071,
+          5.64,
+          11.21
+        ],
+        "counts": [
+          8,
+          -6,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 24047,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.024,
+          -0.036,
+          5.11,
+          11.21
+        ],
+        "counts": [
+          2,
+          -3,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 24108,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.024,
+          -0.047,
+          4.61,
+          11.21
+        ],
+        "counts": [
+          2,
+          -4,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 24149,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.036,
+          -0.036,
+          4.08,
+          11.21
+        ],
+        "counts": [
+          3,
+          -3,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 24190,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.047,
+          -0.036,
+          3.86,
+          11.21
+        ],
+        "counts": [
+          4,
+          -3,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 24251,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.012,
+          -0.047,
+          3.3,
+          11.21
+        ],
+        "counts": [
+          1,
+          -4,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 24292,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.036,
+          -0.012,
+          2.89,
+          11.21
+        ],
+        "counts": [
+          3,
+          -1,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 24353,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.047,
+          -0.047,
+          2.45,
+          11.21
+        ],
+        "counts": [
+          4,
+          -4,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 24394,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.024,
+          -0.012,
+          1.94,
+          11.21
+        ],
+        "counts": [
+          2,
+          -1,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 24455,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.036,
+          -0.036,
+          1.72,
+          11.21
+        ],
+        "counts": [
+          3,
+          -3,
+          2
+        ]
+      },
+      {
+        "label": "TURN_RIGHT",
+        "uptime": 24496,
+        "target": [
+          0.014,
+          -0.014
+        ],
+        "measured": [
+          0.036,
+          -0.012,
+          1.41,
+          11.21
+        ],
+        "counts": [
+          3,
+          -1,
+          2
+        ]
+      },
+      {
+        "label": "FINAL_STOP",
+        "uptime": 24557,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.036,
+          -0.012,
+          0.74,
+          11.21
+        ],
+        "counts": [
+          3,
+          -1,
+          2
+        ]
+      },
+      {
+        "label": "FINAL_STOP",
+        "uptime": 24598,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.036,
+          -0.059,
+          0.07,
+          11.21
+        ],
+        "counts": [
+          3,
+          -5,
+          2
+        ]
+      },
+      {
+        "label": "FINAL_STOP",
+        "uptime": 24639,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          -0.02,
+          11.21
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "FINAL_STOP",
+        "uptime": 24700,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          -0.0,
+          11.21
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "FINAL_STOP",
+        "uptime": 24741,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          0.01,
+          11.21
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      },
+      {
+        "label": "FINAL_STOP",
+        "uptime": 24802,
+        "target": [
+          0.0,
+          0.0
+        ],
+        "measured": [
+          0.0,
+          0.0,
+          -0.01,
+          11.21
+        ],
+        "counts": [
+          0,
+          0,
+          2
+        ]
+      }
+    ]
+  },
+  "software_checks": {
+    "python_tests": 47,
+    "c_programs": [
+      "test_gialong_encoder",
+      "test_gialong_control",
+      "test_gialong_motor_output"
+    ]
+  }
+}

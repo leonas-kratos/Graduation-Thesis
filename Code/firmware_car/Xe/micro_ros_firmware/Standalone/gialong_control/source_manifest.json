@@ -1,0 +1,126 @@
+{
+  "source_root": "/home/gialong-pi/uwb/uwb_robot_localization/gialong/micro_ros_firmware",
+  "requested_utils_has_no_motion_algorithm": true,
+  "files": [
+    {
+      "source": "Core/Src/project/actuator/motor.c",
+      "destination": "Standalone/gialong_control/Src/project/actuator/motor.c",
+      "source_sha256": "f8bee9c5780433dfa4baab9568df72e2c3cba3ab0f81ab8bae72f5013b540b50",
+      "destination_sha256": "f8bee9c5780433dfa4baab9568df72e2c3cba3ab0f81ab8bae72f5013b540b50",
+      "adjustment": "none"
+    },
+    {
+      "source": "Core/Src/project/sensor/motor_encoder.c",
+      "destination": "Standalone/gialong_control/Src/project/sensor/motor_encoder.c",
+      "source_sha256": "d3a03e942294a950b1554b9174ad09fb4f580dd1817d92a46f31ee46bd426d86",
+      "destination_sha256": "cfc1f1f14c54dd25c25d82115ee6fa05d425d2e1e295205283f65405d98593a7",
+      "adjustment": "J8 PA6/PA7 EXTI quadrature to avoid TIM3 PWM conflict; TIM5/TIM4 alternate inputs, pull-ups/filter, free-running deltas and wheel signs"
+    },
+    {
+      "source": "Core/Src/project/sensor/imu.c",
+      "destination": "Standalone/gialong_control/Src/project/sensor/imu.c",
+      "source_sha256": "db5d0c108907ad9c98c77e0509681ec2a6e21ecdb5d4e8f5f9a2aabd71a42d8c",
+      "destination_sha256": "a4b9b13c9ee7d93ae2f113dffbb47a19fe157d1604be80d4bf3bd4c19495e4a6",
+      "adjustment": "ROS Vector3 type name replaced; function bodies unchanged"
+    },
+    {
+      "source": "Core/Src/project/sensor/battery.c",
+      "destination": "Standalone/gialong_control/Src/project/sensor/battery.c",
+      "source_sha256": "bba7c59b18c0db5a428f673348255f8c1c82dbc1f86661828f9f934a981da180",
+      "destination_sha256": "d3fdaf84b6f7a56ec0d109ef67e421a8ec17eee7e8018617fbb48621a05bab9b",
+      "adjustment": "Calibrated ADC_SCALE=10.442 (ADC_OFFSET=0.25) for 11.91V reference, 16-sample averaging and IIR smoothing"
+    },
+    {
+      "source": "Core/Src/project/icm20948.c",
+      "destination": "Standalone/gialong_control/Src/project/icm20948.c",
+      "source_sha256": "8f0b16cea56d616d719bcc97eb8e200034c8864493b1778e8e632b9bc0afc0c9",
+      "destination_sha256": "8f0b16cea56d616d719bcc97eb8e200034c8864493b1778e8e632b9bc0afc0c9",
+      "adjustment": "none"
+    },
+    {
+      "source": "Core/Inc/project/actuator/motor.h",
+      "destination": "Standalone/gialong_control/Inc/project/actuator/motor.h",
+      "source_sha256": "d7eddbd10fd4046bf106049b7c8bb9cbd7b5899821ea01116868fc00484a9f53",
+      "destination_sha256": "77163217f25f50ff249d96091b9fa573bf49339a5a4bd31ac5b1410db1682371",
+      "adjustment": "Low-speed threshold reduced to 4 RPM"
+    },
+    {
+      "source": "Core/Inc/project/sensor/motor_encoder.h",
+      "destination": "Standalone/gialong_control/Inc/project/sensor/motor_encoder.h",
+      "source_sha256": "66b52543bc3463c9803b369b2171400f0d2e2cce002fb24c850e3391709a9b2f",
+      "destination_sha256": "7e1d2a8aea73eb75584abd8760047001aa6fb1e348798edd3a6ecb82fbcfbc03",
+      "adjustment": "Explicit per-wheel encoder signs, connector/pulse diagnostics"
+    },
+    {
+      "source": "Core/Inc/project/sensor/imu.h",
+      "destination": "Standalone/gialong_control/Inc/project/sensor/imu.h",
+      "source_sha256": "3d7cc7fb588140571bc24a7d298e2759166b63ea2e9da48e8f66533043d6f6ff",
+      "destination_sha256": "e640c2d030edbcee929c9de2d0a14ec2ae564ff4264e2dca0188358d3641aaca",
+      "adjustment": "ROS Vector3 dependency replaced by local three-double Vector3"
+    },
+    {
+      "source": "Core/Inc/project/sensor/battery.h",
+      "destination": "Standalone/gialong_control/Inc/project/sensor/battery.h",
+      "source_sha256": "5838d1a0b87ee0a6e2e0829f481df24dd4cc7614c7ae0aa09d415390914bc167",
+      "destination_sha256": "5838d1a0b87ee0a6e2e0829f481df24dd4cc7614c7ae0aa09d415390914bc167",
+      "adjustment": "none"
+    },
+    {
+      "source": "Core/Inc/project/icm20948.h",
+      "destination": "Standalone/gialong_control/Inc/project/icm20948.h",
+      "source_sha256": "f74022ed3bb27bd3f00a1b6d966ca805be075b33b3211fce9d9b5d1663b56d31",
+      "destination_sha256": "f74022ed3bb27bd3f00a1b6d966ca805be075b33b3211fce9d9b5d1663b56d31",
+      "adjustment": "none"
+    },
+    {
+      "source": "Core/Inc/project/kinematics.h",
+      "destination": "Standalone/gialong_control/Inc/project/kinematics.h",
+      "source_sha256": "f2c2f31bfea7ac6998fd2e6c23076b8bec0c9325d63e5dedc814578c763a1546",
+      "destination_sha256": "f2c2f31bfea7ac6998fd2e6c23076b8bec0c9325d63e5dedc814578c763a1546",
+      "adjustment": "none"
+    }
+  ],
+  "control_source": "Core/Src/project/ros/diff_drive_node.c",
+  "control_body_sha256": "4cda79776e813a88f7e31f9023a057e46cc92a4ad2a9ea6fe3fa2d84d4af0a8d",
+  "control_constants_sha256": "579f5242e57a9dea2e03f6f6df50ebabb75dd4ba3624b40a6ac487a05cbb131e",
+  "active_output_adjustment": {
+    "module": "Standalone/gialong_control/Src/motor_output.c",
+    "motor_direction": -1,
+    "wheel_speed_gain": 1,
+    "max_rpm": 265,
+    "request": "Standard arrow directions; mounted motor polarity inverted once in firmware, encoder/yaw follow vehicle frame; straight command 0.36 m/s and pivot target 15 RPM; pivot PWM ramp, reversal pause and gyro filtering; straight per-wheel encoder PI and heading gyro-bias compensation",
+    "target_telemetry": "Logical vehicle wheel targets before hardware polarity conversion",
+    "encoder_telemetry": "Signed actual counts: configured forward positive/reverse negative; independent wheel mask and selected left connector",
+    "straight_default_mps": 0.36,
+    "serial_max_linear_mps": 0.36,
+    "rotation_max_pwm_percent": 68,
+    "rotation_target_rpm": 15,
+    "encoder_left_direction": 1,
+    "encoder_right_direction": 1,
+    "encoder_left_candidates": [
+      "J8 PA6/PA7 GPIO quadrature (id 2)",
+      "J9 PB6/PB7 TIM4 (id 3)",
+      "J7 PA0/PA1 TIM5 (id 1)"
+    ],
+    "rotation_base_pwm_percent": 56,
+    "rotation_no_imu_pwm_percent": 18,
+    "imu_yaw_direction": 1,
+    "keyboard_left_angular_sign": 1,
+    "keyboard_right_angular_sign": -1,
+    "pivot_pwm_rise_percent_per_second": 250,
+    "pivot_pwm_fall_percent_per_second": 400,
+    "pivot_reverse_pause_ms": 80,
+    "pivot_gyro_filter_seconds": 0.08,
+    "module_sha256": "d8031ca1b1873298b6662fccd6cafed4bac949c699d885037c1b22c35427d713",
+    "straight_encoder_speed_kp": 18,
+    "straight_encoder_speed_ki": 16,
+    "straight_speed_integral_limit_percent": 8,
+    "straight_speed_correction_limit_percent": 12,
+    "straight_speed_filter_seconds": 0.08,
+    "straight_encoder_feedback_requires_seen_mask": 3
+  },
+  "source_control_body_sha256": "d9aff14f17ad8d43f9e770d8508a72767e40c71f36b6e74864e8f91e35f91b06",
+  "source_control_constants_sha256": "4cdd41d6460904b4f9a352577a1eef9f05744efd0494189b6b2e894a95c7cfa9",
+  "control_adjustment": "Straight command speed/feedforward preserved; calibrated motor polarity -1, encoder signs +1, gyro yaw +1; same negative heading feedback forward/reverse, steering cannot reverse one wheel; pivot target 15 RPM independent of motor minimum, gyro rate PI PWM <=68%; stationary gyro bias and wrapped yaw; pivot-only PWM slew limits, 80 ms coast before reversal and 80 ms gyro low-pass; STOP/watchdog remain immediate; bounded straight per-wheel encoder PI; stationary yaw frozen and learned gyro bias applied to heading",
+  "encoder_wiring_source": "image/STM32_F4_STUDY_KIT_SCHE.pdf: PA2/PA3 motor MT2 outputs J8, ENC3/ENC4 on PA6/PA7"
+}

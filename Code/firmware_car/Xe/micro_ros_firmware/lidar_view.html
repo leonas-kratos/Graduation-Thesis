@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AGV · LiDAR 2D</title>
+  <style>
+    :root { color-scheme: dark; font: 15px system-ui, sans-serif; background:#101820; color:#e7edf2 }
+    * { box-sizing:border-box }
+    body { margin:0; padding:22px; max-width:1500px; margin-inline:auto }
+    header { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px }
+    h1 { font-size:22px; margin:0 }
+    .status { color:#ff8585 } .status.live { color:#7fe0a4 }
+    .stats { display:flex; gap:18px; flex-wrap:wrap; color:#b7c7d2; margin:10px 0 18px }
+    .views { display:grid; grid-template-columns:1fr 1fr; gap:16px }
+    section { background:#18232d; border:1px solid #2b3a46; border-radius:10px; padding:14px; min-width:0 }
+    h2 { margin:0 0 10px; font-size:16px; font-weight:600 }
+    canvas { display:block; width:100%; aspect-ratio:1; background:#111a21; border-radius:6px }
+    footer { color:#98aab6; margin-top:16px; font-size:13px }
+    @media(max-width:780px) { body{padding:12px}.views{grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+  <header><h1>AGV · LiDAR 2D</h1><strong id="status" class="status">Đang kết nối…</strong></header>
+  <div class="stats">
+    <span>Pin: <b id="battery">--</b></span>
+    <span>LiDAR: <b id="lidar">--</b></span>
+    <span>Tốc độ điểm: <b id="rate">--</b></span>
+    <span>Độ mới scan: <b id="age">--</b></span>
+    <span>Quãng đường: <b id="distance">0,00 m</b></span>
+  </div>
+  <main class="views">
+    <section><h2>MAP</h2><canvas id="map" width="640" height="640"></canvas></section>
+    <section><h2>Đường đi của xe</h2><canvas id="path" width="640" height="640"></canvas></section>
+  </main>
+  <footer>Bản đồ thế giới cố định (Bắc: Trên, Đông: Phải, Nam: Dưới, Tây: Trái) · Vùng trống: Xám · Vật cản đã lưu: Đỏ · Quét hiện tại: Xanh nhạt · Chấm vàng trên mũi tên: Tâm LiDAR · Khung nhìn tự mở rộng theo vùng xe đã đi · Thước đo theo mét.</footer>
+<script>
+const mapCanvas = document.querySelector('#map');
+const pathCanvas = document.querySelector('#path');
+const mapCtx = mapCanvas.getContext('2d');
+const pathCtx = pathCanvas.getContext('2d');
+const VIEW_REVISION = '__VIEW_REVISION__';
+
+function drawCompass(c, w, h) {
+  const pad = 28;
+  c.save();
+  c.font = 'bold 13px system-ui, sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillStyle = '#ff8585';
+  c.fillText('N (Bắc)', w / 2, pad - 12);
+  c.fillStyle = '#8ea2b0';
+  c.fillText('S (Nam)', w / 2, h - pad + 12);
+  c.fillText('W (Tây)', pad - 4, h / 2);
+  c.fillText('E (Đông)', w - pad + 4, h / 2);
+
+  // Compass indicator in top-right corner
+  const cx = w - 42, cy = 42, r = 22;
+  c.beginPath();
+  c.arc(cx, cy, r, 0, Math.PI * 2);
+  c.strokeStyle = '#334451';
+  c.lineWidth = 1.5;
+  c.stroke();
+
+  // North arrow
+  c.beginPath();
+  c.moveTo(cx, cy - r + 3);
+  c.lineTo(cx - 5, cy + 2);
+  c.lineTo(cx + 5, cy + 2);
+  c.closePath();
+  c.fillStyle = '#ff4d4f';
+  c.fill();
+
+  // South arrow
+  c.beginPath();
+  c.moveTo(cx, cy + r - 3);
+  c.lineTo(cx - 5, cy - 2);
+  c.lineTo(cx + 5, cy - 2);
+  c.closePath();
+  c.fillStyle = '#7a8b98';
+  c.fill();
+
+  c.fillStyle = '#ffffff';
+  c.font = 'bold 10px system-ui, sans-serif';
+  c.fillText('N', cx, cy - 8);
+  c.restore();
+}
+
+function drawRobot(c, px, py, yaw) {
+  c.save();
+  c.translate(px, py);
+  // Heading angle on screen: initial arrow points UP (North).
+  // Vehicle CCW yaw (+Left/West). Canvas rotate() is CW (+Right/East).
+  // Rotate canvas by -yaw so +yaw rotates the arrow to the LEFT (West).
+  c.rotate(-yaw);
+
+  // Vehicle body
+  c.fillStyle = '#22d3ee';
+  c.strokeStyle = '#0891b2';
+  c.lineWidth = 1.5;
+
+  c.beginPath();
+  // Arrow pointing UP (North)
+  c.moveTo(0, -14);
+  c.lineTo(9, 10);
+  c.lineTo(0, 5);
+  c.lineTo(-9, 10);
+  c.closePath();
+  c.fill();
+  c.stroke();
+
+  // Center dot
+  c.fillStyle = '#fbbf24';
+  c.beginPath();
+  c.arc(0, 0, 3, 0, Math.PI * 2);
+  c.fill();
+
+  c.restore();
+}
+
+const mapRaster = document.createElement('canvas');
+
+function projection(canvas, bounds) {
+  const w = canvas.width, h = canvas.height, pad = 24;
+  const spanX = bounds.max_x - bounds.min_x;
+  const spanY = bounds.max_y - bounds.min_y;
+  const scale = Math.min((w - 2 * pad) / spanY, (h - 2 * pad) / spanX);
+  const left = (w - spanY * scale) / 2, top = (h - spanX * scale) / 2;
+  return {scale, left, top, width: spanY * scale, height: spanX * scale,
+          point: (x, y) => [left + (bounds.max_y - y) * scale,
+                           top + (bounds.max_x - x) * scale]};
+}
+
+function metricStep(desired) {
+  const power = Math.pow(10, Math.floor(Math.log10(desired)));
+  return [1, 2, 5, 10].map(n => n * power).find(n => n >= desired);
+}
+
+function drawMetricGrid(c, bounds, view) {
+  const step = metricStep(Math.max(1, 35 / view.scale));
+  c.strokeStyle = 'rgba(255,255,255,0.09)'; c.lineWidth = 1;
+  c.beginPath();
+  for (let x = Math.ceil(bounds.min_x / step) * step; x <= bounds.max_x; x += step) {
+    const a = view.point(x, bounds.min_y), b = view.point(x, bounds.max_y);
+    c.moveTo(...a); c.lineTo(...b);
+  }
+  for (let y = Math.ceil(bounds.min_y / step) * step; y <= bounds.max_y; y += step) {
+    const a = view.point(bounds.min_x, y), b = view.point(bounds.max_x, y);
+    c.moveTo(...a); c.lineTo(...b);
+  }
+  c.stroke();
+  const [ox, oy] = view.point(0, 0);
+  c.strokeStyle = 'rgba(255,255,255,0.5)';
+  c.beginPath(); c.moveTo(ox - 7, oy); c.lineTo(ox + 7, oy);
+  c.moveTo(ox, oy - 7); c.lineTo(ox, oy + 7); c.stroke();
+}
+
+function drawScale(c, bounds, view) {
+  const meters = metricStep(65 / view.scale), pixels = meters * view.scale;
+  const x = 34, y = c.canvas.height - 35;
+  c.fillStyle = 'rgba(17,26,33,0.88)'; c.fillRect(x - 10, y - 25, pixels + 30, 45);
+  c.strokeStyle = '#e7edf2'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(x, y - 5); c.lineTo(x, y);
+  c.lineTo(x + pixels, y); c.lineTo(x + pixels, y - 5); c.stroke();
+  c.fillStyle = '#e7edf2'; c.font = '12px system-ui, sans-serif';
+  c.fillText(meters + ' m', x, y - 10);
+  c.fillText((bounds.max_x - bounds.min_x).toFixed(1) + ' × ' +
+             (bounds.max_y - bounds.min_y).toFixed(1) + ' m', x, y + 17);
+}
+
+function currentVehiclePose(s) {
+  // The arrow marks the LiDAR origin, with zero sensor-to-vehicle offset.
+  return s.scan_live && s.scan_pose ? s.scan_pose : s.pose;
+}
+
+function drawLiveScan(c, s, view) {
+  const pose = currentVehiclePose(s), points = s.scan_world;
+  if (!s.scan_live || !pose || !points || !points.length) return;
+  const [cx, cy] = view.point(pose.x, pose.y);
+  // These rays represent the current scan; the red map is accumulated history.
+  c.save();
+  c.strokeStyle = 'rgba(34,211,238,0.15)'; c.lineWidth = 1;
+  c.beginPath();
+  const stride = Math.max(1, Math.ceil(points.length / 48));
+  for (let index = 0; index < points.length; index += stride) {
+    const [px, py] = view.point(...points[index]);
+    c.moveTo(cx, cy); c.lineTo(px, py);
+  }
+  c.stroke();
+  c.fillStyle = '#67e8f9';
+  for (const point of points) {
+    const [px, py] = view.point(...point);
+    c.fillRect(px - 1, py - 1, 2, 2);
+  }
+  c.restore();
+}
+
+function drawVehiclePath(c, s, view) {
+  if (s.path && s.path.length) {
+    c.strokeStyle = '#f59e0b'; c.lineWidth = 2.5; c.beginPath();
+    s.path.forEach(([x, y], index) => {
+      const [px, py] = view.point(x, y);
+      if (index === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    });
+    c.stroke();
+    const [x, y] = view.point(...s.path[0]);
+    c.fillStyle = '#10b981'; c.beginPath(); c.arc(x, y, 4, 0, Math.PI * 2); c.fill();
+  }
+  const pose = currentVehiclePose(s);
+  if (pose) {
+    const [x, y] = view.point(pose.x, pose.y);
+    drawRobot(c, x, y, pose.yaw);
+  }
+}
+
+function drawMap(s) {
+  const c = mapCtx, m = s.map;
+  c.fillStyle = '#111a21'; c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+  if (!m) return;
+  const bounds = m.bounds || {min_x: m.origin[0], min_y: m.origin[1],
+      max_x: m.origin[0] + m.height * m.resolution,
+      max_y: m.origin[1] + m.width * m.resolution};
+  const view = projection(c.canvas, bounds);
+  const image = c.createImageData(m.width, m.height);
+  for (let i = 0; i < m.data.length; i++) {
+    const color = m.data[i] === 0 ? [135, 145, 155] : m.data[i] > 0 ? [255, 48, 48] : [17, 26, 33];
+    const p = i * 4;
+    image.data[p] = color[0]; image.data[p + 1] = color[1];
+    image.data[p + 2] = color[2]; image.data[p + 3] = 255;
+  }
+  if (mapRaster.width !== m.width || mapRaster.height !== m.height) {
+    mapRaster.width = m.width; mapRaster.height = m.height;
+  }
+  mapRaster.getContext('2d').putImageData(image, 0, 0);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(mapRaster, view.left, view.top, view.width, view.height);
+  drawMetricGrid(c, bounds, view); drawLiveScan(c, s, view); drawVehiclePath(c, s, view);
+  drawCompass(c, c.canvas.width, c.canvas.height); drawScale(c, bounds, view);
+}
+
+function drawPathPanel(s) {
+  const c = pathCtx;
+  c.fillStyle = '#111a21'; c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+  const bounds = s.path_bounds || {min_x: -6, max_x: 6, min_y: -6, max_y: 6};
+  const view = projection(c.canvas, bounds);
+  drawMetricGrid(c, bounds, view); drawVehiclePath(c, s, view);
+  drawCompass(c, c.canvas.width, c.canvas.height); drawScale(c, bounds, view);
+}
+
+async function update() {
+  try {
+    const response = await fetch('/api/state', { cache: 'no-store' });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const s = await response.json();
+    const status = document.querySelector('#status');
+    if (s.view_revision !== VIEW_REVISION) {
+      if (s.view_revision) {
+        const target = new URL(window.location.href);
+        target.searchParams.set('v', s.view_revision);
+        window.location.replace(target.href);
+      } else {
+        status.textContent = 'Chạy lại make terminal-web để cập nhật bản đồ';
+        status.classList.remove('live');
+      }
+      return;
+    }
+    status.textContent = s.live ? 'LiDAR đang quét' : (s.error || 'Đang chờ LiDAR');
+    status.classList.toggle('live', s.live);
+    document.querySelector('#battery').textContent = s.battery == null ? '--' : s.battery.toFixed(2) + ' V';
+    document.querySelector('#lidar').textContent = s.scan_hz ? s.scan_hz.toFixed(1) + ' Hz' : s.status;
+    document.querySelector('#rate').textContent = Math.round(s.point_rate) + ' điểm/s';
+    document.querySelector('#age').textContent = s.scan_age == null ? '--' : (s.scan_age * 1000).toFixed(0) + ' ms';
+
+    document.querySelector('#distance').textContent = (s.travel_distance || 0).toFixed(2) + ' m';
+    drawMap(s);
+    drawPathPanel(s);
+  } catch (error) {
+    document.querySelector('#status').textContent = 'Mất kết nối với trình xem';
+  }
+}
+update();
+setInterval(update, 300);
+</script>
+</body>
+</html>
