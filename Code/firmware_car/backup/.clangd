@@ -1,0 +1,34 @@
+CompileFlags:
+  Add: [
+    -Wno-unknown-warning-option,
+    -I/opt/st/gnu-tools/tools/arm-none-eabi/include,
+  ]
+  Remove: [-m*, -f*]
+
+Diagnostics:
+  UnusedIncludes: None
+  MissingIncludes: None
+  ClangTidy:
+    Add: [
+      boost-*,
+      clang-analyzer-*,
+      cppcoreguidelines-*,
+      concurrency-*,
+      misc-*,
+      modernize-*,
+      performance-*,
+      portability-*,
+      readability-*,
+    ]
+    Remove: [
+      performance-no-int-to-ptr,
+      cppcoreguidelines-avoid-magic-numbers,
+      cppcoreguidelines-non-private-member-variables-in-classes,
+      cppcoreguidelines-avoid-non-const-global-variables,
+      misc-non-private-member-variables-in-classes,
+      readability-identifier-length,
+      readability-magic-numbers,
+      readability-qualified-auto,
+      readability-implicit-bool-conversion,
+      readability-function-cognitive-complexity,
+    ]

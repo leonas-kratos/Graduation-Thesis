@@ -1,0 +1,4 @@
+#ifndef GIALONG_TEST_MOTOR_H
+#define GIALONG_TEST_MOTOR_H
+#define Actuator_Motor_MAX_ANGULAR_VEL (265.0 * 2 * 3.14159265358979323846 / 60)
+#endif

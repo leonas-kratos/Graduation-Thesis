@@ -1,0 +1,29 @@
+{
+  "source": "result_SF-MCCUKF.csv",
+  "source_sha256": "00371462c20c34195e366faebec0b7b27308d4a45a78e2a16d9d94e69b40f684",
+  "rows": 2225,
+  "velocity_scale": 0.43934880081851285,
+  "legacy_moving_median_mm_s": 332.31,
+  "calibrated_moving_median_mm_s": 146.0,
+  "bandwidth_mm_min_median_max": [
+    25.06492616145672,
+    255.13058080386392,
+    4721.839091722083
+  ],
+  "python_live_offline_max_difference_mm": 0.0,
+  "output": "result_SF-MCCUKF_adaptive_146.csv",
+  "physical_motion_test_performed": false,
+  "python_tests_passed": 13,
+  "vehicle_host_tests_passed": 13,
+  "c_checks_passed": [
+    "encoder calibration and signs",
+    "control and STOP/watchdog",
+    "motor output and limits"
+  ],
+  "jit_all_five_algorithms_match": true,
+  "sfmcc_python_jit_max_difference_mm": 5.251e-05,
+  "optuna_study_run": false,
+  "firmware_built": true,
+  "firmware_flashed": false,
+  "firmware_bin_sha256": "18ee851b9e793a61c4013e6e94a881c9c0c737b99c449b88c14c1c5c257a437f"
+}

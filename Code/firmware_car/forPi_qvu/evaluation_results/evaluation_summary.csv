@@ -1,0 +1,2 @@
+file,trajectory,algorithm,RMSE_m,Mean_m,Median_m,P95_m,Max_m,N
+result_GUKF.csv,realtime,GUKF,0.13,0.09,0.08,0.23,1.11,13440

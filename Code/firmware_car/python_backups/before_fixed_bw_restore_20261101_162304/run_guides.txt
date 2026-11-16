@@ -1,0 +1,41 @@
+- Chay thuat toan:
+python3 realtime_mcc.py --algo SF-MCCUKF --route
+python3 realtime_mcc.py --algo MCCUKF --route
+python3 realtime_mcc.py --algo SF-UKF --route
+python3 realtime_mcc.py --algo SF-KF --route
+python3 realtime_mcc.py --algo GUKF --route
+
+- Chay local UI:
+python UI.py --host 100.76.225.127 --port 9001
+
+minicom -D /dev/ttyACM0 -b 921600
+minicom -D /dev/ttyUSB0 -b 1500000
+
+MCC: moi dong la mot khoang cach cua mot anchor (khong gom d1,d2,d3,d4).
+CSV realtime:
+timestamp,elapsed_sec,X_SFMCCUKF_mm,Y_SFMCCUKF_mm,robot_v,robot_deg,anchor_id,range_raw_3d
+Raw (--raw, chi ghi du lieu):
+timestamp,anchor_id,range_raw_3d,robot_v,robot_deg
+1793269038.6051,0x1001,1557.0,0.0,0.0
+
+Offline/autotune doc theo ten cot, bo qua X/Y, elapsed_sec va CIR neu co.
+File khong header phai co dung thu tu 5 cot raw o tren.
+range_raw_3d: mm, robot_v: mm/s, robot_deg: yaw goc tho (deg).
+Mac dinh theta=-robot_deg; anchor height=1200 mm.
+Cac bo loc khoi tao tai tam anchor, cap nhat ngay ca khi thieu anchor.
+LSE dung solve_lse_full giong realtime_lse.py; cap nhat moi luot du 4 anchor, chua du tra NaN.
+File batch cu timestamp,d1,d2,d3,d4,v,theta khong con duoc chap nhan.
+
+python3 mcc_offline.py result_SF-MCCUKF.csv --algo SF-MCCUKF --headless --out mcc_result.txt
+python3 mcc_offline.py result_SF-MCCUKF.csv --all
+python3 jit_trackers.py result_SF-MCCUKF.csv
+Error analysis doc ca CSV realtime va log .txt offline, giu moi diem do.
+
+Van toc va adaptive bandwidth (chi tiet: speed_bandwidth.md):
+- Firmware moi: $IMU theo mm/s da hieu chuan, mac dinh di 0.146 m/s.
+- Firmware/log cu: them --legacy-imu-speed (332.31 -> 146 mm/s).
+- Realtime/offline/jit/autotune cung ho tro --v-scale hoac --legacy-imu-speed.
+- Log moi luu robot_v da hieu chuan: replay scale=1, KHONG scale lan hai.
+- SF-MCCUKF tu tinh BW theo van toc va innovation; khong tune SFMCC_KERN_BW.
+- Tham so Q/R dung chung trong mcc_config.py; CSV them sfmcc_bw_mm.
+- Chi ghi raw: python3 realtime_mcc.py --raw data_new.txt

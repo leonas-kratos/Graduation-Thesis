@@ -1,0 +1,2 @@
+double Sensor_MotorEncoder_GetLeftAngularVel(void);
+double Sensor_MotorEncoder_GetRightAngularVel(void);

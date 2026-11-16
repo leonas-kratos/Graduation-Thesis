@@ -1,0 +1,37 @@
+{
+  "firmware_root": "/home/gialong-pi/uwb/uwb_robot_localization/leonas/CAR/bing/Xe/micro_ros_firmware",
+  "purpose": "Before 146 mm/s speed calibration",
+  "files": [
+    {
+      "path": "Standalone/gialong_control/Inc/project/sensor/motor_encoder.h",
+      "sha256": "7e1d2a8aea73eb75584abd8760047001aa6fb1e348798edd3a6ecb82fbcfbc03",
+      "source": "snapshot taken before speed calibration edits"
+    },
+    {
+      "path": "Standalone/gialong_control/source_manifest.json",
+      "sha256": "0f218711c81689397e4d1a7e731da1dfd4c74faf356872d4487b98d4befc5872",
+      "source": "snapshot taken before speed calibration edits"
+    },
+    {
+      "path": "serial_keyboard.py",
+      "sha256": "cbdcb33dbf5cb05d9157b33a4e04eb64493b56f726708f47a17cb5b67343f2db",
+      "source": "snapshot taken before speed calibration edits"
+    },
+    {
+      "path": "tests/test_gialong_encoder.c",
+      "sha256": "02c24191d87cf7202470ed9712340b502591e67209ed4c43ba5deacf332f6aa2",
+      "source": "snapshot taken before speed calibration edits"
+    },
+    {
+      "path": "tests/test_serial_keyboard.py",
+      "sha256": "70377cbcda3055c6dc001396296489ee554ccb9d897312f9bead180c0582c077",
+      "source": "reconstructed by reversing this task speed expectation edits"
+    },
+    {
+      "path": "Standalone/gialong_control/README.md",
+      "sha256": "cd31a87c0a407811e077ce4da135af991f20752a3fb62c917280ee4d46252510",
+      "source": "reconstructed by removing the section appended in this task"
+    }
+  ],
+  "old_binary_included": false
+}

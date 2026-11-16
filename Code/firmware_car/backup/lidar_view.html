@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AGV · LiDAR 2D</title>
+  <style>
+    :root { color-scheme: dark; font: 15px system-ui, sans-serif; background:#101820; color:#e7edf2 }
+    * { box-sizing:border-box }
+    body { margin:0; padding:22px; max-width:1500px; margin-inline:auto }
+    header { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:16px }
+    h1 { font-size:22px; margin:0 }
+    .status { color:#ff8585 } .status.live { color:#7fe0a4 }
+    .stats { display:flex; gap:18px; flex-wrap:wrap; color:#b7c7d2; margin:10px 0 18px }
+    .views { display:grid; grid-template-columns:1fr 1fr; gap:16px }
+    section { background:#18232d; border:1px solid #2b3a46; border-radius:10px; padding:14px; min-width:0 }
+    h2 { margin:0 0 10px; font-size:16px; font-weight:600 }
+    canvas { display:block; width:100%; aspect-ratio:1; background:#111a21; border-radius:6px }
+    footer { color:#98aab6; margin-top:16px; font-size:13px }
+    @media(max-width:780px) { body{padding:12px}.views{grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+  <header><h1>AGV · LiDAR 2D</h1><strong id="status" class="status">Đang kết nối…</strong></header>
+  <div class="stats">
+    <span>Pin: <b id="battery">--</b></span>
+    <span>LiDAR: <b id="lidar">--</b></span>
+    <span>Tốc độ điểm: <b id="rate">--</b></span>
+    <span>Độ mới scan: <b id="age">--</b></span>
+  </div>
+  <main class="views">
+    <section><h2>MAP</h2><canvas id="map" width="640" height="640"></canvas></section>
+    <section><h2>Đường đi của xe</h2><canvas id="path" width="640" height="640"></canvas></section>
+  </main>
+  <footer>Bản đồ thế giới cố định (Bắc: Trên, Đông: Phải, Nam: Dưới, Tây: Trái) · Vùng trống: Xám · Vật cản: Đỏ · Vết vật cản cố định trong không gian.</footer>
+<script>
+const mapCanvas = document.querySelector('#map');
+const pathCanvas = document.querySelector('#path');
+const mapCtx = mapCanvas.getContext('2d');
+const pathCtx = pathCanvas.getContext('2d');
+
+function drawCompass(c, w, h) {
+  const pad = 28;
+  c.save();
+  c.font = 'bold 13px system-ui, sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillStyle = '#ff8585';
+  c.fillText('N (Bắc)', w / 2, pad - 12);
+  c.fillStyle = '#8ea2b0';
+  c.fillText('S (Nam)', w / 2, h - pad + 12);
+  c.fillText('W (Tây)', pad - 4, h / 2);
+  c.fillText('E (Đông)', w - pad + 4, h / 2);
+
+  // Compass indicator in top-right corner
+  const cx = w - 42, cy = 42, r = 22;
+  c.beginPath();
+  c.arc(cx, cy, r, 0, Math.PI * 2);
+  c.strokeStyle = '#334451';
+  c.lineWidth = 1.5;
+  c.stroke();
+
+  // North arrow
+  c.beginPath();
+  c.moveTo(cx, cy - r + 3);
+  c.lineTo(cx - 5, cy + 2);
+  c.lineTo(cx + 5, cy + 2);
+  c.closePath();
+  c.fillStyle = '#ff4d4f';
+  c.fill();
+
+  // South arrow
+  c.beginPath();
+  c.moveTo(cx, cy + r - 3);
+  c.lineTo(cx - 5, cy - 2);
+  c.lineTo(cx + 5, cy - 2);
+  c.closePath();
+  c.fillStyle = '#7a8b98';
+  c.fill();
+
+  c.fillStyle = '#ffffff';
+  c.font = 'bold 10px system-ui, sans-serif';
+  c.fillText('N', cx, cy - 8);
+  c.restore();
+}
+
+function drawRobot(c, px, py, yaw) {
+  c.save();
+  c.translate(px, py);
+  // Heading angle on screen: initial arrow points UP (North).
+  // Vehicle CCW yaw (+Left/West). Canvas rotate() is CW (+Right/East).
+  // Rotate canvas by -yaw so +yaw rotates the arrow to the LEFT (West).
+  c.rotate(-yaw);
+
+  // Vehicle body
+  c.fillStyle = '#22d3ee';
+  c.strokeStyle = '#0891b2';
+  c.lineWidth = 1.5;
+
+  c.beginPath();
+  // Arrow pointing UP (North)
+  c.moveTo(0, -14);
+  c.lineTo(9, 10);
+  c.lineTo(0, 5);
+  c.lineTo(-9, 10);
+  c.closePath();
+  c.fill();
+  c.stroke();
+
+  // Center dot
+  c.fillStyle = '#fbbf24';
+  c.beginPath();
+  c.arc(0, 0, 3, 0, Math.PI * 2);
+  c.fill();
+
+  c.restore();
+}
+
+function drawMap(s) {
+  const c = mapCtx, canvas = c.canvas, w = canvas.width, h = canvas.height;
+  const m = s.map;
+  if (!m) return;
+
+  // Background (Unknown space)
+  c.fillStyle = '#111a21';
+  c.fillRect(0, 0, w, h);
+
+  // Render occupancy grid image
+  // Grid layout: col 0..width-1 is West -> East (screen X: 0 -> w)
+  // row 0..height-1 is North -> South (screen Y: 0 -> h)
+  const image = c.createImageData(m.width, m.height);
+  const src = m.data;
+
+  for (let i = 0; i < src.length; i++) {
+    const val = src[i];
+    const p = i * 4;
+    if (val === 0) {
+      // Free space: clear neutral gray
+      image.data[p] = 135;
+      image.data[p + 1] = 145;
+      image.data[p + 2] = 155;
+      image.data[p + 3] = 255;
+    } else if (val > 0) {
+      // Obstacle: bright red
+      image.data[p] = 255;
+      image.data[p + 1] = 48;
+      image.data[p + 2] = 48;
+      image.data[p + 3] = 255;
+    } else {
+      // Unknown: subtle dark
+      image.data[p] = 17;
+      image.data[p + 1] = 26;
+      image.data[p + 2] = 33;
+      image.data[p + 3] = 255;
+    }
+  }
+
+  const temp = document.createElement('canvas');
+  temp.width = m.width;
+  temp.height = m.height;
+  temp.getContext('2d').putImageData(image, 0, 0);
+
+  c.imageSmoothingEnabled = false;
+  c.drawImage(temp, 0, 0, w, h);
+
+  // Scale and conversion:
+  const res = m.resolution;
+  const sx = w / (m.width * res);
+  const sy = h / (m.height * res);
+
+  // Grid lines for scale (1 meter grid)
+  c.strokeStyle = 'rgba(255,255,255,0.06)';
+  c.lineWidth = 1;
+  const stepX = 1.0 * sx;
+  const stepY = 1.0 * sy;
+  const cx0 = w / 2;
+  const cy0 = h / 2;
+
+  c.beginPath();
+  for (let x = cx0 % stepX; x < w; x += stepX) {
+    c.moveTo(x, 0); c.lineTo(x, h);
+  }
+  for (let y = cy0 % stepY; y < h; y += stepY) {
+    c.moveTo(0, y); c.lineTo(w, y);
+  }
+  c.stroke();
+
+  // World Origin Crosshair (stationary at center)
+  c.strokeStyle = 'rgba(255,255,255,0.2)';
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(cx0 - 8, cy0); c.lineTo(cx0 + 8, cy0);
+  c.moveTo(cx0, cy0 - 8); c.lineTo(cx0, cy0 + 8);
+  c.stroke();
+
+  // Draw Path on MAP (West: Left (-y), East: Right (+y), North: Up (+x), South: Down (-x))
+  if (s.path && s.path.length > 0) {
+    c.strokeStyle = '#f59e0b';
+    c.lineWidth = 2.5;
+    c.beginPath();
+    s.path.forEach(([x, y], idx) => {
+      const px = cx0 - y * sx;
+      const py = cy0 - x * sy;
+      if (idx === 0) c.moveTo(px, py);
+      else c.lineTo(px, py);
+    });
+    c.stroke();
+  }
+
+  // Draw Robot Pose on MAP
+  const p = s.pose;
+  if (p) {
+    const rpx = cx0 - p.y * sx;
+    const rpy = cy0 - p.x * sy;
+    drawRobot(c, rpx, rpy, p.yaw);
+  }
+
+  // Compass
+  drawCompass(c, w, h);
+}
+
+function drawPathPanel(s) {
+  const c = pathCtx, canvas = c.canvas, w = canvas.width, h = canvas.height;
+  c.clearRect(0, 0, w, h);
+  c.fillStyle = '#111a21';
+  c.fillRect(0, 0, w, h);
+
+  const cx = w / 2, cy = h / 2;
+  const scale = Math.min(w, h) / 12; // 12 meters total span
+
+  // Distance range rings (1m, 2m, 3m, 4m, 5m)
+  c.strokeStyle = '#22323d';
+  c.lineWidth = 1;
+  for (const r of [1, 2, 3, 4, 5]) {
+    c.beginPath();
+    c.arc(cx, cy, r * scale, 0, Math.PI * 2);
+    c.stroke();
+  }
+
+  // Center axes
+  c.strokeStyle = '#2d3f4d';
+  c.beginPath();
+  c.moveTo(cx, 0); c.lineTo(cx, h);
+  c.moveTo(0, cy); c.lineTo(w, cy);
+  c.stroke();
+
+  // Draw Path (West: Left (-y), East: Right (+y), North: Up (+x), South: Down (-x))
+  if (s.path && s.path.length > 0) {
+    c.strokeStyle = '#f59e0b';
+    c.lineWidth = 3;
+    c.beginPath();
+    s.path.forEach(([x, y], idx) => {
+      const px = cx - y * scale;
+      const py = cy - x * scale;
+      if (idx === 0) c.moveTo(px, py);
+      else c.lineTo(px, py);
+    });
+    c.stroke();
+
+    // Start point marker
+    const [sx0, sy0] = s.path[0];
+    c.fillStyle = '#10b981';
+    c.beginPath();
+    c.arc(cx - sy0 * scale, cy - sx0 * scale, 4.5, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  // Draw Robot Pose
+  const p = s.pose;
+  if (p) {
+    const rpx = cx - p.y * scale;
+    const rpy = cy - p.x * scale;
+    drawRobot(c, rpx, rpy, p.yaw);
+  }
+
+  // Compass
+  drawCompass(c, w, h);
+}
+
+async function update() {
+  try {
+    const response = await fetch('/api/state', { cache: 'no-store' });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const s = await response.json();
+    const status = document.querySelector('#status');
+    status.textContent = s.live ? 'LiDAR đang quét' : (s.error || 'Đang chờ LiDAR');
+    status.classList.toggle('live', s.live);
+    document.querySelector('#battery').textContent = s.battery == null ? '--' : s.battery.toFixed(2) + ' V';
+    document.querySelector('#lidar').textContent = s.scan_hz ? s.scan_hz.toFixed(1) + ' Hz' : s.status;
+    document.querySelector('#rate').textContent = Math.round(s.point_rate) + ' điểm/s';
+    document.querySelector('#age').textContent = s.scan_age == null ? '--' : (s.scan_age * 1000).toFixed(0) + ' ms';
+
+    drawMap(s);
+    drawPathPanel(s);
+  } catch (error) {
+    document.querySelector('#status').textContent = 'Mất kết nối với trình xem';
+  }
+}
+update();
+setInterval(update, 300);
+</script>
+</body>
+</html>
