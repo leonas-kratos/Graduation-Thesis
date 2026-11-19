@@ -364,6 +364,11 @@ def main():
     start_time = time.time()
     last_print = start_time
 
+    total_ai_time_ms = 0.0
+    total_sample_time_ms = 0.0
+    ekf_cycles_count = 0
+    total_ekf_time_ms = 0.0
+
     curr_cycle_ranges = {}
     curr_cycle_biases = {}
     curr_cycle_plos = {}
@@ -435,7 +440,13 @@ def main():
             phy_vec = [pwr, fp1, fp2, fp3, std_n, max_n, rng_raw]
             feat_57d = np.array(cir_vals[:N_CIR] + phy_vec, dtype=np.float32)
 
+            t_sample_start = time.perf_counter()
+
+            t_ai_0 = time.perf_counter()
             bias_hat, probs = ai_engine.predict(feat_57d)
+            t_ai_1 = time.perf_counter()
+            t_ai_ms = (t_ai_1 - t_ai_0) * 1000.0
+
             if not np.isfinite(bias_hat):
                 bias_hat = 0.0
             bias_hat = float(np.clip(bias_hat, -500.0, 2500.0))
@@ -462,7 +473,9 @@ def main():
             curr_cycle_plos[aid] = p_los
             anchors_in_cycle.add(aid)
 
+            t_ekf_ms = 0.0
             if len(anchors_in_cycle) >= len(anchors):
+                t_ekf_0 = time.perf_counter()
                 cur_pos, cur_lse, _ = tracker.process_cycle(
                     cycle_t=recv_time,
                     v=cur_v,
@@ -471,9 +484,17 @@ def main():
                     cycle_biases=curr_cycle_biases,
                     cycle_plos=curr_cycle_plos
                 )
+                t_ekf_1 = time.perf_counter()
+                t_ekf_ms = (t_ekf_1 - t_ekf_0) * 1000.0
+                total_ekf_time_ms += t_ekf_ms
+                ekf_cycles_count += 1
                 anchors_in_cycle.clear()
             elif cur_pos is None:
                 cur_pos = tracker.state.copy()
+
+            t_sample_ms = (time.perf_counter() - t_sample_start) * 1000.0
+            total_ai_time_ms += t_ai_ms
+            total_sample_time_ms += t_sample_ms
 
             total_records += 1
             now = time.time()
@@ -548,7 +569,7 @@ def main():
                     f"\r[{t_str}] [CNN-EKF #{cycle_count:<4} {fps:4.1f}Hz] {teleop_tag}"
                     f"X: {x_mm:7.1f} mm ({x_m:5.2f} m)  |  "
                     f"Y: {y_mm:7.1f} mm ({y_m:5.2f} m)  |  "
-                    f"LSE: ({lx_m:4.2f}m, {ly_m:4.2f}m)  |  "
+                    f"Latency: {t_sample_ms:4.2f}ms (AI:{t_ai_ms:4.2f}ms)  |  "
                     f"V: {cur_v:4.1f}  Yaw: {cur_deg:5.1f}°  | Ghi: {total_records} mẫu ",
                     end="",
                     flush=True
@@ -587,6 +608,10 @@ def main():
             log_file.close()
 
         duration = time.time() - start_time
+        avg_sample_ms = (total_sample_time_ms / total_records) if total_records > 0 else 0.0
+        avg_ai_ms = (total_ai_time_ms / total_records) if total_records > 0 else 0.0
+        avg_ekf_ms = (total_ekf_time_ms / ekf_cycles_count) if ekf_cycles_count > 0 else 0.0
+
         print("=" * 72)
         print("              🎉 ĐÃ HOÀN THÀNH VÀ LƯU DỮ LIỆU ĐỊNH VỊ CNN-EKF")
         print("=" * 72)
@@ -594,6 +619,7 @@ def main():
         print(f"• Chiều cao Anchor Tag H   : {args.height:.1f} mm")
         print(f"• Tổng số mẫu đã lưu      : {total_records} bản ghi")
         print(f"• Tổng thời gian thu thập  : {duration:.2f} giây ({total_records/max(0.1, duration):.1f} Hz)")
+        print(f"• Thời gian xử lý trung bình: {avg_sample_ms:.3f} ms/mẫu (AI: {avg_ai_ms:.3f} ms | EKF chu kỳ: {avg_ekf_ms:.3f} ms)")
         print(f"• Tọa độ CNN-EKF kết thúc  : X = {cur_pos[0]:+.1f} mm ({cur_pos[0]/1000.0:+.3f} m)")
         print(f"                             Y = {cur_pos[1]:+.1f} mm ({cur_pos[1]/1000.0:+.3f} m)")
         if cur_lse is not None:

@@ -18,9 +18,9 @@ Cấu trúc tổng thể của mô hình được thể hiện trong Hình \ref{
 
 \textbf{Khối Fully Connected Layer:} Sau khi làm phẳng, đặc trưng được đưa qua một lớp Dense(32) với ReLU đóng vai trò tầng chia sẻ chung. Đầu ra sau đó tách thành hai nhánh độc lập: nhánh hồi quy Dense(1) ước lượng sai số khoảng cách $\hat{b}$ (mm), và nhánh phân loại Dense(3) với Softmax giải quyết bài toán đa phân loại 3 lớp. Kiến trúc đa nhiệm này cho phép mô hình thực hiện đồng thời cả hai nhiệm vụ trên cùng một thân mạng, giảm chi phí tính toán so với hai mô hình riêng lẻ.
 
-\subsubsection{Thuật toán Extended Kalman Filter}
+\subsubsection{Bộ lọc Kalman mở rộng}
 
-Bộ lọc Kalman mở rộng (Extended Kalman Filter – EKF) là phương pháp ước lượng trạng thái dành cho các hệ thống phi tuyến, được phát triển từ bộ lọc Kalman thông thường thông qua việc tuyến tính hóa các hàm trạng thái và hàm quan sát bằng ma trận Jacobian. Trong hệ thống định vị UWB, EKF có thể kết hợp thông tin chuyển động từ Odometry và IMU với các phép đo khoảng cách từ UWB nhằm cải thiện độ chính xác và tính ổn định của kết quả định vị.
+Bộ lọc Kalman mở rộng EKF là phương pháp ước lượng trạng thái dành cho các hệ thống phi tuyến, được phát triển từ bộ lọc Kalman thông thường thông qua việc tuyến tính hóa các hàm trạng thái và hàm quan sát bằng ma trận Jacobian. Trong hệ thống định vị UWB, EKF có thể kết hợp thông tin chuyển động từ Odometry và IMU với các phép đo khoảng cách từ UWB nhằm cải thiện độ chính xác và tính ổn định của kết quả định vị.
 
 **Mô hình trạng thái**
 
@@ -143,7 +143,7 @@ Như vậy, EKF thực hiện quá trình dự đoán vị trí dựa trên thô
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.6\linewidth]{images/CNN-EKF.png}
+    \includegraphics[width=0.8\linewidth]{images/CNN-EKF.png}
     \caption{Luồng hoạt động của thuật toán CNN EKF}
     \label{fig:cnnekf}
 \end{figure}
@@ -154,7 +154,7 @@ Quá trình xử lý của thuật toán được thực hiện qua các bước
 
 \textbf{Bước 1: Ước lượng sai lệch và phân loại trạng thái đường truyền bằng CNN}
 
-Với dữ liệu CIR và các đặc trưng vật lý của tín hiệu UWB, mạng CNN thực hiện đồng thời hai nhiệm vụ: hồi quy giá trị sai lệch khoảng cách $\hat{b}_i$ và phân loại trạng thái đường truyền thành ba lớp LOS, NLOS1 và NLOS2. Nhánh hồi quy cung cấp giá trị sai lệch ước lượng, trong khi nhánh phân loại tạo ra vector xác suất:
+Với dữ liệu CIR và các đặc trưng vật lý của tín hiệu UWB, mạng CNN thực hiện đồng thời hai nhiệm vụ: hồi quy giá trị sai lệch khoảng cách $\hat{b}_i$ và phân loại đa trạng thái gồm LOS, NLOS1 và NLOS2. Nhánh hồi quy cung cấp giá trị sai lệch ước lượng, trong khi nhánh phân loại tạo ra vector xác suất:
 \[
 \mathbf{p}_i =
 \begin{bmatrix}
@@ -164,7 +164,7 @@ p_{\mathrm{NLOS2},i}
 \end{bmatrix}^{T}.
 \]
 
-Trong đó, $p_{\mathrm{LOS},i}$ biểu thị xác suất phép đo thứ $i$ thuộc trạng thái LOS. Nhãn phân loại được xác định dựa trên lớp có xác suất lớn nhất, còn xác suất LOS được sử dụng riêng để điều chỉnh mức độ tin cậy của phép đo trong EKF.
+Trong đó, $p_{\mathrm{LOS},i}$ biểu thị xác suất phép đo thứ $i$ thuộc trạng thái LOS. Nhãn phân loại được xác định dựa trên lớp có xác suất lớn nhất.
 
 \textbf{Bước 2: Hiệu chỉnh khoảng cách đo}
 
@@ -215,3 +215,45 @@ Như vậy, các phép đo có xác suất LOS thấp hoặc có giá trị NIS 
 \textbf{Bước 4: Cập nhật trạng thái EKF theo thứ tự độ tin cậy}
 
 Các phép đo được sắp xếp theo hệ số tin cậy $c_i$ giảm dần và lần lượt đưa vào EKF để cập nhật trạng thái với khoảng cách đã hiệu chỉnh $d_{\mathrm{corr},i}$ và phương sai nhiễu đo thích nghi $R_i$. Sau khi xử lý toàn bộ phép đo từ các Anchor, bộ lọc thu được tọa độ ước lượng của thiết bị di động. Nhờ đó, thuật toán giảm ảnh hưởng của các phép đo NLOS và nâng cao độ chính xác định vị.
+
+Thuật toán CNN EKF còn có thể được viết dưới dạng mã giả theo như Thuật toán \ref{alg:realtime_cnnekf}
+
+\begin{algorithm}[H]
+\caption{Mã giả thuật toán CNN-EKF}
+\label{alg:realtime_cnnekf}
+\begin{algorithmic}[1]
+
+\Require Tọa độ anchor $\{(x_i, y_i)\}_{i=1}^{N}$, mô hình CNN $f_{\theta}$,
+         $R_{\text{base}}$, $\alpha = 3$
+
+\Statex \textbf{Bước 1: Ước lượng sai lệch và phân loại trạng thái đường truyền}
+\State $[\hat{b}_i,\, \mathbf{p}_i] \leftarrow f_{\theta}(\mathbf{f}_i)$
+\State $p_{\text{LOS},i} \leftarrow p_i[0]$
+
+\Statex \textbf{Bước 2: Hiệu chỉnh khoảng cách đo}
+\State $d_{\text{corr},i} \leftarrow d_{\text{meas},i} - \hat{b}_i$
+
+\Statex \textbf{Bước 3: Điều chỉnh phương sai nhiễu đo}
+\State $y_i \leftarrow d_{\text{corr},i} - h_i(\hat{\mathbf{x}}_{k|k-1})$
+\State $\mathrm{NIS}_i \leftarrow y_i^2 \big/
+       \bigl(\mathbf{H}_i \mathbf{P}_{k|k-1} \mathbf{H}_i^\top + R_{\text{base}}\bigr)$
+\State $c_i \leftarrow \begin{cases}
+    1, & \mathrm{NIS}_i \leq 3.841 \\[4pt]
+    3.841 / \mathrm{NIS}_i, & \mathrm{NIS}_i > 3.841
+\end{cases}$
+\State $\gamma_{\text{LOS},i} \leftarrow 1 + \alpha\,(1 - p_{\text{LOS},i})$
+\State $R_i \leftarrow R_{\text{base}} \cdot \gamma_{\text{LOS},i} \,/\, c_i$
+
+\Statex \textbf{Bước 4: Cập nhật trạng thái EKF theo thứ tự độ tin cậy}
+\State Sắp xếp các anchor theo $c_i$ giảm dần
+\For{mỗi anchor $i$}
+    \State $S_i \leftarrow \mathbf{H}_i \mathbf{P}_{k|k-1} \mathbf{H}_i^\top + R_i$
+    \State $\mathbf{K}_i \leftarrow \mathbf{P}_{k|k-1} \mathbf{H}_i^\top S_i^{-1}$
+    \State $\hat{\mathbf{x}} \leftarrow \hat{\mathbf{x}} + \mathbf{K}_i y_i$
+    \State $\mathbf{P} \leftarrow (\mathbf{I} - \mathbf{K}_i \mathbf{H}_i)\,\mathbf{P}$
+\EndFor
+
+\Ensure Tọa độ ước lượng $\hat{\mathbf{x}}_k = [\hat{x}_k,\, \hat{y}_k]^\top$
+
+\end{algorithmic}
+\end{algorithm}

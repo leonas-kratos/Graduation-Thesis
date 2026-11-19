@@ -48,7 +48,9 @@ d_{2D} = \sqrt{d_{3D}^{2}-h^{2}}
 
 Trong đó, $d_{3D}$ là khoảng cách đo được giữa anchor và tag, còn $d_{2D}$ là khoảng cách tương ứng sau khi chiếu xuống mặt phẳng 2D. Phép chuyển đổi này được áp dụng thống nhất cho các phép đo trong quá trình xây dựng tập dữ liệu.
 
-Để khảo sát khả năng hiệu chỉnh sai số trên các dạng chuyển động khác nhau, khóa luận thiết kế bốn kịch bản thu thập dữ liệu với mức độ phức tạp tăng dần, bao gồm: đi thẳng, di chuyển quanh bàn lớn, di chuyển quanh bàn nhỏ và di chuyển trong toàn bộ căn phòng. Các quỹ đạo tương ứng của từng kịch bản được minh họa trong hình \ref{fig:trajectory_scenarios}.
+Để đánh giá khả năng hiệu chỉnh sai số trong các điều kiện chuyển động khác nhau, khóa luận xây dựng bốn kịch bản thu thập dữ liệu với mức độ phức tạp tăng dần, bao gồm: di chuyển theo đường thẳng, di chuyển quanh bàn lớn, di chuyển quanh bàn nhỏ và di chuyển trong toàn bộ căn phòng. Quỹ đạo di chuyển tương ứng với từng kịch bản được minh họa trong Hình \ref{fig:trajectory_scenarios}.
+
+Trong quá trình thu thập dữ liệu, xe được điều khiển trực tuyến nhằm bám sát quỹ đạo đã thiết kế. Hệ thống định vị hoạt động với tần số cập nhật 80 Hz, đảm bảo cung cấp dữ liệu liên tục với độ phân giải thời gian phù hợp cho quá trình huấn luyện và đánh giá mô hình.
 
 \begin{figure}[htbp]
     \centering
@@ -92,7 +94,7 @@ Trong tất cả các kịch bản, bốn anchor được bố trí cố định
 Trong số bốn kịch bản khảo sát, kịch bản Đi thẳng có quỹ đạo di chuyển đơn giản nhất nên được lựa chọn để thu thập dữ liệu huấn luyện mô hình. Ba kịch bản còn lại được sử dụng trong quá trình đánh giá nhằm kiểm tra khả năng tổng quát hóa của mô hình, đặc biệt là khả năng hiệu chỉnh sai số khi Tag di chuyển theo các quỹ đạo chưa xuất hiện trong tập dữ liệu huấn luyện.
 
 \subsubsection{Kiểm thử}
-
+\label{subsub:kiemthu}
 \paragraph{Kiểm thử phân loại}
 
 Trước khi đưa vào huấn luyện, dữ liệu được chuẩn hóa bằng phương pháp StandardScaler theo công thức:
@@ -224,6 +226,8 @@ Sau khi huấn luyện và kiểm thử mô hình trên 3 kịch bản còn lạ
 
 \begin{figure}[htbp]
     \centering
+    \includegraphics[width=\linewidth]{images/legend_trajectories.pdf}
+    \vspace{0.15cm}
 
     \begin{subfigure}[b]{0.32\textwidth}
         \centering
@@ -323,7 +327,7 @@ Nhìn chung, phương pháp CNN-EKF với ma trận nhiễu đo thích nghi đ�
 
 \subsubsection{Thực nghiệm thời gian thực}
 
-Để đánh giá khả năng vận hành thời gian thực của thuật toán trong điều kiện thực tế, hệ thống được triển khai và thử nghiệm trực tiếp trên xe AMR. Vị trí các anchor được giữ nguyên như trong các kịch bản kiểm thử trước đó nhằm đảm bảo tính nhất quán trong quá trình đánh giá.
+Để đánh giá khả năng vận hành thời gian thực của thuật toán trong điều kiện thực tế, hệ thống được triển khai và thử nghiệm trực tiếp trên xe AMR. Vị trí bố trí các anchor, phương pháp cấu hình hệ thống và quy trình điều khiển xe được giữ nguyên như trong mục \ref{subsub:kiemthu} nhằm đảm bảo tính nhất quán giữa các kịch bản kiểm thử và thử nghiệm thực tế.
 
 Quỹ đạo di chuyển của xe được thiết kế theo dạng hình chữ nhật khép kín, có kích thước $8610 \times 3180$ mm. Xe bắt đầu di chuyển từ tọa độ $(301, 789)$, lần lượt đi qua bốn cạnh của hình chữ nhật và quay trở lại vị trí xuất phát. Sơ đồ bố trí không gian và quỹ đạo thực nghiệm được thể hiện trong Hình \ref{fig:realtime}.
 
