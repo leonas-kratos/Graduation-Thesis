@@ -11,7 +11,7 @@ Xét theo mục tiêu xử lý, các phương pháp này có thể được chia
     \item \textbf{Nhận dạng trạng thái LOS/NLOS (Classification):}
     Nhận dạng trạng thái LOS/NLOS là bài toán phân loại nhằm xác định điều kiện truyền sóng giữa Tag và Anchor dựa trên các đặc trưng của tín hiệu thu được. Đây thường được mô hình hóa thành bài toán phân loại nhị phân, trong đó đầu ra của mô hình là một trong hai nhãn LOS hoặc NLOS.
 
-    Các thuật toán như K-Nearest Neighbors (KNN), Support Vector Machine (SVM) và Random Forest (RF) có thể được sử dụng để thực hiện nhiệm vụ này. Đối với các mô hình học sâu, Multi-Layer Perceptron (MLP) và Convolutional Neural Network (CNN) có khả năng khai thác các mối quan hệ phức tạp hơn trong dữ liệu CIR.
+    Các thuật toán như K-Nearest Neighbors (KNN), Support Vector Machine (SVM) và Random Forest (RF) có thể được sử dụng để thực hiện nhiệm vụ này \cite{marano2010}. Đối với các mô hình học sâu, Multi-Layer Perceptron (MLP) và Convolutional Neural Network (CNN) có khả năng khai thác các mối quan hệ phức tạp hơn trong dữ liệu CIR \cite{bregar2018}.
 
     Ưu điểm của phương pháp phân loại là khả năng đánh giá trực tiếp độ tin cậy của từng liên kết truyền thông. Sau khi nhận dạng, các liên kết NLOS có thể được loại bỏ hoặc giảm trọng số trong thuật toán định vị. Tuy nhiên, kết quả phân loại chỉ cung cấp thông tin về trạng thái truyền sóng mà không trực tiếp xác định mức độ sai lệch khoảng cách. Do đó, việc phân loại chính xác LOS/NLOS chưa đồng nghĩa với việc loại bỏ hoàn toàn sai số định vị, đặc biệt trong trường hợp các liên kết NLOS có mức độ sai lệch rất khác nhau.
 
@@ -78,7 +78,7 @@ Xét theo mục tiêu xử lý, các phương pháp này có thể được chia
     \item \textbf{Nhóm phương pháp học sâu:}
     Khác với học máy truyền thống, các phương pháp học sâu sử dụng nhiều lớp biến đổi phi tuyến để tự động học các biểu diễn đặc trưng từ dữ liệu đầu vào. Đối với hệ thống UWB, mô hình có thể được huấn luyện trực tiếp trên chuỗi CIR hoặc kết hợp CIR với các thông số đặc trưng của kênh truyền. Cách tiếp cận này cho phép khai thác đồng thời thông tin về biên độ, cấu trúc tín hiệu và mối quan hệ giữa các thành phần đa đường.
 
-    Một số kiến trúc học sâu thường được ứng dụng trong bài toán nhận dạng NLOS và giảm thiểu sai số đo cự ly bao gồm CNN, LSTM và GRU. Cấu trúc tổng quát của các kiến trúc này được minh họa trong Hình~\ref{fig:deep_learning}.
+    Một số kiến trúc học sâu thường được ứng dụng trong bài toán nhận dạng NLOS và giảm thiểu sai số đo cự ly bao gồm CNN, LSTM, GRU và các mô hình không gian trạng thái chọn lọc \cite{bregar2018,wang2026}. Cấu trúc tổng quát của các kiến trúc này được minh họa trong Hình~\ref{fig:deep_learning}.
 
     \begin{figure}[htbp]
         \centering
@@ -102,5 +102,5 @@ Xét theo mục tiêu xử lý, các phương pháp này có thể được chia
 
     Tuy nhiên, các mô hình học sâu thường yêu cầu lượng dữ liệu huấn luyện đủ lớn, quá trình tối ưu hóa phức tạp và tài nguyên tính toán đáng kể. Ngoài ra, hiệu quả của mô hình có thể suy giảm khi áp dụng trong môi trường truyền sóng khác với môi trường được sử dụng trong quá trình huấn luyện.
 
-    Đối với các hệ thống định vị UWB triển khai trên nền tảng nhúng, việc lựa chọn kiến trúc học sâu cần cân bằng giữa độ chính xác dự đoán, số lượng tham số, bộ nhớ sử dụng và thời gian suy luận. Vì vậy, các mô hình có cấu trúc gọn nhẹ, khả năng kết hợp dữ liệu CIR với các đặc trưng thống kê và hỗ trợ tối ưu hóa triển khai trên vi điều khiển là những hướng tiếp cận có tiềm năng ứng dụng thực tế.
+    Đối với các hệ thống định vị UWB triển khai trên nền tảng nhúng, việc lựa chọn kiến trúc học sâu cần cân bằng giữa độ chính xác dự đoán, số lượng tham số, bộ nhớ sử dụng và thời gian suy luận. Vì vậy, các giải pháp tối ưu cắt tỉa cửa sổ trích xuất CIR \cite{jiang2026}, lượng hóa mạng nơ-ron \cite{jacob2018} và khai thác thư viện tối ưu phần cứng như CMSIS-NN \cite{cmsisnn} là những hướng tiếp cận quan trọng giúp thu gọn mô hình và tối ưu hóa triển khai trên các dòng vi điều khiển có tài nguyên hạn chế.
 \end{enumerate}

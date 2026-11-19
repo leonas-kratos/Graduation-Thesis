@@ -1,2 +1,9 @@
 *.zip
 *.zip
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.synctex.gz
