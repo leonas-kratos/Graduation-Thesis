@@ -1,18 +1,17 @@
 % !TEX root = ../../main.tex
-\clearpage
-\phantomsection
-\section*{LỜI MỞ ĐẦU}
-\addcontentsline{toc}{section}{LỜI MỞ ĐẦU}
+\chuong{1}{I}{GIỚI THIỆU}
 
 \vspace{0.3cm}
 
-\subsection*{Tính cấp thiết của đề tài}
+\subsection{Động lực nghiên cứu}
+\label{subsec:dong_luc_nghien_cuu}
 
 Trong tự động hóa công nghiệp và kho vận thông minh, việc xác định chính xác vị trí của robot di động là yêu cầu tiên quyết để phục vụ giám sát và điều hướng di chuyển. Công nghệ băng siêu rộng UWB là giải pháp định vị trong nhà nổi bật nhờ khả năng đo cự ly chính xác ở cấp độ centimet trong điều kiện tầm nhìn thẳng.
 
 Tuy nhiên, trong môi trường thực tế, tín hiệu truyền thẳng thường xuyên bị che khuất bởi máy móc, kệ hàng hoặc con người, gây ra hiện tượng phi tầm nhìn thẳng NLOS. Hiện tượng này làm trễ xung tín hiệu và tạo ra sai số đo khoảng cách dương có hệ thống lên đến hàng mét. Các bộ lọc định vị kinh điển như bình phương tối thiểu hay Kalman mở rộng thuần túy không thể loại bỏ được sai số này, dẫn đến quỹ đạo ước lượng của robot bị trôi lệch nghiêm trọng. Do đó, việc nghiên cứu một mô hình học sâu gọn nhẹ có khả năng nhận dạng trạng thái kênh truyền, bù sai lệch khoảng cách tức thời và tích hợp thích nghi vào bộ lọc CNN EKF nhằm nâng cao độ chính xác bám quỹ đạo cho robot di động trong điều kiện thời gian thực là vấn đề mang tính cấp thiết và có giá trị ứng dụng cao.
 
-\subsection*{Mục tiêu nghiên cứu}
+\subsection{Mục tiêu nghiên cứu}
+\label{subsec:muc_tieu_nghien_cuu}
 
 Mục tiêu chính của đề tài là nâng cao độ chính xác và tính ổn định của hệ thống định vị UWB cho robot di động hoạt động trong môi trường có vật cản che khuất. Các mục tiêu cụ thể gồm:
 
@@ -26,7 +25,8 @@ Mục tiêu chính của đề tài là nâng cao độ chính xác và tính �
     \item Đánh giá thực nghiệm toàn diện trên robot di động qua hai kịch bản: kiểm thử trên 3 tập mẫu quỹ đạo điển hình và đánh giá thời gian thực độc lập qua 3 lần chạy thật trên robot gắn máy tính nhúng Raspberry Pi 4.
 \end{itemize}
 
-\subsection*{Đối tượng và phạm vi nghiên cứu}
+\subsection{Đối tượng và phạm vi nghiên cứu}
+\label{subsec:doi_tuong_pham_vi}
 
 \begin{itemize}[leftmargin=1.5cm]
     \item \textit{Đối tượng nghiên cứu:} Tín hiệu xung kênh truyền và các tham số tầng vật lý từ chip UWB DecaWave DW1000; dữ liệu cảm biến bánh xe và cảm biến góc trên robot di động; kiến trúc mạng học sâu tích chập một chiều và thuật toán lọc Kalman mở rộng.
@@ -34,16 +34,19 @@ Mục tiêu chính của đề tài là nâng cao độ chính xác và tính �
     \item \textit{Phạm vi nghiên cứu:} Đánh giá trên nền tảng phần cứng module DWM1001 và robot di động hoạt động trong không gian phòng thí nghiệm ($10{,}2\text{ m} \times 5{,}9\text{ m}$). Hệ thống được đánh giá qua các chỉ số sai số quỹ đạo, độ ổn định qua các lần chạy và thời gian tính toán thực thi thời gian thực trên Raspberry Pi~4.
 \end{itemize}
 
-\subsection*{Bố cục của khóa luận}
+\subsection{Bố cục của khóa luận}
+\label{subsec:bo_cuc_khoa_luan}
 
-Khóa luận được cấu trúc thành ba chương chính:
+Khóa luận được cấu trúc thành bốn chương chính:
 
 \begin{itemize}[leftmargin=1.5cm]
-    \item \textit{Chương I -- Tổng quan về định vị trong nhà bằng công nghệ UWB và bài toán NLOS:} Tổng quan về nguyên lý UWB, mô hình kênh truyền, nguồn gốc sai số do vật cản che khuất và các phương pháp giải quyết hiện nay.
+    \item \textit{Chương I -- Giới thiệu:} Trình bày động lực nghiên cứu, mục tiêu cụ thể, đối tượng, phạm vi nghiên cứu và bố cục tổng thể của khóa luận.
 
-    \item \textit{Chương II -- Cơ sở lý thuyết và phương pháp đề xuất:} Trình bày vector đặc trưng kết hợp 57 chiều, kiến trúc mạng nơ-ron tích chập đa nhiệm và thuật toán định vị bám quỹ đạo CNN-EKF thích nghi đề xuất.
+    \item \textit{Chương II -- Tổng quan về định vị trong nhà bằng công nghệ UWB và bài toán NLOS:} Tổng quan về nguyên lý UWB, mô hình kênh truyền, nguồn gốc sai số do vật cản che khuất và các phương pháp giải quyết hiện nay.
 
-    \item \textit{Chương III -- Hệ thống thực nghiệm và kết quả đánh giá:} Trình bày cấu hình phần cứng robot di động, quy trình thu thập dữ liệu, kết quả sai số cự ly, độ chính xác phân loại kênh và kết quả định vị qua hai kịch bản thực nghiệm.
+    \item \textit{Chương III -- Cơ sở lý thuyết và phương pháp đề xuất:} Trình bày vector đặc trưng kết hợp 57 chiều, kiến trúc mạng nơ-ron tích chập đa nhiệm và thuật toán định vị bám quỹ đạo CNN-EKF thích nghi đề xuất.
+
+    \item \textit{Chương IV -- Khảo sát, thiết kế, thực nghiệm và đánh giá:} Trình bày cấu hình phần cứng robot di động, quy trình thu thập dữ liệu, kết quả sai số cự ly, độ chính xác phân loại kênh và kết quả định vị qua hai kịch bản thực nghiệm.
 \end{itemize}
 
 \clearpage

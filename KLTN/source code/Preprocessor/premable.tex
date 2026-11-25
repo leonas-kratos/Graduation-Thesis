@@ -6,6 +6,8 @@
 \ifXeTeX
   \usepackage{fontspec}
   \setmainfont{Liberation Serif}
+  \usepackage{polyglossia}
+  \setmainlanguage{vietnamese}
 \else
   \usepackage[utf8]{inputenc}
   \usepackage[T5]{fontenc} % để sử dụng tiếng việt
@@ -14,10 +16,12 @@
 \usepackage{multicol}
 \usepackage{multirow}
 \usepackage[fontsize = 13pt]{scrextend} % font = 13 pt
-\usepackage[paperheight = 29.7cm, paperwidth = 21cm, right = 2cm, left = 3cm, top = 2cm, bottom = 2.5cm]{geometry} % căn lề chuẩn A4
+\usepackage[paperheight = 29.7cm, paperwidth = 21cm, right = 2cm, left = 3cm, top = 2.5cm, bottom = 3cm]{geometry} % căn lề chuẩn A4 theo quy định ĐHCN
+\setlength{\emergencystretch}{2.5em} % ép XeLaTeX tự động dãn cách khoảng trắng để căn đều 2 bên hoàn hảo
 \usepackage{float} % set vị trí chèn ảnh
 \usepackage{tikz} % thư viện tạo khung bìa
 \usepackage{indentfirst} % thư viện thụt đầu dòng
+\usepackage{ragged2e} % hỗ trợ căn lề linh hoạt và căn đều 2 bên (\justifying)
 \usepackage{titlesec} % thư viện setup kiểu chữ
 \usepackage{booktabs}  % Định dạng bảng đẹp
 \usepackage{tocloft}
@@ -55,8 +59,6 @@
 
 % ===== Macro mở đầu một chương mới =====
 % \chuong{số Ả-rập}{số La Mã}{TIÊU ĐỀ CHƯƠNG}
-% Đặt lại toàn bộ bộ đếm để hình vẽ, bảng biểu, công thức và các mục con
-% được đánh số lại từ đầu trong mỗi chương.
 \newcommand{\chuong}[3]{%
   \clearpage
   \phantomsection
@@ -69,6 +71,7 @@
   \setcounter{equation}{0}%
   \section*{CHƯƠNG #2: #3}%
   \addcontentsline{toc}{section}{CHƯƠNG #2: #3}%
+  \justifying
 }
 
 % ===== Placeholder hình (thay bằng \includegraphics khi có ảnh) =====
@@ -106,10 +109,10 @@
 
 
 % ===== Heading 1 =====
-% Ví dụ: CHƯƠNG 1, KẾT LUẬN
+% Tiêu đề chương căn sang bên phải (\raggedleft)
 \titlespacing*{\section}{0pt}{12pt}{12pt}
-\titleformat{\section}
-{\fontsize{16pt}{19pt}\selectfont\bfseries}
+\titleformat{\section}[block]
+{\fontsize{16pt}{19pt}\selectfont\bfseries\raggedleft}
 {\thesection}{1em}{}
 
 
@@ -118,7 +121,7 @@
 \titlespacing*{\subsection}{0pt}{12pt}{6pt}
 \titleformat{\subsection}
 {\fontsize{14pt}{17pt}\selectfont\bfseries}
-{\thesubsection}{1em}{}
+{\thesubsection}{1em}{\justifying}
 
 
 % ===== Heading 3 =====
@@ -126,11 +129,11 @@
 \titlespacing*{\subsubsection}{0pt}{10pt}{6pt}
 \titleformat{\subsubsection}
 {\fontsize{13pt}{16pt}\selectfont\bfseries}
-{\thesubsubsection}{1em}{}
+{\thesubsubsection}{1em}{\justifying}
 
 
 % ===== Heading 4 =====
 \titlespacing*{\paragraph}{0pt}{10pt}{6pt}
 \titleformat{\paragraph}
 {\fontsize{13pt}{16pt}\selectfont\bfseries\itshape}
-{\theparagraph}{1em}{}
+{\theparagraph}{1em}{\justifying}
