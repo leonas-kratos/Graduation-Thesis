@@ -39,8 +39,8 @@
       height: 100dvh;
       max-width: 520px;
       margin: 0 auto;
-      padding: 10px 12px 14px;
-      gap: 10px;
+      padding: 8px 12px 12px;
+      gap: 8px;
     }
     .header {
       display: flex;
@@ -49,7 +49,7 @@
       gap: 8px;
     }
     .title {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
       letter-spacing: 0.2px;
     }
@@ -68,43 +68,43 @@
     .coords-grid {
       display: grid;
       grid-template-columns: 1fr 1fr 0.85fr;
-      gap: 8px;
+      gap: 7px;
     }
     .stat-card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px 10px;
+      border-radius: 10px;
+      padding: 6px 9px;
       display: flex;
       flex-direction: column;
       justify-content: center;
     }
     .stat-label {
-      font-size: 11px;
+      font-size: 10px;
       color: var(--muted);
       text-transform: uppercase;
       letter-spacing: 0.6px;
     }
     .stat-value {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 700;
       color: var(--accent);
-      margin-top: 2px;
+      margin-top: 1px;
     }
     .stat-sub {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 11px;
+      font-size: 10px;
       color: var(--muted);
     }
 
     .map-wrap {
       position: relative;
       flex: 1 1 auto;
-      min-height: 130px;
+      min-height: 110px;
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 14px;
+      border-radius: 12px;
       overflow: hidden;
     }
     canvas#mapCanvas {
@@ -116,77 +116,125 @@
       position: absolute;
       top: 6px;
       left: 8px;
-      font-size: 11px;
+      font-size: 10px;
       color: var(--muted);
-      background: rgba(15, 23, 42, 0.72);
+      background: rgba(15, 23, 42, 0.78);
       padding: 2px 7px;
       border-radius: 6px;
       pointer-events: none;
     }
+    .csv-overlay {
+      position: absolute;
+      bottom: 6px;
+      left: 8px;
+      font-size: 10px;
+      color: #4ade80;
+      background: rgba(15, 23, 42, 0.82);
+      padding: 2px 7px;
+      border-radius: 6px;
+      pointer-events: none;
+      display: none;
+    }
 
-    .controls-row {
+    .mode-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
-    .speed-group {
+    .algo-box, .csv-box {
       display: flex;
       align-items: center;
       gap: 6px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 5px 8px;
-      flex: 1;
-    }
-    .speed-group span {
+      padding: 5px 9px;
       font-size: 12px;
-      color: var(--muted);
+    }
+    .algo-box { flex: 1; justify-content: space-between; }
+    .algo-box select {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .csv-box {
+      cursor: pointer;
       white-space: nowrap;
     }
+    .csv-box input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--green);
+      margin: 0;
+    }
+
+    .sliders-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .speed-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 8px;
+    }
+    .speed-group span {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+    .speed-group strong { color: var(--text); }
     .speed-group input[type="range"] {
       width: 100%;
       accent-color: var(--accent);
+      margin: 0;
+    }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
     .btn {
       border: none;
       border-radius: 10px;
-      padding: 10px 12px;
-      font-size: 13px;
+      padding: 9px 12px;
+      font-size: 12px;
       font-weight: 700;
       cursor: pointer;
       color: #fff;
       background: #334155;
-      active: opacity 0.8;
+      flex: 1;
     }
     .btn:active { transform: scale(0.97); }
-    .btn-stop {
-      background: var(--red);
-      padding: 10px 16px;
-    }
-    .btn-yaw {
-      background: #0284c7;
-      font-size: 12px;
-      padding: 8px 10px;
-      white-space: nowrap;
-    }
+    .btn-stop { background: var(--red); flex: 1.4; font-size: 13px; }
+    .btn-yaw { background: #0284c7; }
 
     .joystick-section {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
-      padding-top: 2px;
+      gap: 4px;
     }
     .joystick-pad {
       position: relative;
-      width: min(58vw, 220px);
-      height: min(58vw, 220px);
+      width: min(50vw, 196px);
+      height: min(50vw, 196px);
       border-radius: 50%;
       background: radial-gradient(circle at center, #1e293b 0%, #0f172a 75%);
       border: 2px solid #475569;
-      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.55);
+      box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.55);
       touch-action: none;
       display: flex;
       align-items: center;
@@ -201,8 +249,8 @@
     .joystick-cross-v { height: 82%; width: 1px; }
     .joystick-knob {
       position: absolute;
-      width: 72px;
-      height: 72px;
+      width: 66px;
+      height: 66px;
       border-radius: 50%;
       background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
       border: 2px solid #bae6fd;
@@ -217,7 +265,7 @@
     }
     .cmd-readout {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12px;
+      font-size: 11px;
       color: var(--muted);
     }
   </style>
@@ -249,16 +297,39 @@
 
     <div class="map-wrap">
       <canvas id="mapCanvas"></canvas>
-      <div class="map-overlay" id="mapInfo">Bản đồ 2D UWB</div>
+      <div class="map-overlay" id="mapInfo">CNN-EKF</div>
+      <div class="csv-overlay" id="csvInfo">● REC</div>
     </div>
 
-    <div class="controls-row">
+    <div class="mode-row">
+      <div class="algo-box">
+        <span style="color:var(--muted);">Thuật toán</span>
+        <select id="algoSelect">
+          <option value="CNN-EKF">CNN-EKF</option>
+          <option value="EKF">EKF</option>
+          <option value="LSE">LSE</option>
+        </select>
+      </div>
+      <label class="csv-box">
+        <input type="checkbox" id="chkCsv" />
+        <span>Lưu CSV</span>
+      </label>
+    </div>
+
+    <div class="sliders-row">
       <div class="speed-group">
-        <span>Max V: <strong id="maxSpeedLbl">0.36</strong></span>
+        <span>Tốc độ tiến <strong id="maxSpeedLbl">0.36 m/s</strong></span>
         <input id="maxSpeedSlider" type="range" min="0.15" max="0.60" step="0.03" value="0.36" />
       </div>
-      <button class="btn btn-yaw" id="btnResetYaw">Reset 0°</button>
-      <button class="btn btn-stop" id="btnStop">STOP</button>
+      <div class="speed-group">
+        <span>Tốc độ góc <strong id="maxTurnLbl">1.00 rad/s</strong></span>
+        <input id="maxTurnSlider" type="range" min="0.40" max="2.00" step="0.10" value="1.00" />
+      </div>
+    </div>
+
+    <div class="actions-row">
+      <button class="btn btn-yaw" id="btnResetYaw">Reset Yaw 0°</button>
+      <button class="btn btn-stop" id="btnStop">STOP KHẨN CẤP</button>
     </div>
 
     <div class="joystick-section">
@@ -280,10 +351,15 @@
     const valV = document.getElementById("valV");
     const statusBadge = document.getElementById("statusBadge");
     const mapInfo = document.getElementById("mapInfo");
+    const csvInfo = document.getElementById("csvInfo");
     const cmdReadout = document.getElementById("cmdReadout");
 
+    const algoSelect = document.getElementById("algoSelect");
+    const chkCsv = document.getElementById("chkCsv");
     const maxSpeedSlider = document.getElementById("maxSpeedSlider");
     const maxSpeedLbl = document.getElementById("maxSpeedLbl");
+    const maxTurnSlider = document.getElementById("maxTurnSlider");
+    const maxTurnLbl = document.getElementById("maxTurnLbl");
     const btnStop = document.getElementById("btnStop");
     const btnResetYaw = document.getElementById("btnResetYaw");
 
@@ -293,18 +369,38 @@
     const ctx = canvas.getContext("2d");
 
     let maxLinear = parseFloat(maxSpeedSlider.value);
-    const maxAngular = 1.20; // rad/s
+    let maxAngular = parseFloat(maxTurnSlider.value);
 
     maxSpeedSlider.addEventListener("input", () => {
       maxLinear = parseFloat(maxSpeedSlider.value);
-      maxSpeedLbl.textContent = maxLinear.toFixed(2);
+      maxSpeedLbl.textContent = `${maxLinear.toFixed(2)} m/s`;
+    });
+    maxTurnSlider.addEventListener("input", () => {
+      maxAngular = parseFloat(maxTurnSlider.value);
+      maxTurnLbl.textContent = `${maxAngular.toFixed(2)} rad/s`;
+    });
+
+    function postConfig(payload) {
+      fetch("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).catch(() => {});
+    }
+
+    algoSelect.addEventListener("change", () => {
+      postConfig({ algo: algoSelect.value });
+    });
+
+    chkCsv.addEventListener("change", () => {
+      postConfig({ save_csv: chkCsv.checked });
     });
 
     // --- State for 2D map ---
     let anchors = {};
     let carPos = { x: 0, y: 0, yaw: 0, v: 0 };
     const trail = [];
-    const MAX_TRAIL = 150;
+    const MAX_TRAIL = 180;
 
     function resizeCanvas() {
       const rect = canvas.parentElement.getBoundingClientRect();
@@ -329,7 +425,6 @@
         minY = Math.min(...pts.map(p => p[1])) - 800;
         maxY = Math.max(...pts.map(p => p[1])) + 800;
       }
-      // Include car in bounds if outside
       minX = Math.min(minX, carPos.x - 500);
       maxX = Math.max(maxX, carPos.x + 500);
       minY = Math.min(minY, carPos.y - 500);
@@ -347,7 +442,6 @@
         h - (offsetY + (y - minY) * scale)
       ];
 
-      // Grid
       ctx.strokeStyle = "rgba(148, 163, 184, 0.1)";
       ctx.lineWidth = 1;
       for (let gx = Math.ceil(minX / 2000) * 2000; gx <= maxX; gx += 2000) {
@@ -359,7 +453,6 @@
         ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(w, py); ctx.stroke();
       }
 
-      // Anchors
       ctx.fillStyle = "#f59e0b";
       ctx.font = "10px monospace";
       for (const [id, pos] of Object.entries(anchors)) {
@@ -370,7 +463,6 @@
         ctx.fillText(id, ax + 6, ay - 4);
       }
 
-      // Trail
       if (trail.length > 1) {
         ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
         ctx.lineWidth = 2;
@@ -383,14 +475,12 @@
         ctx.stroke();
       }
 
-      // Car + heading arrow
       const [cx, cy] = toPx(carPos.x, carPos.y);
       const rad = (carPos.yaw * Math.PI) / 180;
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(-rad); // canvas Y is inverted
+      ctx.rotate(-rad);
 
-      // Car body triangle
       ctx.fillStyle = "#22c55e";
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 1.5;
@@ -415,7 +505,7 @@
       const rect = pad.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
-      const maxR = rect.width / 2 - 36;
+      const maxR = rect.width / 2 - 33;
 
       let dx = clientX - cx;
       let dy = clientY - cy;
@@ -427,17 +517,14 @@
 
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
 
-      // Normalize to [-1, 1]
       let nx = dx / maxR;
-      let ny = -dy / maxR; // up is positive
+      let ny = -dy / maxR;
 
-      // Deadzone
       const dead = 0.12;
       if (Math.abs(nx) < dead) nx = 0;
       if (Math.abs(ny) < dead) ny = 0;
 
       currentLinear = ny * maxLinear;
-      // Left (nx < 0) => positive angular (CCW), Right (nx > 0) => negative angular (CW)
       currentAngular = -nx * maxAngular;
 
       cmdReadout.textContent =
@@ -477,7 +564,7 @@
       if (!sendTimer) {
         sendTimer = setInterval(() => {
           sendCmd(currentLinear, currentAngular);
-        }, 50); // 20 Hz while holding
+        }, 50);
       }
     });
 
@@ -531,6 +618,19 @@
           valYaw.textContent = `${Math.round(carPos.yaw)}°`;
           valV.textContent = `${carPos.v.toFixed(2)} m/s`;
 
+          if (d.algo && algoSelect.value !== d.algo) {
+            algoSelect.value = d.algo;
+          }
+          if (typeof d.save_csv === "boolean" && chkCsv.checked !== d.save_csv) {
+            chkCsv.checked = d.save_csv;
+          }
+          if (d.save_csv && d.csv_file) {
+            csvInfo.style.display = "block";
+            csvInfo.textContent = `● CSV: ${d.csv_file}`;
+          } else {
+            csvInfo.style.display = "none";
+          }
+
           if (d.mode === "SIM") {
             statusBadge.textContent = "SIMULATION";
             statusBadge.className = "badge sim";
@@ -542,7 +642,7 @@
             statusBadge.className = "badge err";
           }
 
-          if (d.status) mapInfo.textContent = d.status;
+          if (d.status) mapInfo.textContent = `${d.algo || "CNN-EKF"} · ${d.status}`;
 
           const last = trail[trail.length - 1];
           if (!last || Math.hypot(carPos.x - last.x, carPos.y - last.y) > 40) {
