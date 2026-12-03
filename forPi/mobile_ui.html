@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>UWB Car Teleop</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: manipulation;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 10px 12px 14px;
+      gap: 10px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: #334155;
+      color: var(--muted);
+    }
+    .badge.ok { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+    .badge.sim { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    .badge.err { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+
+    .coords-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 0.85fr;
+      gap: 8px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .stat-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-top: 2px;
+    }
+    .stat-sub {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .map-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 130px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    canvas#mapCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .map-overlay {
+      position: absolute;
+      top: 6px;
+      left: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.72);
+      padding: 2px 7px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .speed-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 8px;
+      flex: 1;
+    }
+    .speed-group span {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .speed-group input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+      background: #334155;
+      active: opacity 0.8;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-stop {
+      background: var(--red);
+      padding: 10px 16px;
+    }
+    .btn-yaw {
+      background: #0284c7;
+      font-size: 12px;
+      padding: 8px 10px;
+      white-space: nowrap;
+    }
+
+    .joystick-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding-top: 2px;
+    }
+    .joystick-pad {
+      position: relative;
+      width: min(58vw, 220px);
+      height: min(58vw, 220px);
+      border-radius: 50%;
+      background: radial-gradient(circle at center, #1e293b 0%, #0f172a 75%);
+      border: 2px solid #475569;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.55);
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .joystick-cross-h, .joystick-cross-v {
+      position: absolute;
+      background: rgba(148, 163, 184, 0.16);
+      pointer-events: none;
+    }
+    .joystick-cross-h { width: 82%; height: 1px; }
+    .joystick-cross-v { height: 82%; width: 1px; }
+    .joystick-knob {
+      position: absolute;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
+      border: 2px solid #bae6fd;
+      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.5);
+      pointer-events: none;
+      transform: translate(0px, 0px);
+      transition: transform 0.06s ease-out;
+    }
+    .joystick-knob.dragging {
+      transition: none;
+      background: radial-gradient(circle at 35% 35%, #bae6fd, #0ea5e9);
+    }
+    .cmd-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="title">🚗 UWB Car Control</div>
+      <div id="statusBadge" class="badge">Đang kết nối...</div>
+    </div>
+
+    <div class="coords-grid">
+      <div class="stat-card">
+        <div class="stat-label">X (m)</div>
+        <div id="valX" class="stat-value">0.00</div>
+        <div id="valXmm" class="stat-sub">0 mm</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Y (m)</div>
+        <div id="valY" class="stat-value">0.00</div>
+        <div id="valYmm" class="stat-sub">0 mm</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Yaw / V</div>
+        <div id="valYaw" class="stat-value" style="color:#4ade80;">0°</div>
+        <div id="valV" class="stat-sub">0.00 m/s</div>
+      </div>
+    </div>
+
+    <div class="map-wrap">
+      <canvas id="mapCanvas"></canvas>
+      <div class="map-overlay" id="mapInfo">Bản đồ 2D UWB</div>
+    </div>
+
+    <div class="controls-row">
+      <div class="speed-group">
+        <span>Max V: <strong id="maxSpeedLbl">0.36</strong></span>
+        <input id="maxSpeedSlider" type="range" min="0.15" max="0.60" step="0.03" value="0.36" />
+      </div>
+      <button class="btn btn-yaw" id="btnResetYaw">Reset 0°</button>
+      <button class="btn btn-stop" id="btnStop">STOP</button>
+    </div>
+
+    <div class="joystick-section">
+      <div id="joystickPad" class="joystick-pad">
+        <div class="joystick-cross-h"></div>
+        <div class="joystick-cross-v"></div>
+        <div id="joystickKnob" class="joystick-knob"></div>
+      </div>
+      <div id="cmdReadout" class="cmd-readout">V: +0.00 m/s &nbsp;|&nbsp; W: +0.00 rad/s</div>
+    </div>
+  </div>
+
+  <script>
+    const valX = document.getElementById("valX");
+    const valY = document.getElementById("valY");
+    const valXmm = document.getElementById("valXmm");
+    const valYmm = document.getElementById("valYmm");
+    const valYaw = document.getElementById("valYaw");
+    const valV = document.getElementById("valV");
+    const statusBadge = document.getElementById("statusBadge");
+    const mapInfo = document.getElementById("mapInfo");
+    const cmdReadout = document.getElementById("cmdReadout");
+
+    const maxSpeedSlider = document.getElementById("maxSpeedSlider");
+    const maxSpeedLbl = document.getElementById("maxSpeedLbl");
+    const btnStop = document.getElementById("btnStop");
+    const btnResetYaw = document.getElementById("btnResetYaw");
+
+    const pad = document.getElementById("joystickPad");
+    const knob = document.getElementById("joystickKnob");
+    const canvas = document.getElementById("mapCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let maxLinear = parseFloat(maxSpeedSlider.value);
+    const maxAngular = 1.20; // rad/s
+
+    maxSpeedSlider.addEventListener("input", () => {
+      maxLinear = parseFloat(maxSpeedSlider.value);
+      maxSpeedLbl.textContent = maxLinear.toFixed(2);
+    });
+
+    // --- State for 2D map ---
+    let anchors = {};
+    let carPos = { x: 0, y: 0, yaw: 0, v: 0 };
+    const trail = [];
+    const MAX_TRAIL = 150;
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawMap();
+    }
+    window.addEventListener("resize", resizeCanvas);
+
+    function drawMap() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      const pts = Object.values(anchors);
+      let minX = -500, maxX = 10700, minY = -500, maxY = 6400;
+      if (pts.length > 0) {
+        minX = Math.min(...pts.map(p => p[0])) - 800;
+        maxX = Math.max(...pts.map(p => p[0])) + 800;
+        minY = Math.min(...pts.map(p => p[1])) - 800;
+        maxY = Math.max(...pts.map(p => p[1])) + 800;
+      }
+      // Include car in bounds if outside
+      minX = Math.min(minX, carPos.x - 500);
+      maxX = Math.max(maxX, carPos.x + 500);
+      minY = Math.min(minY, carPos.y - 500);
+      maxY = Math.max(maxY, carPos.y + 500);
+
+      const spanX = Math.max(1000, maxX - minX);
+      const spanY = Math.max(1000, maxY - minY);
+      const padPx = 16;
+      const scale = Math.min((w - 2 * padPx) / spanX, (h - 2 * padPx) / spanY);
+      const offsetX = (w - spanX * scale) / 2;
+      const offsetY = (h - spanY * scale) / 2;
+
+      const toPx = (x, y) => [
+        offsetX + (x - minX) * scale,
+        h - (offsetY + (y - minY) * scale)
+      ];
+
+      // Grid
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.1)";
+      ctx.lineWidth = 1;
+      for (let gx = Math.ceil(minX / 2000) * 2000; gx <= maxX; gx += 2000) {
+        const [px] = toPx(gx, minY);
+        ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
+      }
+      for (let gy = Math.ceil(minY / 2000) * 2000; gy <= maxY; gy += 2000) {
+        const [, py] = toPx(minX, gy);
+        ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(w, py); ctx.stroke();
+      }
+
+      // Anchors
+      ctx.fillStyle = "#f59e0b";
+      ctx.font = "10px monospace";
+      for (const [id, pos] of Object.entries(anchors)) {
+        const [ax, ay] = toPx(pos[0], pos[1]);
+        ctx.beginPath();
+        ctx.arc(ax, ay, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillText(id, ax + 6, ay - 4);
+      }
+
+      // Trail
+      if (trail.length > 1) {
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.65)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        trail.forEach((pt, idx) => {
+          const [tx, ty] = toPx(pt.x, pt.y);
+          if (idx === 0) ctx.moveTo(tx, ty);
+          else ctx.lineTo(tx, ty);
+        });
+        ctx.stroke();
+      }
+
+      // Car + heading arrow
+      const [cx, cy] = toPx(carPos.x, carPos.y);
+      const rad = (carPos.yaw * Math.PI) / 180;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-rad); // canvas Y is inverted
+
+      // Car body triangle
+      ctx.fillStyle = "#22c55e";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(12, 0);
+      ctx.lineTo(-8, -7);
+      ctx.lineTo(-5, 0);
+      ctx.lineTo(-8, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // --- Joystick Logic ---
+    let activePointerId = null;
+    let currentLinear = 0.0;
+    let currentAngular = 0.0;
+    let sendTimer = null;
+
+    function updateJoystick(clientX, clientY) {
+      const rect = pad.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = rect.width / 2 - 36;
+
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+
+      // Normalize to [-1, 1]
+      let nx = dx / maxR;
+      let ny = -dy / maxR; // up is positive
+
+      // Deadzone
+      const dead = 0.12;
+      if (Math.abs(nx) < dead) nx = 0;
+      if (Math.abs(ny) < dead) ny = 0;
+
+      currentLinear = ny * maxLinear;
+      // Left (nx < 0) => positive angular (CCW), Right (nx > 0) => negative angular (CW)
+      currentAngular = -nx * maxAngular;
+
+      cmdReadout.textContent =
+        `V: ${currentLinear >= 0 ? "+" : ""}${currentLinear.toFixed(2)} m/s  |  W: ${currentAngular >= 0 ? "+" : ""}${currentAngular.toFixed(2)} rad/s`;
+    }
+
+    function sendCmd(linear, angular) {
+      fetch("/api/cmd", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ linear, angular })
+      }).catch(() => {});
+    }
+
+    function resetJoystick() {
+      activePointerId = null;
+      knob.classList.remove("dragging");
+      knob.style.transform = "translate(0px, 0px)";
+      currentLinear = 0.0;
+      currentAngular = 0.0;
+      cmdReadout.textContent = "V: +0.00 m/s  |  W: +0.00 rad/s";
+      if (sendTimer) {
+        clearInterval(sendTimer);
+        sendTimer = null;
+      }
+      sendCmd(0.0, 0.0);
+    }
+
+    pad.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (activePointerId !== null) return;
+      activePointerId = e.pointerId;
+      pad.setPointerCapture(e.pointerId);
+      knob.classList.add("dragging");
+      updateJoystick(e.clientX, e.clientY);
+      sendCmd(currentLinear, currentAngular);
+      if (!sendTimer) {
+        sendTimer = setInterval(() => {
+          sendCmd(currentLinear, currentAngular);
+        }, 50); // 20 Hz while holding
+      }
+    });
+
+    pad.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== activePointerId) return;
+      e.preventDefault();
+      updateJoystick(e.clientX, e.clientY);
+    });
+
+    pad.addEventListener("pointerup", (e) => {
+      if (e.pointerId !== activePointerId) return;
+      resetJoystick();
+    });
+
+    pad.addEventListener("pointercancel", (e) => {
+      if (e.pointerId !== activePointerId) return;
+      resetJoystick();
+    });
+
+    window.addEventListener("blur", resetJoystick);
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) resetJoystick();
+    });
+
+    btnStop.addEventListener("click", () => {
+      resetJoystick();
+      fetch("/api/stop", { method: "POST" }).catch(() => {});
+    });
+
+    btnResetYaw.addEventListener("click", () => {
+      fetch("/api/reset_yaw", { method: "POST" }).catch(() => {});
+    });
+
+    // --- Telemetry SSE ---
+    function connectSSE() {
+      const es = new EventSource("/api/telemetry");
+      es.onmessage = (ev) => {
+        try {
+          const d = JSON.parse(ev.data);
+          if (d.anchors) anchors = d.anchors;
+
+          carPos.x = d.x ?? 0;
+          carPos.y = d.y ?? 0;
+          carPos.yaw = d.yaw ?? 0;
+          carPos.v = d.v ?? 0;
+
+          valX.textContent = (carPos.x / 1000).toFixed(2);
+          valY.textContent = (carPos.y / 1000).toFixed(2);
+          valXmm.textContent = `${Math.round(carPos.x)} mm`;
+          valYmm.textContent = `${Math.round(carPos.y)} mm`;
+          valYaw.textContent = `${Math.round(carPos.yaw)}°`;
+          valV.textContent = `${carPos.v.toFixed(2)} m/s`;
+
+          if (d.mode === "SIM") {
+            statusBadge.textContent = "SIMULATION";
+            statusBadge.className = "badge sim";
+          } else if (d.robot_connected) {
+            statusBadge.textContent = "CONNECTED";
+            statusBadge.className = "badge ok";
+          } else {
+            statusBadge.textContent = "NO ROBOT";
+            statusBadge.className = "badge err";
+          }
+
+          if (d.status) mapInfo.textContent = d.status;
+
+          const last = trail[trail.length - 1];
+          if (!last || Math.hypot(carPos.x - last.x, carPos.y - last.y) > 40) {
+            trail.push({ x: carPos.x, y: carPos.y });
+            if (trail.length > MAX_TRAIL) trail.shift();
+          }
+          drawMap();
+        } catch (_) {}
+      };
+      es.onerror = () => {
+        statusBadge.textContent = "MẤT KẾT NỐI";
+        statusBadge.className = "badge err";
+      };
+    }
+
+    resizeCanvas();
+    connectSSE();
+  </script>
+</body>
+</html>
