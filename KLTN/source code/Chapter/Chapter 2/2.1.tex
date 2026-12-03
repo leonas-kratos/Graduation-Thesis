@@ -5,7 +5,7 @@
 
 \paragraph{Mô hình toán học của đáp ứng xung kênh truyền}
 
-Trong hệ thống định vị UWB, độ chính xác đo cự ly phụ thuộc trực tiếp vào khả năng xác định thời điểm đến của thành phần tín hiệu đầu tiên (Time of Arrival -- ToA). Đặc tính lan truyền của tín hiệu vô tuyến giữa máy phát và máy thu được mô tả thông qua đáp ứng xung kênh truyền (Channel Impulse Response -- CIR), biểu diễn dưới dạng tổng các thành phần đa đường rời rạc theo thời gian:
+Trong hệ thống định vị UWB, độ chính xác đo cự ly phụ thuộc trực tiếp vào khả năng xác định TOA của thành phần tín hiệu đầu tiên. Đặc tính lan truyền của tín hiệu vô tuyến giữa máy phát và máy thu được mô tả thông qua đáp ứng xung kênh truyền (Channel Impulse Response -- CIR), biểu diễn dưới dạng tổng các thành phần đa đường rời rạc theo thời gian:
 
 \begin{equation}
 h(t) = \sum_{l=1}^{L} \alpha_l e^{j\phi_l}
@@ -19,7 +19,7 @@ Trong các chip thu phát UWB thương mại như DW1000, bộ tích lũy phần
 
 \paragraph{Trạng thái tầm nhìn thẳng và phi tầm nhìn thẳng}
 
-Tùy thuộc vào điều kiện lan truyền của tín hiệu giữa Tag và Anchor, kênh truyền UWB được phân thành hai trạng thái cơ bản: tầm nhìn thẳng (Line-of-Sight -- LOS) và phi tầm nhìn thẳng (Non-Line-of-Sight -- NLOS). Sự khác biệt giữa hai trạng thái này thể hiện rõ qua cấu trúc đáp ứng xung kênh (Channel Impulse Response -- CIR), như minh họa trong Hình~\ref{fig:cir_all_labels}.
+Tùy thuộc vào điều kiện lan truyền của tín hiệu giữa Tag và Anchor, kênh truyền UWB được phân thành hai trạng thái cơ bản: tầm nhìn thẳng (Line-of-Sight -- LOS) và phi tầm nhìn thẳng (Non-Line-of-Sight -- NLOS). Sự khác biệt giữa hai trạng thái này thể hiện rõ qua cấu trúc CIR, như minh họa trong Hình~\ref{fig:cir_all_labels}.
 
 \begin{figure}[htbp]
     \centering
@@ -29,14 +29,14 @@ Tùy thuộc vào điều kiện lan truyền của tín hiệu giữa Tag và A
 \end{figure}
 
 \begin{enumerate}[label=\alph*)]
-    \item \textbf{Tầm nhìn thẳng (Line-of-Sight -- LOS):}
-    Là trạng thái trong đó tồn tại đường truyền trực tiếp giữa máy phát và máy thu mà không bị vật cản che khuất. Trong trường hợp này, thành phần tín hiệu đến đầu tiên thường tương ứng với đường truyền trực tiếp, có biên độ tương đối lớn và dễ được phát hiện. Nhờ đó, hệ thống có thể xác định thời gian đến (Time of Arrival -- ToA) với độ chính xác cao, góp phần nâng cao độ chính xác của phép đo khoảng cách.
+    \item \textbf{Trạng thái LOS:}
+    Là trạng thái trong đó tồn tại đường truyền trực tiếp giữa máy phát và máy thu mà không bị vật cản che khuất. Trong trường hợp này, thành phần tín hiệu đến đầu tiên thường tương ứng với đường truyền trực tiếp, có biên độ tương đối lớn và dễ được phát hiện. Nhờ đó, hệ thống có thể xác định TOA với độ chính xác cao, góp phần nâng cao độ chính xác của phép đo khoảng cách.
 
-    \item \textbf{Phi tầm nhìn thẳng (Non-Line-of-Sight -- NLOS):}
-    Là trạng thái trong đó đường truyền trực tiếp giữa máy phát và máy thu bị che khuất bởi các vật cản như tường, đồ nội thất hoặc cơ thể người. Khi đó, tín hiệu đến máy thu chủ yếu thông qua các đường truyền phản xạ, tán xạ hoặc nhiễu xạ. Các thành phần đa đường này làm thay đổi cấu trúc CIR, khiến thành phần tín hiệu đầu tiên có thể suy giảm đáng kể hoặc khó phát hiện. Do đó, hệ thống có thể xác định ToA muộn hơn so với thời điểm truyền trực tiếp thực tế, dẫn đến sai số trong quá trình ước lượng khoảng cách.
+    \item \textbf{Trạng thái NLOS:}
+    Là trạng thái trong đó đường truyền trực tiếp giữa máy phát và máy thu bị che khuất bởi các vật cản như tường, đồ nội thất hoặc cơ thể người. Khi đó, tín hiệu đến máy thu chủ yếu thông qua các đường truyền phản xạ, tán xạ hoặc nhiễu xạ. Các thành phần đa đường này làm thay đổi cấu trúc CIR, khiến thành phần tín hiệu đầu tiên có thể suy giảm đáng kể hoặc khó phát hiện. Do đó, hệ thống có thể xác định TOA muộn hơn so với thời điểm truyền trực tiếp thực tế, dẫn đến sai số trong quá trình ước lượng khoảng cách.
 \end{enumerate}
 
-Sự khác biệt về điều kiện lan truyền giữa LOS và NLOS ảnh hưởng trực tiếp đến kết quả đo ToA và độ chính xác của phép đo khoảng cách. Trong điều kiện LOS, tín hiệu truyền trực tiếp thường giúp hệ thống xác định thời điểm đến chính xác. Ngược lại, trong điều kiện NLOS, việc đường truyền trực tiếp bị che khuất khiến hệ thống có xu hướng phát hiện tín hiệu đến muộn hơn, dẫn đến sai lệch khoảng cách theo hướng dương. Có thể mô hình hóa khoảng cách đo được như sau:
+Sự khác biệt về điều kiện lan truyền giữa LOS và NLOS ảnh hưởng trực tiếp đến kết quả đo TOA và độ chính xác của phép đo khoảng cách. Trong điều kiện LOS, tín hiệu truyền trực tiếp thường giúp hệ thống xác định thời điểm đến chính xác. Ngược lại, trong điều kiện NLOS, việc đường truyền trực tiếp bị che khuất khiến hệ thống có xu hướng phát hiện tín hiệu đến muộn hơn, dẫn đến sai lệch khoảng cách theo hướng dương. Có thể mô hình hóa khoảng cách đo được như sau:
 
 \begin{equation}
     d_{\text{meas}} = d_{\text{true}} + b_{\text{NLOS}} + \epsilon

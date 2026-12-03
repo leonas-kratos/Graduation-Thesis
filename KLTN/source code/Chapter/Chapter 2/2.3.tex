@@ -14,9 +14,9 @@ Trong khóa luận này mạng CNN một chiều (1D-CNN) được lựa chọn 
 
 Cấu trúc tổng thể của mô hình được thể hiện trong Hình \ref{fig:cnn}, bao gồm hai khối chính:
 
-\textbf{Khối Convolutional Layer:} Gồm hai lớp tích chập một chiều xếp nối tiếp. Lớp thứ nhất sử dụng 16 bộ lọc với kernel size = 5 nhằm trích xuất các đặc trưng cục bộ trên phạm vi rộng của dữ liệu. Lớp thứ hai thu hẹp kernel xuống còn 3 trong khi tăng số bộ lọc lên 32, cho phép học các đặc trưng chi tiết hơn trên biểu diễn đã được nén. Mỗi lớp tích chập được tiếp nối bởi Batch Normalization, ReLU và MaxPooling1D (pool size = 2).
+\textbf{Khối lớp tích chập (Convolutional Layer):} Gồm hai lớp tích chập một chiều xếp nối tiếp. Lớp thứ nhất sử dụng 16 bộ lọc với kích thước kernel = 5 nhằm trích xuất các đặc trưng cục bộ trên phạm vi rộng của dữ liệu. Lớp thứ hai thu hẹp kernel xuống còn 3 trong khi tăng số bộ lọc lên 32, cho phép học các đặc trưng chi tiết hơn trên biểu diễn đã được nén. Mỗi lớp tích chập được tiếp nối bởi Batch Normalization, ReLU và MaxPooling1D (kích thước pool = 2).
 
-\textbf{Khối Fully Connected Layer:} Sau khi làm phẳng, đặc trưng được đưa qua một lớp Dense(32) với ReLU đóng vai trò tầng chia sẻ chung. Đầu ra sau đó tách thành hai nhánh độc lập: nhánh hồi quy Dense(1) ước lượng sai số khoảng cách $\hat{b}$ (mm), và nhánh phân loại Dense(3) với Softmax giải quyết bài toán đa phân loại 3 lớp. Kiến trúc đa nhiệm này cho phép mô hình thực hiện đồng thời cả hai nhiệm vụ trên cùng một thân mạng, giảm chi phí tính toán so với hai mô hình riêng lẻ.
+\textbf{Khối lớp kết nối đầy đủ (Fully Connected Layer):} Sau khi làm phẳng, đặc trưng được đưa qua một lớp Dense(32) với ReLU đóng vai trò tầng chia sẻ chung. Đầu ra sau đó tách thành hai nhánh độc lập: nhánh hồi quy Dense(1) ước lượng sai số khoảng cách $\hat{b}$ (mm), và nhánh phân loại Dense(3) với Softmax giải quyết bài toán đa phân loại 3 lớp. Kiến trúc đa nhiệm này cho phép mô hình thực hiện đồng thời cả hai nhiệm vụ trên cùng một thân mạng, giảm chi phí tính toán so với hai mô hình riêng lẻ.
 
 \subsubsection{Bộ lọc Kalman mở rộng}
 

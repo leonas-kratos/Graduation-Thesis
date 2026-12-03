@@ -39,7 +39,7 @@
   <Watches active="0" update="Never"/>
  </Watch4>
  <Files>
-  <SessionOpenFile windowGroup="DockEditLeft" x="19" y="41" useTextEdit="1" openedFrom="" useBinaryEdit="0" left="0" path="../main.c" selected="1" top="30" codecName="Default"/>
+  <SessionOpenFile windowGroup="DockEditLeft" x="43" y="63" useTextEdit="1" openedFrom="" useBinaryEdit="0" left="0" path="../main.c" selected="1" top="42" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="40" y="0" useTextEdit="1" openedFrom="/home/leonas/Documents/Graduation-Thesis/CIR_SYSTEM/dwm1001-examples-master/examples/ss_twr_init/ss_init_main.c" useBinaryEdit="0" left="0" path="../../../deca_driver/deca_device_api.h" selected="0" top="57" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="28" y="1178" useTextEdit="1" openedFrom="/home/leonas/Documents/Graduation-Thesis/CIR_SYSTEM/dwm1001-examples-master/deca_driver/deca_device_api.h" useBinaryEdit="0" left="0" path="../../../deca_driver/deca_device.c" selected="0" top="1159" codecName="Default"/>
   <SessionOpenFile windowGroup="DockEditLeft" x="23" y="32" useTextEdit="1" openedFrom="" useBinaryEdit="0" left="0" path="../ss_init_main.c" selected="0" top="0" codecName="Default"/>
