@@ -38,40 +38,30 @@ Hệ thống đề xuất trong đồ án giải quyết vấn đề trên bằn
 
 ```text
 Graduation-Thesis/
-├── configs/                       # Cấu hình YAML (data, model, train) khớp 100% với code
-├── data/                          # Bộ dữ liệu thực nghiệm CIR thu thập tại phòng 315G2
-│   ├── raw/                       # Dữ liệu thô gốc (Day1/, Day2/, Moving/, Static_With_GT/)
-│   ├── processed/                 # Dữ liệu tiền xử lý
-│   └── splits/                    # Phép chia đóng băng (.npz)
-├── src/uwb_localization/          # Gói Python chính
-│   └── data/split_io.py           # Thư viện xử lý CIR, trích xuất đặc trưng 57D & phân chia dataset
-├── experiments/                   # Kịch bản huấn luyện & đánh giá
+├── Code/                          # Mã nguồn huấn luyện & đánh giá thuật toán
 │   ├── train_model.py             # Script huấn luyện mạng Tiny 1D-CNN phân loại môi trường
-│   └── eval_pipeline.py           # Pipeline đánh giá hoàn chỉnh: Train Tiny CNN bias, LSE, EKF, CNN-EKF
-├── hardware/                      # Mã nguồn phần cứng, nhúng và giao diện điều khiển
-│   ├── dwm1001_uwb/               # Firmware UWB DWM1001C (CIR_SYSTEM / dwm1001-examples)
-│   ├── stm32_car_firmware/        # Firmware STM32F446RE & micro-ROS cho xe AMR
-│   ├── car_tools/                 # Công cụ chẩn đoán, ghi quỹ đạo & nạp mạch xe
-│   ├── pi_runtime/                # Mã nguồn triển khai thời gian thực trên Raspberry Pi 4 (copy độc lập, không cần TF)
-│   │   ├── realtime_cnnekf.py     # Định vị thời gian thực CNN-EKF (R adaptive)
-│   │   ├── realtime_cnnekfconst.py# Định vị thời gian thực CNN-EKF (R cố định)
-│   │   ├── realtime_ekf.py        # Định vị thời gian thực EKF cơ bản
-│   │   ├── realtime_lse.py        # Định vị thời gian thực LSE thuần
-│   │   ├── autopilot_cnnekf.py    # Module điều khiển xe tự hành bám quỹ đạo kết hợp tránh vật cản
-│   │   ├── uwb_common.py          # Thư viện giao tiếp UWB Serial, giải mã CIR & TinyCNNNumpyEngine
-│   │   ├── models/                # Bộ trọng số standalone cho Pi 4 (.keras, .tflite, .npz, .pkl)
-│   │   └── mobile_webapp/         # WebApp điều khiển xe trên điện thoại
-│   └── desktop_ui/                # Giao diện PyQt5 điều khiển & giám sát xe trên PC
-├── outputs/                       # Kết quả thực nghiệm & checkpoints mô hình
-│   ├── checkpoints/               # Bộ trọng số mô hình chuẩn (.keras, .tflite, .npz, .pkl, CHECKSUMS.sha256)
-│   ├── figures/                   # Biểu đồ xuất tự động
-│   ├── results/                   # Kết quả huấn luyện & đánh giá offline
-│   └── tables/                    # Bảng tổng hợp số liệu
-├── paper/                         # Toàn bộ tài liệu khóa luận, source LaTeX & các bài báo công bố
-├── tests/                         # Bộ kiểm thử tự động (pytest / unittest)
-├── archive/                       # Lưu trữ các bản backup/copy cũ giữ nguyên lịch sử
-├── Makefile                       # Trình chạy lệnh thống nhất
-├── pyproject.toml                 # Cấu hình đóng gói Python (uwb_localization)
+│   ├── eval_pipeline.py           # Pipeline đánh giá hoàn chỉnh: Train Tiny CNN bias, LSE, EKF, CNN-EKF
+│   ├── split_io.py                # Thư viện xử lý CIR, trích xuất đặc trưng 57D & phân chia dataset
+│   └── models/                    # Bộ trọng số mô hình đã huấn luyện (.keras, .tflite, .npz, scaler.pkl)
+│       ├── fgo_ekf_tiny_cnn.keras
+│       ├── fgo_ekf_tiny_cnn.tflite
+│       ├── fgo_ekf_weights_numpy.npz
+│       └── scaler_57d.pkl
+├── forPi/                         # Mã nguồn triển khai thời gian thực trên Raspberry Pi 4 (xe AMR)
+│   ├── realtime_cnnekf.py         # Định vị thời gian thực CNN-EKF (R adaptive)
+│   ├── realtime_cnnekfconst.py    # Định vị thời gian thực CNN-EKF (R cố định)
+│   ├── realtime_ekf.py            # Định vị thời gian thực EKF cơ bản
+│   ├── realtime_lse.py            # Định vị thời gian thực LSE thuần
+│   ├── autopilot_cnnekf.py        # Module điều khiển xe tự hành bám quỹ đạo kết hợp tránh vật cản
+│   ├── obstacle_avoidance.py      # Thuật toán tránh vật cản dựa trên bản đồ khoảng cách
+│   ├── dist_map_315G2.npz         # Bản đồ khoảng cách phòng thí nghiệm 315G2
+│   ├── obstacles_315G2.json       # Tọa độ các chướng ngại vật tĩnh
+│   ├── uwb_common.py              # Thư viện giao tiếp UWB Ring Serial & giải mã frame CIR
+│   └── requirements.txt           # Thư viện Python cho Raspberry Pi
+├── Data/                          # Bộ dữ liệu thực nghiệm CIR thu thập tại phòng 315G2
+│   ├── Day1/, Day2/, Day3/        # Dữ liệu phân loại (LOS, Bàn, Bảng, Tường, Kính)
+│   └── Moving/                    # Dữ liệu di chuyển (Đi thẳng, Bàn nhỏ, Bàn lớn, Cả phòng)
+├── KLTN/                          # Toàn bộ tài liệu khóa luận, source LaTeX & các bài báo công bố
 └── README.md                      # Tài liệu tổng quan dự án
 ```
 
@@ -184,7 +174,7 @@ pip install numpy pandas scipy scikit-learn tensorflow matplotlib seaborn pyseri
 
 Hoặc trên thiết bị nhúng Raspberry Pi:
 ```bash
-cd hardware/pi_runtime
+cd forPi
 pip3 install -r requirements.txt
 ```
 
@@ -192,42 +182,42 @@ pip3 install -r requirements.txt
 
 ### 5.2. Huấn luyện mô hình phân loại (Classification)
 
-Script [`experiments/train_model.py`](experiments/train_model.py) thực hiện nạp dữ liệu CIR động từ thư mục `data/raw/`, trích xuất 57 đặc trưng và huấn luyện mạng Tiny 1D-CNN.
+Script [`Code/train_model.py`](file:///run/media/leonas/DATA/Graduation-Thesis/Code/train_model.py) thực hiện nạp dữ liệu CIR động từ thư mục `Data/`, trích xuất 57 đặc trưng và huấn luyện mạng Tiny 1D-CNN.
 
 ```bash
 # Kiểm tra cấu hình dữ liệu và kiến trúc mạng (Dry-run, không ghi đè model)
-PYTHONPATH=src python3 experiments/train_model.py --dry-run
+python3 Code/train_model.py --dry-run
 
 # Huấn luyện mô hình Tiny CNN trên đủ 5 lớp môi trường
-PYTHONPATH=src python3 experiments/train_model.py
+python3 Code/train_model.py
 
 # Huấn luyện mô hình chỉ trên 3 lớp chính (0=LOS, 1=Board, 4=Table)
-PYTHONPATH=src python3 experiments/train_model.py --labels 0,1,4
+python3 Code/train_model.py --labels 0,1,4
 ```
 
 ---
 
 ### 5.3. Huấn luyện & Đánh giá bám quỹ đạo / Hiệu chỉnh bias (Evaluation Pipeline)
 
-Script [`experiments/eval_pipeline.py`](experiments/eval_pipeline.py) thực thi toàn bộ chu trình đánh giá đồ án:
+Script [`Code/eval_pipeline.py`](file:///run/media/leonas/DATA/Graduation-Thesis/Code/eval_pipeline.py) thực thi toàn bộ chu trình đánh giá đồ án:
 1. Đọc dữ liệu quỹ đạo Đi thẳng `315G2_forward_6163mm.csv` để tự động huấn luyện Tiny 1D-CNN hồi quy bù Range Bias (Huber Loss).
-2. Tự động xuất model artifacts (`.keras`, `.tflite`, `.npz`, `scaler.pkl`) vào `outputs/checkpoints/` và `hardware/pi_runtime/models/`.
+2. Tự động xuất model artifacts (`.keras`, `.tflite`, `.npz`, `scaler.pkl`).
 3. Đánh giá quỹ đạo trên 3 kịch bản: Quanh bàn nhỏ (Square), Quanh bàn lớn (Rectangle), và Đi cả phòng (Board Rectangle).
 4. So sánh đối sánh 5 thuật toán (LSE, CNN-LSE, EKF, CNN-EKF const $R$, CNN-EKF adaptive $R$) và tính toán các chỉ số P2P / Contour RMSE.
 
 ```bash
 # Chạy pipeline đánh giá hoàn chỉnh
-PYTHONPATH=src python3 experiments/eval_pipeline.py
+python3 Code/eval_pipeline.py
 ```
 
 ---
 
-### 5.4. Chạy thời gian thực trên Raspberry Pi (`hardware/pi_runtime`)
+### 5.4. Chạy thời gian thực trên Raspberry Pi (forPi)
 
 Triển khai trực tiếp trên xe tự hành AMR kết nối cổng Serial với Tag UWB và mạch STM32:
 
 ```bash
-cd hardware/pi_runtime
+cd forPi
 
 # 1. Chạy định vị thời gian thực CNN-EKF với ma trận thích nghi (Thuật toán đề xuất)
 python3 realtime_cnnekf.py
@@ -241,5 +231,3 @@ python3 realtime_ekf.py
 # 4. Chạy chế độ xe tự hành Autopilot (Bám quỹ đạo & Né vật cản động/tĩnh)
 python3 autopilot_cnnekf.py
 ```
-# uwb-agv-lpcaekf
-# uwb-agv-lpcaekf
