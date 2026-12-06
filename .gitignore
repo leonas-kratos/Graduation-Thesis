@@ -1,5 +1,4 @@
 *.zip
-*.zip
 *.aux
 *.log
 *.out
@@ -7,3 +6,10 @@
 *.lof
 *.lot
 *.synctex.gz
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+.venv/

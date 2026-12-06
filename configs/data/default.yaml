@@ -1,0 +1,43 @@
+# Data & Feature Configuration (matches src/uwb_localization/data/split_io.py)
+seed: 456
+data_dir: "data/raw"
+processed_dir: "data/processed"
+split_dir: "data/splits"
+static_pattern: "*Static*.csv"
+
+split_mode: "random"
+split_ratios: [0.6, 0.2, 0.2]
+split_ratios_static_test: [0.9, 0.1]
+
+n_cir: 50
+fp_offset_pre: 2
+fp_offset_post: 48
+max_cir_idx: 1015
+n_cir_legacy: 1016
+
+use_phy: true
+phy_cols:
+  - "CIR_PWR"
+  - "FP_AMP1"
+  - "FP_AMP2"
+  - "FP_AMP3"
+  - "STDEV_NOISE"
+  - "MAX_NOISE"
+  - "range"
+n_phy: 7
+n_in: 57
+
+label_names:
+  0: "LOS"
+  1: "Board"
+  2: "Glass"
+  3: "Wall"
+  4: "Table"
+
+moving:
+  setup_file: "data/raw/Moving/setup.txt"
+  straight_csv: "data/raw/Moving/315G2_forward_6163mm.csv"
+  square_csv: "data/raw/Moving/Square_315G2_2400x3618mm.csv"
+  rectangle_csv: "data/raw/Moving/Rectangle_315G2_8294x3609.csv"
+  board_rectangle_csv: "data/raw/Moving/Moving_Rectangle_Board_3and4.csv"
+  static_gt_dir: "data/raw/Static_With_GT"
