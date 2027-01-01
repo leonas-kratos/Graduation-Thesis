@@ -142,11 +142,11 @@ Hệ thống được thử nghiệm thực tế trên xe AMR di chuyển theo q
 
 *Bảng: Kết quả đánh giá định vị trong điều kiện thời gian thực (Trích Bảng 3.5 Khóa luận)*
 
-| Thuật toán | RMSE (cm) | Mean (cm) | Median (cm) | P95 (cm) | Max (cm) |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **CNN LSE** | $13.75 \pm 0.64$ | $10.55 \pm 0.31$ | $8.80 \pm 0.18$ | $26.70 \pm 1.43$ | $74.35 \pm 5.97$ |
-| **CNN EKF ($R$ const)** | $8.00 \pm 0.49$ | $6.60 \pm 0.20$ | $5.70 \pm 0.12$ | $15.30 \pm 0.45$ | $28.80 \pm 6.34$ |
-| **CNN EKF ($R$ adaptive)** | **$6.50 \pm 0.15$** | **$5.00 \pm 0.21$** | **$4.00 \pm 0.36$** | **$13.00 \pm 0.90$** | **$21.30 \pm 2.93$** |
+| Thuật toán | RMSE (cm) | Mean (cm) | Median (cm) | P95 (cm) | Max (cm) | Cải thiện RMSE so với CNN LSE |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **CNN LSE** | $13.75 \pm 0.64$ | $10.55 \pm 0.31$ | $8.80 \pm 0.18$ | $26.70 \pm 1.43$ | $74.35 \pm 5.97$ | — |
+| **CNN EKF ($R$ const)** | $8.00 \pm 0.49$ | $6.60 \pm 0.20$ | $5.70 \pm 0.12$ | $15.30 \pm 0.45$ | $28.80 \pm 6.34$ | 41,8% |
+| **CNN EKF ($R$ adaptive)** | **$6.50 \pm 0.15$** | **$5.00 \pm 0.21$** | **$4.00 \pm 0.36$** | **$13.00 \pm 0.90$** | **$21.30 \pm 2.93$** | **52,7%** |
 
 ---
 
@@ -167,6 +167,12 @@ Hệ thống được thử nghiệm thực tế trên xe AMR di chuyển theo q
 | CDF kịch bản Quanh bàn lớn | CDF kịch bản Đi cả phòng |
 | :---: | :---: |
 | ![CDF Quanh bàn lớn](KLTN/images/banloncdf.png) | ![CDF Đi cả phòng](KLTN/images/caphongcdf.png) |
+
+#### Quỹ đạo thực nghiệm (CNN-EKF $R$ const vs $R$ adaptive)
+
+| Quỹ đạo CNN-EKF ($R$ const) | Quỹ đạo CNN-EKF ($R$ adaptive) |
+| :---: | :---: |
+| ![Quỹ đạo CNN-EKF R const](KLTN/images/cnnekfconst.png) | ![Quỹ đạo CNN-EKF R adaptive](KLTN/images/cnnekfadap.png) |
 
 ---
 
