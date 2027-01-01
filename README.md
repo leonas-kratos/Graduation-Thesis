@@ -4,6 +4,12 @@
 > **Trường Đại học Công nghệ – Đại học Quốc gia Hà Nội (VNU-UET)**  
 > **Đề tài:** Nghiên cứu và triển khai hệ thống định vị thời gian thực UWB chính xác cao kết hợp học sâu Tiny 1D-CNN và bộ lọc Kalman mở rộng thích nghi (CNN-EKF) trên xe tự hành AMR.
 
+### Demo Định vị Thời gian thực (Realtime Demo)
+
+![Realtime UWB CNN-EKF Demo](RealtimeV1.gif)
+
+*(Xem video độ phân giải gốc: [RealtimeV1.mp4](RealtimeV1.mp4))*
+
 ---
 
 ## Mục lục (Table of Contents)
