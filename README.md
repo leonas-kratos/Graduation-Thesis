@@ -21,7 +21,7 @@
    - [4.1. Kết quả nhận dạng & phân loại môi trường (Classification)](#41-kết-quả-nhận-dạng--phân-loại-môi-trường-classification)
    - [4.2. Kết quả đánh giá hiệu chỉnh sai số trên 3 kịch bản quỹ đạo (Contour Error)](#42-kết-quả-đánh-giá-hiệu-chỉnh-sai-số-trên-3-kịch-bản-quỹ-đạo-contour-error)
    - [4.3. Kết quả thực nghiệm định vị thời gian thực trên xe AMR (Realtime)](#43-kết-quả-thực-nghiệm-định-vị-thời-gian-thực-trên-xe-amr-realtime)
-   - [4.4. Bảng tổng hợp so sánh các thuật toán](#44-bảng-tổng-hợp-so-sánh-các-thuật-toán)
+   - [4.4. Hình ảnh hệ thống & Kết quả trực quan](#44-hình-ảnh-hệ-thống--kết-quả-trực-quan)
 5. [Hướng dẫn chạy code](#5-hướng-dẫn-chạy-code)
    - [5.1. Cài đặt môi trường](#51-cài-đặt-môi-trường)
    - [5.2. Huấn luyện mô hình phân loại (Classification)](#52-huấn-luyện-mô-hình-phân-loại-classification)
@@ -150,21 +150,23 @@ Hệ thống được thử nghiệm thực tế trên xe AMR di chuyển theo q
 
 ---
 
-### 4.4. Bảng tổng hợp so sánh các thuật toán
+### 4.4. Hình ảnh hệ thống & Kết quả trực quan
 
-*Bảng so sánh tổng quan hiệu năng, đặc điểm kỹ thuật và độ phức tạp tính toán giữa các phương pháp:*
+#### Hệ thống xe tự hành AMR & Bố trí Anchor thực nghiệm
 
-| Tiêu chí | LSE thuần | EKF (UWB + Odom) | CNN-LSE | CNN-EKF ($R$ const) | CNN-EKF ($R$ adaptive) *(Đề xuất)* |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Độ chính xác Contour (RMSE TB)** | ~270.0 mm | ~225.7 mm | ~157.4 mm | ~118.3 mm | **112.8 mm** |
-| **Độ chính xác Realtime (RMSE AMR)**| — | — | $13.75\text{ cm}$ | $8.00\text{ cm}$ | **$6.50\text{ cm}$** |
-| **P95 Sai số Realtime** | — | — | $26.70\text{ cm}$ | $15.30\text{ cm}$ | **$13.00\text{ cm}$** |
-| **Bù sai số cự ly CIR (Bias Mitigation)**| ❌ Không | ❌ Không | ✅ Tiny 1D-CNN | ✅ Tiny 1D-CNN | ✅ Tiny 1D-CNN |
-| **Hợp nhất cảm biến (Sensor Fusion)** | ❌ Không | ✅ Odom + IMU | ❌ Không | ✅ Odom + IMU | ✅ Odom + IMU |
-| **Cơ chế ma trận đo $R$** | Đẳng hướng cố định | Cố định | Cố định | Cố định | **Thích nghi theo trạng thái kênh & Đồng thuận** |
-| **Độ mượt & Ổn định quỹ đạo** | Kém, giật cục | Trung bình | Khá | Tốt | **Rất cao (Độ lệch chuẩn RMSE chỉ 0.15 cm)** |
-| **Số tham số AI & Kích thước** | 0 | 0 | ~16k params (~64 KB)| ~16k params (~64 KB)| **~16k params (~64 KB)** |
-| **Khả năng chạy Realtime nhúng** | Rất cao | Rất cao | Rất cao | Rất cao (TFLite/NumPy) | **Rất cao (TFLite/NumPy trên Pi 4)** |
+| Xe tự hành AMR triển khai UWB CNN-EKF | Bố trí Anchor & Quỹ đạo thực nghiệm (Phòng 315-G2) |
+| :---: | :---: |
+| ![Xe tự hành AMR](KLTN/images/CAR.png) | ![Setup Anchor và Quỹ đạo Realtime](KLTN/images/gt_realtime_start.png) |
+
+#### Kết quả phân loại môi trường & Biểu đồ CDF sai số bám quỹ đạo
+
+| Ma trận nhầm lẫn (Confusion Matrix) | CDF kịch bản Quanh bàn nhỏ |
+| :---: | :---: |
+| ![Confusion Matrix](KLTN/images/confmatrix.png) | ![CDF Quanh bàn nhỏ](KLTN/images/bannhocdf.png) |
+
+| CDF kịch bản Quanh bàn lớn | CDF kịch bản Đi cả phòng |
+| :---: | :---: |
+| ![CDF Quanh bàn lớn](KLTN/images/banloncdf.png) | ![CDF Đi cả phòng](KLTN/images/caphongcdf.png) |
 
 ---
 
